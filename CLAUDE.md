@@ -115,4 +115,9 @@
   slov). Vektory počítá worker v Actions; stav je ve Správě znalostí → AI a náklady.
 - AI sládek běží i jako samostatná instalovatelná aplikace na `/sladek/` (R39, kořen `src/screens/SladekApp.tsx`,
   vlastní manifest, ikona a klíč přihlášení jako Zajíc 2) nad stejnými komponentami a daty jako v bibli.
+- **Naučit AI sládka (R40, majitel 29. 11. 2026: „chatbot, kterého si můžu natrénovat pivovarskými věcmi“):** model se
+  nepřeučuje — člověk zapíše, jak to u nich chodí (záložka „Naučit“, „Opravit / doplnit“ pod odpovědí, „Naučit tohle“
+  pod zprávou), záznam jde do `bible_zkusenosti` a server ho přikládá ke každé otázce jako citovatelný zdroj
+  (`bible/supabase/functions/_shared/nauceno.ts`). Ukládá vždy člověk svými slovy; chatbot v appce sám nezapisuje a jeho
+  odpověď se jako znalost neukládá. Text záznamu je údaj, ne pokyn.
 - Repo je veřejné: obsah knih nesmí do gitu, migrací, logů ani artefaktů Actions.

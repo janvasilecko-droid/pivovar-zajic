@@ -7,7 +7,8 @@ import {
   BETA_FALLBACK, CAS_KONEC_MS, dnesPraha, historieProApi, kontextZPozadavku, MAX_TOKENU, nastrojeChatu, nazevKonverzace,
   pozadavekChatu, SYSTEM_PROMPT, VYCHOZI_MODEL, type Cenik, type PozadavekChatu, type UlozenaZprava,
 } from '../_shared/chat.ts';
-import { smyckaChatu, type RozpoznejChybu, type Udalost, type VolaniClauda, type VysledekSmycky } from '../_shared/chat-smycka.ts';
+import { smyckaChatu, volaniSUstupky, type RozpoznejChybu, type StupenVolani, type Udalost, type VolaniClauda, type VysledekSmycky } from '../_shared/chat-smycka.ts';
+import { nactiNaucene, obsahOtazky, obsahOtazkyTextem, prilohaNauceneho, sOtazkouTextem } from '../_shared/nauceno.ts';
 import { ChybaVstupu } from '../_shared/vstupy.ts';
 import { embedderOpenAi } from '../_shared/vektory.ts';
 
@@ -19,6 +20,10 @@ import { embedderOpenAi } from '../_shared/vektory.ts';
  * projektu; brána ho ověří (stejně jako bible-api) a odpověď jde zpátky jako
  * NDJSON — po řádcích: start, krok (co Claude hledá), text (průběžný text),
  * mezikrok (průběžný text byl jen úvod před hledáním), hotovo / chyba.
+ *
+ * Naučeno od pivovaru (R40): ke každé otázce se samy přiloží záznamy, které AI sládka naučili lidé
+ * z pivovaru (_shared/nauceno.ts) — jako výsledky s citacemi před otázkou, takže je odpověď použije
+ * a odkáže na ně číslem [n]. Do konverzace se ukládá jen otázka, příloha se u další otázky vybere znovu.
  *
  * Claude (model z bible_nastaveni.model_odpovedi, API klíč ANTHROPIC_API_KEY
  * — nasazení ho přenese z app_secrets hlavní appky) má stejné nástroje jako
@@ -190,13 +195,25 @@ async function odpovez(k: {
     { type: 'text', text: kontextZPozadavku(k.pozadavek, { dnes: dnesPraha(), jmeno: k.uzivatel.jmeno, zapis, problem: k.problem }) },
   ];
 
+  // Co AI sládka naučili lidé z pivovaru: vybere se k otázce (u krátké navazující i podle předchozí otázky).
+  const predchoziOtazka = [...k.historie].reverse().find((z) => z.role === 'uzivatel' && typeof z.text === 'string')?.text ?? null;
+  const nauceno = await nactiNaucene(db, k.pozadavek.otazka, {
+    predchoziOtazka, logChyby: (druh) => console.error(`bible-chat naučené: ${druh}`),
+  });
+  const priloha = nauceno ? prilohaNauceneho(nauceno) : null;
+  const historieApi = historieProApi(k.historie);
+  // Místo otázky ve zprávách a její záložní podoba (naučené jako prostý text), kdyby API bloky u otázky odmítlo.
+  const indexOtazky = historieApi.length;
+  const otazkaTextem = nauceno ? obsahOtazkyTextem(k.pozadavek.otazka, nauceno) : null;
+
   // Jedno volání Claude (stream): průběžný text do appky, záložní model při odmítnutí.
-  const zavolejClauda = async (p: Parameters<VolaniClauda>[0], udalosti: Parameters<VolaniClauda>[1], sFallbackem: boolean) => {
+  const zavolejClauda = async (p: Parameters<VolaniClauda>[0], udalosti: Parameters<VolaniClauda>[1], stupen: StupenVolani) => {
+    const zpravy = stupen.prilohaTextem && otazkaTextem !== null ? sOtazkouTextem(p.zpravy, indexOtazky, otazkaTextem) : p.zpravy;
     const proud = claude.beta.messages.stream({
-      model, max_tokens: MAX_TOKENU, system, messages: p.zpravy as Anthropic.Beta.BetaMessageParam[], tools: nastroje,
+      model, max_tokens: MAX_TOKENU, system, messages: zpravy as Anthropic.Beta.BetaMessageParam[], tools: nastroje,
       ...(p.posledni ? { tool_choice: { type: 'none' as const } } : {}),
       cache_control: { type: 'ephemeral' },
-      ...(sFallbackem ? { betas: [BETA_FALLBACK], fallbacks: 'default' as const } : {}),
+      ...(stupen.fallback ? { betas: [BETA_FALLBACK], fallbacks: 'default' as const } : {}),
     }, { signal: preruseni.signal });
     proud.on('text', (kus) => udalosti.text(kus));
     proud.on('streamEvent', (u) => {
@@ -204,19 +221,15 @@ async function odpovez(k: {
     });
     return await proud.finalMessage();
   };
-  let sFallbackem = true;
-  const volej: VolaniClauda = async (p, udalosti) => {
-    try {
-      return await zavolejClauda(p, udalosti, sFallbackem);
-    } catch (e) {
-      // Beta záložního modelu nemusí být pro účet API dostupná — 400 se neplatí,
-      // zkusí se to jednou bez ní (a dál už bez ní).
-      if (!sFallbackem || preruseni.signal.aborted || !(e instanceof Anthropic.BadRequestError)) throw e;
-      sFallbackem = false;
-      console.error('bible-chat: Claude API 400 se záložním modelem — zkouším bez něj');
-      return await zavolejClauda(p, udalosti, false);
-    }
-  };
+  // Chyba 400 se neplatí: nejdřív se zkusí bez bety záložního modelu (nemusí být pro účet dostupná),
+  // pak s přílohou naučeného jako prostým textem; co neprošlo, se v dalších kolech nezkouší znovu.
+  const volej: VolaniClauda = volaniSUstupky({
+    volej: zavolejClauda,
+    je400: (e) => e instanceof Anthropic.BadRequestError,
+    preruseno: () => preruseni.signal.aborted,
+    maPrilohu: priloha !== null,
+    log: (ustupek) => console.error(`bible-chat: Claude API 400 — ${ustupek === 'priloha_textem' ? 'přílohu naučeného posílám jako text' : 'zkouším bez záložního modelu'}`),
+  });
   const rozpoznej: RozpoznejChybu = (e) => {
     if (preruseni.signal.aborted || e instanceof Anthropic.APIUserAbortError) return { druh: 'preruseni' };
     if (e instanceof Anthropic.APIError) {
@@ -229,10 +242,11 @@ async function odpovez(k: {
   let v: VysledekSmycky;
   try {
     v = await smyckaChatu({
-      zpravy: [...historieProApi(k.historie), { role: 'user', content: k.pozadavek.otazka }],
+      zpravy: [...historieApi, { role: 'user', content: obsahOtazky(k.pozadavek.otazka, priloha) }],
       volej, rozpoznej, posli, model, cenik: k.cenik, strop: k.strop, utraceno: k.utraceno,
       zavolej: zavolejNastrojChat(db, { uzivatel: k.uzivatel.uid, jmeno: k.uzivatel.jmeno, pristup: k.uzivatel.pristup }, EMBEDDER),
       logChyby: (nastroj, druh) => console.error(`bible-chat nástroj ${nastroj}: ${druh}`),
+      zdrojePredem: priloha?.zdroje, uvodniKroky: priloha ? [{ nastroj: 'nauceno', popis: priloha.krok }] : [],
     });
   } finally {
     clearTimeout(casovac);

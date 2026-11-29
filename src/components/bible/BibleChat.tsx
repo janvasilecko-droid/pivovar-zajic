@@ -8,16 +8,21 @@
 // jen tomu, kdo se ptal; útratu hlídá měsíční strop (Správa znalostí).
 // Text se skládá z dat (lib/bibleText.ts), nikdy přes innerHTML.
 //
+// Naučit (R40): odpověď cituje i záznamy, které AI sládka naučili lidé z pivovaru (zdroj „Naučeno
+// od pivovaru“ otevře záložku Naučit), a přímo tady jde učit — „Naučit tohle“ pod vlastní zprávou
+// a „Opravit / doplnit“ pod odpovědí. Ukládá vždy člověk svými slovy, chatbot sám nezapisuje.
+//
 // Na předplatné (R31, R33): „Zeptat se v Claude" otevře aplikaci Claude
 // s otázkou; otázka se zároveň uloží sem (id dotazu je v zadání) a Claude
 // hotovou odpověď uloží konektorem zpátky — appka ji tu sama načte.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Bot, Check, Copy, ExternalLink, Globe, History, Loader2, Plus, Search, Send, Share2, Trash2, Warehouse } from 'lucide-react';
+import { Bot, Check, Copy, ExternalLink, Globe, GraduationCap, History, Loader2, Pencil, Plus, Search, Send, Share2, Trash2, Warehouse } from 'lucide-react';
 import {
   cekajiciNaClauda, nactiKonverzace, nactiKonverzaci, nactiStavChatu, smazKonverzaci, usdText, zalozDotazClaude, zeptejSe,
   type Konverzace, type RezimOdpovedi, type StavChatu, type UdalostChatu, type ZdrojOdpovedi, type ZpravaChatu,
 } from '../../lib/bibleChatApi';
 import { odkazNaClaude, KONEKTOR, noveIdDotazu, zadaniProClaude } from '../../lib/bibleClaude';
+import { nazevOpravy, ZDROJ_OPRAVY } from '../../lib/bibleNauceni';
 import { nactiProvoz } from '../../lib/bibleProvozApi';
 import { textOdpovedi } from '../../lib/bibleOdpovedText';
 import { smiPrispivat, type BibleRole } from '../../lib/bibleOpravneni';
@@ -26,6 +31,7 @@ import { chyba as chybaToast, potvrd } from '../../lib/toast';
 import { nactiJson, ulozJson } from '../../lib/uloziste';
 import { TextListuKnihy, VykresleniTextu } from './BibleKniha';
 import { BibleKnihyChatu } from './BibleKnihyChatu';
+import { FormularNauceni } from './BibleNaucit';
 import { HlavickaUlozeniWebu, RadekUlozeniWebu, useUkladaniWebu, type UkladaniWebu } from './BibleUlozitWeb';
 
 const KARTA = 'rounded-xl border border-neutral-700 bg-neutral-900 p-3';
@@ -117,11 +123,24 @@ function ProvozPrehled({ stav }: { stav: StavProvozu }) {
   );
 }
 
-/** Číslo citace [n] jako odkaz: kniha otevře čtečku, web novou kartu. */
-function Citace({ z, otevri }: { z: ZdrojOdpovedi; otevri: (dokumentId: string, list: number) => void }) {
+/** Popis naučeného záznamu jako zdroje: „Naučeno od pivovaru: název (úroveň 3)“. */
+const popisNauceneho = (z: ZdrojOdpovedi) => `Naučeno od pivovaru: ${z.nazev}${typeof z.uroven === 'number' ? ` (úroveň ${z.uroven})` : ''}`;
+
+/** Číslo citace [n] jako odkaz: kniha otevře čtečku, web novou kartu, naučený záznam záložku Naučit. */
+function Citace({ z, otevri, otevriNaucene }: {
+  z: ZdrojOdpovedi; otevri: (dokumentId: string, list: number) => void; otevriNaucene?: (zkusenostId: string) => void;
+}) {
   const tridy = 'tap mx-0.5 rounded px-0.5 align-baseline text-xs font-black text-amber-300 underline decoration-2 underline-offset-2 hover:text-amber-200';
   if (z.zdroj === 'web' && z.url) {
     return <a href={z.url} target="_blank" rel="noopener noreferrer" className={tridy} aria-label={`Zdroj ${z.n}: ${z.nazev} (web)`}>[{z.n}]</a>;
+  }
+  if (z.zdroj === 'nauceno') {
+    return (
+      <button type="button" onClick={() => z.zkusenostId && otevriNaucene?.(z.zkusenostId)} className={tridy}
+        title={popisNauceneho(z)} aria-label={`Zdroj ${z.n}: ${popisNauceneho(z)}`}>
+        [{z.n}]
+      </button>
+    );
   }
   return (
     <button type="button" onClick={() => z.dokumentId && z.pdfIndex && otevri(z.dokumentId, z.pdfIndex)} className={tridy}
@@ -132,11 +151,13 @@ function Citace({ z, otevri }: { z: ZdrojOdpovedi; otevri: (dokumentId: string, 
 }
 
 /** Text odpovědi: odrážky, **tučně** a citace [n] (jen React elementy). */
-export function vykresliOdpoved(text: string, zdroje: Map<number, ZdrojOdpovedi>, otevri: (dokumentId: string, list: number) => void): ReactNode {
+export function vykresliOdpoved(
+  text: string, zdroje: Map<number, ZdrojOdpovedi>, otevri: (dokumentId: string, list: number) => void, otevriNaucene?: (zkusenostId: string) => void,
+): ReactNode {
   const sCitacemi = (t: string, klic: string): ReactNode[] => t.split(/(\[\d{1,3}\])/).map((kus, i) => {
     const m = /^\[(\d{1,3})\]$/.exec(kus);
     const z = m ? zdroje.get(Number(m[1])) : undefined;
-    return z ? <Citace key={`${klic}-${i}`} z={z} otevri={otevri} /> : kus ? <span key={`${klic}-${i}`}>{kus}</span> : null;
+    return z ? <Citace key={`${klic}-${i}`} z={z} otevri={otevri} otevriNaucene={otevriNaucene} /> : kus ? <span key={`${klic}-${i}`}>{kus}</span> : null;
   });
   return text.replace(/^(\s*)[-*] (?=\S)/gm, '$1• ').split(/(\*\*[^*\n]+?\*\*)/).map((kus, i) => {
     const tucne = /^\*\*([^*\n]+?)\*\*$/.exec(kus);
@@ -146,9 +167,10 @@ export function vykresliOdpoved(text: string, zdroje: Map<number, ZdrojOdpovedi>
   });
 }
 
-function Zdroje({ zdroje, otevri, ukladani }: {
+function Zdroje({ zdroje, otevri, otevriNaucene, ukladani }: {
   zdroje: ZdrojOdpovedi[];
   otevri: (dokumentId: string, list: number) => void;
+  otevriNaucene?: (zkusenostId: string) => void;
   /** Ukládání zdrojů z internetu do bible — jen pro přispěvatele (jinak undefined). */
   ukladani?: UkladaniWebu;
 }) {
@@ -167,6 +189,15 @@ function Zdroje({ zdroje, otevri, ukladani }: {
                 <span className="text-neutral-300"> (web, neověřený zdroj)</span> <ExternalLink size={14} className="inline" aria-hidden="true" />
                 {z.citat && <span className="block text-xs text-neutral-300">„{z.citat}“</span>}
               </a>
+            ) : z.zdroj === 'nauceno' ? (
+              <button type="button" className="tap w-full rounded-lg px-2 py-1.5 text-left text-sm hover:underline"
+                onClick={() => z.zkusenostId && otevriNaucene?.(z.zkusenostId)}>
+                <span className="font-black text-amber-300">[{z.n}]</span>{' '}
+                <GraduationCap size={14} className="inline text-amber-400" aria-hidden="true" />{' '}
+                <span className="font-bold">{z.nazev}</span>
+                <span className="text-neutral-300"> (naučeno od pivovaru{typeof z.uroven === 'number' ? `, úroveň ${z.uroven}` : ''})</span>
+                {z.citat && <span className="block text-xs text-neutral-300">„{z.citat}“</span>}
+              </button>
             ) : (
               <button type="button" className="tap w-full rounded-lg px-2 py-1.5 text-left text-sm hover:underline"
                 onClick={() => z.dokumentId && z.pdfIndex && otevri(z.dokumentId, z.pdfIndex)}>
@@ -198,16 +229,22 @@ function Kroky({ kroky }: { kroky: { popis: string; chyba: boolean }[] }) {
   );
 }
 
-function Odpoved({ z, otazka, otevri, smiUkladat }: {
+function Odpoved({ z, otazka, otevri, otevriNaucene, smiUkladat, role, poNauceni }: {
   z: ZpravaChatu;
   otazka: string | null;
   otevri: (dokumentId: string, list: number) => void;
-  /** Smí přihlášený uložit zdroj z internetu do bible (právo přispěvatele)? */
+  otevriNaucene?: (zkusenostId: string) => void;
+  /** Smí přihlášený uložit zdroj z internetu do bible a učit AI sládka (právo přispěvatele)? */
   smiUkladat: boolean;
+  role: BibleRole | null;
+  poNauceni?: () => void;
 }) {
   const mapa = new Map(z.citace.map((c) => [c.n, c]));
   const ukladani = useUkladaniWebu(z.citace, z.text);
   const [zkopirovano, setZkopirovano] = useState(false);
+  // Oprava odpovědi (R40): člověk napíše, jak je to správně — uloží se jako naučený záznam nazvaný otázkou.
+  const [oprava, setOprava] = useState(false);
+  const [opraveno, setOpraveno] = useState(false);
   const muzeSdilet = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
   async function kopiruj() {
     try {
@@ -230,10 +267,10 @@ function Odpoved({ z, otazka, otevri, smiUkladat }: {
     <article className={`${KARTA} space-y-3`} aria-label="Odpověď AI sládka">
       <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-wide text-amber-400"><Bot size={16} aria-hidden="true" /> AI sládek</div>
       <Kroky kroky={z.kroky} />
-      <VykresleniTextu.Provider value={(t) => vykresliOdpoved(t, mapa, otevri)}>
+      <VykresleniTextu.Provider value={(t) => vykresliOdpoved(t, mapa, otevri, otevriNaucene)}>
         <TextListuKnihy bloky={rozlozText(z.text, 'ocr')} />
       </VykresleniTextu.Provider>
-      <Zdroje zdroje={z.citace} otevri={otevri} ukladani={smiUkladat ? ukladani : undefined} />
+      <Zdroje zdroje={z.citace} otevri={otevri} otevriNaucene={otevriNaucene} ukladani={smiUkladat ? ukladani : undefined} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs text-neutral-400">
           {z.neuplna && <span className="mr-2 rounded border border-amber-600 px-1 font-bold text-amber-200">neúplná odpověď</span>}
@@ -249,8 +286,31 @@ function Odpoved({ z, otazka, otevri, smiUkladat }: {
               <Share2 size={16} aria-hidden="true" /> Sdílet
             </button>
           )}
+          {smiUkladat && (
+            <button type="button" className="btn-tmave text-sm" aria-expanded={oprava} onClick={() => { setOprava((o) => !o); setOpraveno(false); }}>
+              <Pencil size={16} aria-hidden="true" /> Opravit / doplnit
+            </button>
+          )}
         </div>
       </div>
+      {oprava && (
+        <section className="space-y-2 border-t border-neutral-700 pt-3" aria-label="Oprava odpovědi">
+          <p className="text-sm text-neutral-200">
+            Napiš svými slovy, jak je to u vás správně nebo co v odpovědi chybělo. AI sládek si to zapamatuje a příště odpoví podle toho.
+          </p>
+          <FormularNauceni
+            role={role}
+            pocatecniNazev={nazevOpravy(otazka)}
+            zdroj={ZDROJ_OPRAVY}
+            popisek="Jak je to správně"
+            napoveda="Např. „U nás podlahy nemyjeme louhem, ale pěnou, a dezinfikujeme až po oplachu.“"
+            tlacitko="Uložit opravu"
+            poUlozeni={() => { setOprava(false); setOpraveno(true); poNauceni?.(); }}
+            zrusit={() => setOprava(false)}
+          />
+        </section>
+      )}
+      {opraveno && <p role="status" className="text-sm font-bold text-emerald-200">Oprava uložená — polož otázku znovu a odpoví podle ní.</p>}
     </article>
   );
 }
@@ -275,19 +335,43 @@ function CekaNaClauda({ kontroluj, kontroluji, dlouho }: { kontroluj: () => void
   );
 }
 
-function Otazka({ text }: { text: string }) {
+function Otazka({ text, role, poNauceni }: { text: string; role: BibleRole | null; poNauceni?: () => void }) {
+  // „Naučit tohle“ (R40): co člověk AI sládkovi napsal, může jedním klepnutím uložit, ať to ví i příště.
+  const [uci, setUci] = useState(false);
+  const [nauceno, setNauceno] = useState(false);
+  const smiUcit = smiPrispivat(role);
   return (
-    <div className="ml-auto max-w-[90%] rounded-xl bg-amber-900 px-3 py-2 text-sm text-amber-50 whitespace-pre-wrap break-words" aria-label="Tvoje otázka">
-      {text}
+    <div className="ml-auto max-w-[90%] space-y-1">
+      <div className="rounded-xl bg-amber-900 px-3 py-2 text-sm text-amber-50 whitespace-pre-wrap break-words" aria-label="Tvoje otázka">
+        {text}
+      </div>
+      {smiUcit && !uci && (
+        <div className="flex items-center justify-end gap-2">
+          {nauceno && <span role="status" className="text-xs font-bold text-emerald-200">Naučeno</span>}
+          <button type="button" className="btn-tmave text-xs" onClick={() => { setUci(true); setNauceno(false); }}>
+            <GraduationCap size={14} aria-hidden="true" /> Naučit tohle
+          </button>
+        </div>
+      )}
+      {uci && (
+        <div className={`${KARTA} space-y-2`}>
+          <p className="text-sm text-neutral-200">Uprav text, ať je z něj jasné, co si má AI sládek pamatovat (otázku přepiš na to, jak to u vás je).</p>
+          <FormularNauceni role={role} pocatecniText={text} poUlozeni={() => { setUci(false); setNauceno(true); poNauceni?.(); }} zrusit={() => setUci(false)} />
+        </div>
+      )}
     </div>
   );
 }
 
 const datum = (iso: string | null) => (iso ? new Date(iso).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
-export function BibleChat({ otevri, problem, otazkaZvenku, role, doKnihovny }: {
+export function BibleChat({ otevri, problem, otazkaZvenku, role, doKnihovny, otevriNaucene, poNauceni }: {
   otevri: (dokumentId: string, list: number) => void;
-  /** Role v bibli: přispěvatel a správce mohou ukládat zdroje z internetu z odpovědí; čtenář ne. */
+  /** Otevře naučený záznam, na který odpověď odkazuje (záložka Naučit). */
+  otevriNaucene?: (zkusenostId: string) => void;
+  /** Člověk z chatu AI sládka něco naučil (oprava odpovědi, „Naučit tohle“) — seznam naučeného se má načíst znovu. */
+  poNauceni?: () => void;
+  /** Role v bibli: přispěvatel a správce mohou ukládat zdroje z internetu z odpovědí a učit AI sládka; čtenář ne. */
   role?: BibleRole | null;
   /** Otevře Knihovnu dokumentů (přidání další knihy); bez ní se tlačítko v přehledu knih nezobrazí. */
   doKnihovny?: () => void;
@@ -303,6 +387,9 @@ export function BibleChat({ otevri, problem, otazkaZvenku, role, doKnihovny }: {
   const [hledani, setHledani] = useState('');
   const [aktivni, setAktivni] = useState<{ id: string | null; nazev: string | null; problemId: string | null }>({ id: null, nazev: null, problemId: problem?.id ?? null });
   const [zpravy, setZpravy] = useState<ZpravaChatu[]>([]);
+  // Číslo otevřené konverzace v téhle obrazovce: otázky se v seznamu drží podle něj a svého pořadí, ne podle id —
+  // po návratu do appky dostane právě položená otázka id ze serveru a rozepsané „Naučit tohle“ by se jinak zavřelo.
+  const [epocha, setEpocha] = useState(0);
   const [probiha, setProbiha] = useState<{ kroky: string[]; text: string } | null>(null);
   const [otazka, setOtazka] = useState('');
   const [web, setWeb] = useState(false);
@@ -476,6 +563,7 @@ export function BibleChat({ otevri, problem, otazkaZvenku, role, doKnihovny }: {
     if (r.stav !== 'ok') { setChyba(r.zprava); return; }
     setAktivni({ id: r.data.id, nazev: r.data.nazev, problemId: r.data.problemId });
     setZpravy(r.data.zpravy);
+    setEpocha((e) => e + 1);
     setHistorie(false);
   }
 
@@ -549,7 +637,8 @@ export function BibleChat({ otevri, problem, otazkaZvenku, role, doKnihovny }: {
         Ptej se na cokoli, co se řeší v pivovaru — návod na vaření piva, obsluha varny, hygiena a plísně, vady piva, suroviny, výpočty nebo porucha
         zařízení. U problému (pivo nebo várka, co se děje a od kdy) se AI sládek (Claude) doptá a jde krok za krokem: příčiny od nejpravděpodobnější,
         co ověřit nebo změřit a co doporučuje. Hlavní zdroj jsou nahrané knihy a u tvrzení z nich je odkaz na stránku; když v nich téma není, odpoví
-        z obecné odborné praxe a řekne to. Hledá i ve várkách, profilu pivovaru a ve zkušenostech, čísla počítá výpočetním modulem. Internet je
+        z obecné odborné praxe a řekne to. Co ho naučíte v záložce „Naučit“ (nebo opravou odpovědi), přiloží si ke každé otázce a řekne, že to má od vás.
+        Hledá i ve várkách a profilu pivovaru, čísla počítá výpočetním modulem. Internet je
         v odpovědi vždy zvlášť a zdroje z něj jde uložit do bible. Na tvoje předplatné Claude odpovídá v aplikaci Claude přes konektor „{KONEKTOR}“ (hledá i na internetu)
         {ulozitOdpoved ? ' a odpověď uloží sem' : ''}; přímo tady v appce přes Claude API (platí se kredit, internet jen když je zaškrtnutý).
       </p>
@@ -631,8 +720,10 @@ export function BibleChat({ otevri, problem, otazkaZvenku, role, doKnihovny }: {
             </div>
           </div>
         )}
-        {zpravy.map((z, i) => (z.role === 'uzivatel' ? <Otazka key={z.id} text={z.text} />
-          : <Odpoved key={z.id} z={z} otazka={otazkaKOdpovedi(zpravy, i)} otevri={otevri} smiUkladat={smiPrispivat(role ?? null)} />))}
+        {zpravy.map((z, i) => (z.role === 'uzivatel'
+          ? <Otazka key={`${epocha}:${zpravy.slice(0, i).filter((x) => x.role === 'uzivatel').length}`} text={z.text} role={role ?? null} poNauceni={poNauceni} />
+          : <Odpoved key={z.id} z={z} otazka={otazkaKOdpovedi(zpravy, i)} otevri={otevri} otevriNaucene={otevriNaucene}
+            smiUkladat={smiPrispivat(role ?? null)} role={role ?? null} poNauceni={poNauceni} />))}
         {cekajici.size > 0 && <CekaNaClauda kontroluj={() => void zkontrolujTed()} kontroluji={kontroluji || !cekaNaClauda} dlouho={dlouho} />}
         {probiha && (
           <article className={`${KARTA} space-y-2`} aria-label="AI sládek odpovídá" aria-busy="true">
@@ -657,7 +748,8 @@ export function BibleChat({ otevri, problem, otazkaZvenku, role, doKnihovny }: {
         <textarea
           id="bible-chat-otazka"
           ref={policko}
-          className="input w-full min-h-[90px] normal-case"
+          className="input w-full normal-case"
+          rows={3}
           maxLength={4000}
           value={otazka}
           placeholder={problem ? 'Např. Najdi možné příčiny a co mám ověřit.' : 'Na cokoli z pivovaru — např. návod na vaření, obsluha varny, plíseň, proč pivo málo pění…'}

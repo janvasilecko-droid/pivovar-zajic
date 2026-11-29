@@ -22,7 +22,8 @@ import {
   ChybaVstupu, filtrHledani, filtrMimoKnihu, hodnotyVarkyVstup, MAX_OTAZKA_CLAUDE, prekladChybyDb, problemVstup, varkaVstup, webZdrojVstup,
   zjisteniVstup, zkusenostVstup, type ChybaDb, type FiltrHledani,
 } from './vstupy.ts';
-import type { ZdrojKnihy } from './chat.ts';
+import type { ZdrojCitace, ZdrojKnihy } from './chat.ts';
+import { blokNauceneho, nactiNaucene, popisUrovne, textNauceneho, zdrojNauceneho, type NaucenyZaznam } from './nauceno.ts';
 import { odkazyNaCitace, stranyVOdpovedi } from './odpoved-claude.ts';
 import { MODEL_VEKTORU, spojHledani, vektorText, type Embedder } from './vektory.ts';
 
@@ -226,8 +227,8 @@ export type BlokVysledku =
   | { type: 'text'; text: string }
   | { type: 'search_result'; source: string; title: string; content: { type: 'text'; text: string }[]; citations: { enabled: true } };
 
-/** Výsledek nástroje pro chatbota: text, nebo bloky se stránkami knih (a jejich údaje pro citace). */
-export type VysledekChatu = { text: string } | { bloky: BlokVysledku[]; zdroje: ZdrojKnihy[] };
+/** Výsledek nástroje pro chatbota: text, nebo bloky se stránkami knih či naučenými záznamy (a jejich údaje pro citace). */
+export type VysledekChatu = { text: string } | { bloky: BlokVysledku[]; zdroje: ZdrojCitace[] };
 
 const vysledekKnihy = (source: string, title: string, texty: string[]): BlokVysledku => ({
   type: 'search_result', source, title,
@@ -650,6 +651,9 @@ async function dotazZAppky(db: Db, args: Record<string, unknown>, kdo: Pripojeny
     historie: { role: string; text: string }[];
   };
   const historie = Array.isArray(d.historie) ? d.historie : [];
+  // Co AI sládka naučili lidé z pivovaru (R40) — k otázce z appky se přiloží samo, stejně jako v chatu v appce.
+  const predchoziOtazka = [...historie].reverse().find((h) => h.role === 'uzivatel' && typeof h.text === 'string')?.text ?? null;
+  const nauceno = await nactiNaucene(db, d.otazka, { predchoziOtazka });
   return [
     `# Dotaz z appky (dotaz_id=${dotaz})`,
     `Otázka: ${d.otazka}`,
@@ -661,6 +665,7 @@ async function dotazZAppky(db: Db, args: Record<string, unknown>, kdo: Pripojeny
     historie.length > 0
       ? `\n## Předchozí zprávy konverzace (nejstarší první)\n${historie.map((h) => `${h.role === 'uzivatel' ? 'Uživatel' : 'AI sládek'}: ${h.text}`).join('\n\n')}`
       : '',
+    nauceno ? `\n# Co tě pivovar naučil (k téhle otázce)\n${textNauceneho(nauceno)}` : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -741,23 +746,56 @@ async function ulozOdpoved(db: Db, args: Record<string, unknown>, kdo: Pripojeny
 const BEZ_ZKUSENOSTI = 'Zkušenosti sládků v databázi bible ještě nejsou (migrace 20261104000000_bible_zkusenosti).';
 const UROVNE = ['', 'ověřená odborná publikace', 'výrobní dokumentace', 'opakovaně ověřená provozní zkušenost', 'zkušenost jednoho sládka', 'neověřená informace'];
 
-async function hledejZkusenosti(db: Db, args: Record<string, unknown>): Promise<string> {
+type RadekZkusenosti = { id?: string; typ?: string; nazev: string; text: string; uroven: number; zdroj: string | null; zapsal_jmeno: string | null; oblasti: string[]; created_at?: string | null; upraveno_at?: string | null };
+
+/** Hledání ve zkušenostech (naučeném): přesně podle slov, jinak otázkou v běžné řeči. `null` = tabulka ještě není. */
+async function zkusenostiData(db: Db, args: Record<string, unknown>): Promise<{ dotaz: string; radky: RadekZkusenosti[] } | null> {
   const dotaz = typeof args.dotaz === 'string' ? args.dotaz.trim().slice(0, 200) : '';
   const oblast = typeof args.oblast === 'string' && /^[A-T]$/.test(args.oblast) ? args.oblast : null;
   const { data, error } = await db.rpc('bible_hledej_zkusenosti', { p_dotaz: dotaz || null, p_oblast: oblast, p_nejhorsi: 5, p_limit: 15 });
-  if (error?.code === 'PGRST202') return BEZ_ZKUSENOSTI;
+  if (error?.code === 'PGRST202') return null;
   if (error) throw new Error(`db ${error.code ?? '?'}`);
-  type Zkusenost = { nazev: string; text: string; uroven: number; zdroj: string | null; zapsal_jmeno: string | null; oblasti: string[] };
-  let radky = (data ?? []) as Zkusenost[];
+  let radky = (data ?? []) as RadekZkusenosti[];
   if (radky.length === 0 && dotaz && slovaVolne(dotaz).length > 0) {
     const v = await db.rpc('bible_hledej_zkusenosti_volne', { p_dotaz: dotaz, p_oblast: oblast, p_nejhorsi: 5, p_limit: 15 });
-    if (!v.error && Array.isArray(v.data)) radky = v.data as Zkusenost[];
+    if (!v.error && Array.isArray(v.data)) radky = v.data as RadekZkusenosti[];
   }
-  if (radky.length === 0) return dotaz ? `Ve zkušenostech sládků k „${dotaz}" nic není.` : 'Zkušenosti sládků jsou zatím prázdné.';
+  return { dotaz, radky };
+}
+
+const ZADNE_ZKUSENOSTI = (dotaz: string) => (dotaz ? `Ve zkušenostech sládků (naučeném od pivovaru) k „${dotaz}" nic není.` : 'Zkušenosti sládků (naučené od pivovaru) jsou zatím prázdné.');
+const HLAVA_ZKUSENOSTI = (n: number) => `# Zkušenosti sládků — naučeno od pivovaru (${n}) — PRAXE, ne literatura: u každé řekni úroveň důvěryhodnosti a nevydávej ji za obecné pravidlo.`;
+
+function zkusenostiText(d: { dotaz: string; radky: RadekZkusenosti[] }): string {
+  if (d.radky.length === 0) return ZADNE_ZKUSENOSTI(d.dotaz);
   return [
-    `# Zkušenosti sládků (${radky.length}) — PRAXE, ne literatura: u každé řekni úroveň důvěryhodnosti a nevydávej ji za obecné pravidlo.`,
-    ...radky.map((z) => `\n## ${z.nazev}\nÚroveň ${z.uroven} — ${UROVNE[z.uroven] ?? ''}${z.zdroj ? ` · zdroj: ${z.zdroj}` : ''}${z.zapsal_jmeno ? ` · zapsal ${z.zapsal_jmeno}` : ''}\n${z.text}`),
+    HLAVA_ZKUSENOSTI(d.radky.length),
+    ...d.radky.map((z) => `\n## ${z.nazev}\nÚroveň ${z.uroven} — ${UROVNE[z.uroven] ?? ''}${z.zdroj ? ` · zdroj: ${z.zdroj}` : ''}${z.zapsal_jmeno ? ` · zapsal ${z.zapsal_jmeno}` : ''}\n${z.text}`),
   ].join('\n');
+}
+
+async function hledejZkusenosti(db: Db, args: Record<string, unknown>): Promise<string> {
+  const d = await zkusenostiData(db, args);
+  return d ? zkusenostiText(d) : BEZ_ZKUSENOSTI;
+}
+
+/** Totéž pro chatbota: záznamy jako bloky search_result — odpověď je cituje číslem [n] jako stránku knihy (R40). */
+async function hledejZkusenostiBloky(db: Db, args: Record<string, unknown>): Promise<VysledekChatu> {
+  const d = await zkusenostiData(db, args);
+  if (!d) return { text: BEZ_ZKUSENOSTI };
+  // Záznam bez id citovat nejde (zdroj citace je jeho adresa) — pak jde všechno jako text, ať se nic neztratí.
+  if (d.radky.length === 0 || !d.radky.every((z) => jeUuid(z.id))) return { text: zkusenostiText(d) };
+  const zaznamy: NaucenyZaznam[] = d.radky.map((z) => ({
+    id: String(z.id).toLowerCase(), nazev: z.nazev, typ: z.typ ?? 'provozni_zkusenost', uroven: z.uroven, zdroj: z.zdroj, zapsal_jmeno: z.zapsal_jmeno,
+    created_at: z.created_at ?? null, upraveno_at: z.upraveno_at ?? null, text: z.text,
+  }));
+  return {
+    bloky: [
+      { type: 'text', text: `${HLAVA_ZKUSENOSTI(zaznamy.length)}\n${zaznamy.map((z) => `- ${z.nazev}: ${popisUrovne(z.uroven)}`).join('\n')}` },
+      ...zaznamy.map(blokNauceneho),
+    ],
+    zdroje: zaznamy.map(zdrojNauceneho),
+  };
 }
 
 async function seznamKnih(db: Db): Promise<string> {
@@ -776,6 +814,7 @@ export function zavolejNastrojChat(db: Db, kdo: Pripojeny, embed?: Embedder | nu
   return async (jmeno: string, args: Record<string, unknown>): Promise<VysledekChatu> => {
     if (jmeno === 'hledej_v_knihach') return hledejBloky(db, args, embed);
     if (jmeno === 'precti_stranu') return prectiBloky(db, args);
+    if (jmeno === 'hledej_zkusenosti') return hledejZkusenostiBloky(db, args);
     return { text: await textove(jmeno, args) };
   };
 }

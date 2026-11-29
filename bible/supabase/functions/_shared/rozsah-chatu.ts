@@ -40,7 +40,7 @@ export type RezimOdpovedi = (typeof REZIMY_ODPOVEDI)[number];
  * Přísný režim „jen z knih a dat“ (zadání majitele z RAG šablony: „odpovídat výhradně na základě mých
  * oborových dat“). Jde do proměnné části promptu (kontext dotazu), ne do cachovaného systémového promptu.
  */
-export const REZIM_JEN_Z_DAT = 'REŽIM ODPOVĚDÍ: JEN Z KNIH A DAT (přísný). Odpovídej výhradně z toho, co vrátily nástroje — knihy, zkušenosti sládků, várky, profil pivovaru, stav sklepa a výpočty. '
+export const REZIM_JEN_Z_DAT = 'REŽIM ODPOVĚDÍ: JEN Z KNIH A DAT (přísný). Odpovídej výhradně z toho, co vrátily nástroje a co je přiloženo u otázky — knihy, naučené záznamy od pivovaru a zkušenosti sládků, várky, profil pivovaru, stav sklepa a výpočty. '
   + 'Nepřidávej obecnou znalost, vlastní doporučení ani odhady mimo tato data, ani když odpověď znáš; toto pravidlo má přednost před pravidlem o obecné odborné praxi. '
   + 'Doporučení a postupy uváděj jen tehdy, když je obsahují zdroje (s citací). '
   + 'Když odpověď v datech není, napiš „V nahraných datech jsem odpověď nenašel“, řekni, co by pomohlo nahrát nebo zapsat, a podej jen to, co data opravdu říkají. '

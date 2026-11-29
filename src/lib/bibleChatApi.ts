@@ -14,9 +14,13 @@ export type ZdrojOdpovedi = {
   nazev: string;
   tistena: string | null;
   kapitola: string | null;
-  zdroj: 'original' | 'preklad' | 'web';
+  /** `nauceno` = záznam, který AI sládka naučili lidé z pivovaru (R40); pak je vyplněné `zkusenostId`. */
+  zdroj: 'original' | 'preklad' | 'web' | 'nauceno';
   url: string | null;
   citat: string;
+  /** Jen u `nauceno`: id záznamu ve Zkušenostech sládků a jeho úroveň důvěryhodnosti 1–5. */
+  zkusenostId?: string;
+  uroven?: number;
 };
 
 export type KrokOdpovedi = { nastroj: string; popis: string; chyba: boolean };
@@ -78,10 +82,19 @@ const cislo = (v: unknown): number => {
   return Number.isFinite(n) ? n : 0;
 };
 
-/** Zdroj citace z dat funkce — kniha (id + list), nebo webová adresa jen http(s). */
+/** Zdroj citace z dat funkce — kniha (id + list), webová adresa jen http(s), nebo naučený záznam (id). */
 export function zdrojZDat(v: unknown): ZdrojOdpovedi | null {
   const o = (v ?? {}) as Record<string, unknown>;
   if (typeof o.n !== 'number' || !Number.isInteger(o.n) || o.n < 1) return null;
+  if (o.zdroj === 'nauceno') {
+    const zkusenostId = id(o.zkusenostId);
+    if (!zkusenostId) return null;
+    const uroven = typeof o.uroven === 'number' && Number.isInteger(o.uroven) && o.uroven >= 1 && o.uroven <= 5 ? o.uroven : undefined;
+    return {
+      n: o.n, dokumentId: null, pdfIndex: null, nazev: text(o.nazev) || 'Naučeno od pivovaru', tistena: null, kapitola: null, zdroj: 'nauceno', url: null,
+      citat: text(o.citat) ?? '', zkusenostId: zkusenostId.toLowerCase(), ...(uroven !== undefined ? { uroven } : {}),
+    };
+  }
   const web = o.zdroj === 'web';
   const url = web && typeof o.url === 'string' && /^https?:\/\//i.test(o.url) ? o.url : null;
   const dokumentId = web ? null : id(o.dokumentId);

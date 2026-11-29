@@ -8,7 +8,7 @@ import { ChybaNastroje, orizni } from './mcp.ts';
 import type { VysledekChatu } from './nastroje.ts';
 import {
   CAS_NA_NASTROJE_MS, cenaVolani, chybaApi, MAX_KOL, nastrojeKProvedeni, NULOVA_CENA, obsahKOdeslani, popisKroku, sectiCeny,
-  textSCitacemi, type CenaVolani, type Cenik, type SpotrebaApi, type ZdrojKnihy, type ZdrojOdpovedi,
+  textSCitacemi, type CenaVolani, type Cenik, type SpotrebaApi, type ZdrojCitace, type ZdrojOdpovedi,
 } from './chat.ts';
 
 /** Výsledek textového nástroje (várky, výpočty, profil…) nejvýš takhle dlouhý. */
@@ -25,6 +25,41 @@ export type VolaniClauda = (
   p: { zpravy: readonly ZpravaApi[]; posledni: boolean },
   udalosti: { text: (kus: string) => void; hledaniNaWebu: () => void },
 ) => Promise<ZpravaClauda>;
+
+/** Jak se má Claude zavolat po předchozích odmítnutích (400): se záložním modelem? s přílohou naučeného jen jako textem? */
+export type StupenVolani = { fallback: boolean; prilohaTextem: boolean };
+
+/**
+ * Volání Clauda s ústupky po chybě 400 (odmítnutý požadavek se neplatí). Stav platí pro celou odpověď —
+ * co jednou neprošlo, se v dalších kolech nezkouší znovu:
+ *  1. beta záložního modelu nemusí být pro účet dostupná → dál bez ní;
+ *  2. příloha „Naučeno od pivovaru“ jako bloky s citacemi u otázky (R40) → dál jako prostý text;
+ *  3. pak už je to skutečná chyba požadavku.
+ * Jiné chyby než 400 a přerušení (čas) jdou rovnou ven.
+ */
+export function volaniSUstupky<P, U, R>(o: {
+  volej: (p: P, udalosti: U, stupen: StupenVolani) => Promise<R>;
+  je400: (e: unknown) => boolean;
+  preruseno: () => boolean;
+  /** Je k otázce přiložené naučené (má smysl zkoušet ho poslat jako text)? */
+  maPrilohu: boolean;
+  /** Do logu jen, který ústupek se udělal — nikdy text. */
+  log: (ustupek: 'bez_zalozniho_modelu' | 'priloha_textem') => void;
+}): (p: P, udalosti: U) => Promise<R> {
+  const stupen: StupenVolani = { fallback: true, prilohaTextem: false };
+  return async (p, udalosti) => {
+    for (;;) {
+      try {
+        return await o.volej(p, udalosti, { ...stupen });
+      } catch (e) {
+        if (o.preruseno() || !o.je400(e)) throw e;
+        if (stupen.fallback) { stupen.fallback = false; o.log('bez_zalozniho_modelu'); continue; }
+        if (o.maPrilohu && !stupen.prilohaTextem) { stupen.prilohaTextem = true; o.log('priloha_textem'); continue; }
+        throw e;
+      }
+    }
+  };
+}
 
 export type Krok = { nastroj: string; popis: string; chyba?: true };
 export type Udalost = Record<string, unknown> & { typ: string };
@@ -72,12 +107,17 @@ export async function smyckaChatu(k: {
   ted?: () => number;
   /** Do logu jen druh chyby nástroje — nikdy text. */
   logChyby?: (nastroj: string, druh: string) => void;
+  /** Zdroje přiložené už k otázce (naučené záznamy, R40) — dají se citovat stejně jako výsledky nástrojů. */
+  zdrojePredem?: readonly ZdrojCitace[];
+  /** Kroky udělané před prvním voláním Clauda (co se k otázce přiložilo) — ukážou se v „Jak jsem hledal“. */
+  uvodniKroky?: readonly Krok[];
 }): Promise<VysledekSmycky> {
   const ted = k.ted ?? Date.now;
   const zacatek = ted();
   const zpravy = k.zpravy;
-  const knihy = new Map<string, ZdrojKnihy>();
-  const kroky: Krok[] = [];
+  const knihy = new Map<string, ZdrojCitace>((k.zdrojePredem ?? []).map((z) => [z.source, z]));
+  const kroky: Krok[] = [...(k.uvodniKroky ?? [])];
+  for (const krok of kroky) k.posli({ typ: 'krok', popis: krok.popis });
   const mezitexty: string[] = [];
   let cena = NULOVA_CENA;
   let volani = 0;

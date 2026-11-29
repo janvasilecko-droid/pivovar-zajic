@@ -187,3 +187,31 @@ describe('stav, konverzace a strop přes bible-api', () => {
     expect(usdText(12.5)).toBe('12,50 USD');
   });
 });
+
+describe('citace naučeného záznamu (R40)', () => {
+  const ZKUSENOST = 'AAAAAAAA-0000-4000-8000-000000000001';
+  it('zdroj „nauceno“ s id záznamu a úrovní; bez knihy a bez adresy', () => {
+    expect(zdrojZDat({ n: 2, zdroj: 'nauceno', zkusenostId: ZKUSENOST, nazev: 'Podlahy ve sklepě', uroven: 3, citat: 'Pěnou.', dokumentId: 'x', url: 'https://x.cz' })).toEqual({
+      n: 2, dokumentId: null, pdfIndex: null, nazev: 'Podlahy ve sklepě', tistena: null, kapitola: null, zdroj: 'nauceno', url: null, citat: 'Pěnou.',
+      zkusenostId: ZKUSENOST.toLowerCase(), uroven: 3,
+    });
+  });
+  it('bez názvu obecný popis; úroveň mimo 1–5 se nepřevezme; bez platného id záznamu se zdroj zahodí', () => {
+    const bez = zdrojZDat({ n: 1, zdroj: 'nauceno', zkusenostId: ZKUSENOST, uroven: 9 });
+    expect(bez).toMatchObject({ nazev: 'Naučeno od pivovaru', citat: '', zdroj: 'nauceno' });
+    expect(bez && 'uroven' in bez).toBe(false);
+    expect(zdrojZDat({ n: 1, zdroj: 'nauceno', zkusenostId: ZKUSENOST, uroven: 0 })).not.toHaveProperty('uroven');
+    expect(zdrojZDat({ n: 1, zdroj: 'nauceno', zkusenostId: ZKUSENOST, uroven: 5 })).toHaveProperty('uroven', 5);
+    expect(zdrojZDat({ n: 1, zdroj: 'nauceno', zkusenostId: ZKUSENOST, uroven: 1 })).toHaveProperty('uroven', 1);
+    expect(zdrojZDat({ n: 1, zdroj: 'nauceno', zkusenostId: 'neni-id' })).toBeNull();
+    expect(zdrojZDat({ n: 1, zdroj: 'nauceno' })).toBeNull();
+    expect(zdrojZDat({ n: 0, zdroj: 'nauceno', zkusenostId: ZKUSENOST })).toBeNull();
+  });
+  it('hotová odpověď nese naučený zdroj vedle knihy', () => {
+    const u = udalostZRadku(JSON.stringify({
+      typ: 'hotovo', konverzace_id: '99999999-8888-7777-6666-555555555555', text: 'Pěnou[1].',
+      citace: [{ n: 1, zdroj: 'nauceno', zkusenostId: ZKUSENOST, nazev: 'Podlahy', uroven: 4 }], kroky: [{ nastroj: 'nauceno', popis: 'Čtu, co jste mě naučili: 1 záznam' }],
+    }));
+    expect(u).toMatchObject({ typ: 'hotovo', citace: [{ n: 1, zdroj: 'nauceno', zkusenostId: ZKUSENOST.toLowerCase(), uroven: 4 }], kroky: [{ popis: 'Čtu, co jste mě naučili: 1 záznam' }] });
+  });
+});
