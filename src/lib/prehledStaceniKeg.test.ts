@@ -1,7 +1,7 @@
 // Přehled stáčení KEG jako tabulka (17. 10. 2026: „udělej takhle i přehled stáčení KEG").
 import { describe, expect, it } from 'vitest';
 import { davkyStaceni, dnyStaceni } from './prehledStaceni';
-import { bunkaDavky, sloupceKeg, souctyDne, zaznamyBezSloupce, zdrojAVytrata, type ZaznamKeg } from './prehledStaceniKeg';
+import { bunkaDavky, kusyDavky, kusyDne, kusyZaznamu, sloupceKeg, souctyDne, souctyDneOdberatele, sudyOdberateleDavky, zaznamyBezSloupce, zdrojAVytrata, type ZaznamKeg } from './prehledStaceniKeg';
 
 const OBJEM: Record<string, number> = { k50: 50, k30: 30, k20: 20, k15: 15, k5: 5, bez: 0 };
 const z = (id: string, datum: string, beer: string, pkg: string, ks: number, zdroj?: number | null): ZaznamKeg => ({
@@ -29,7 +29,7 @@ describe('bunkaDavky a součty', () => {
     expect(bunkaDavky(sv, 30)).toMatchObject({ ks: 4 });
     expect(bunkaDavky(sv, 30).zaznamy.map((x) => x.id)).toEqual(['2', '3']);
     expect(bunkaDavky(sv, 50).ks).toBe(2);
-    expect(bunkaDavky(sv, 20)).toEqual({ ks: 0, zaznamy: [] });
+    expect(bunkaDavky(sv, 20)).toEqual({ ks: 0, odberatele: 0, zaznamy: [] });
   });
 
   it('součty dne po sloupcích', () => {
@@ -64,5 +64,60 @@ describe('řez ve výtratě', () => {
   it('řádek řezu nemá výtratu (nese jen podíl jednoho tanku)', () => {
     const r = { ...z('1', '2026-10-19', 'sv', 'k30', 7, 30), source_volume_l: 105, note: 'Řez: Tank 6 50 % + Tank 7 50 %' };
     expect(zdrojAVytrata(dny([r])[0].davky[0])).toEqual({ zdrojL: 0, vytrata: null });
+  });
+});
+
+// Majitel 27. a 29. 11. 2026: sudy odběratele (Duck and Dog) se do počtu stočených sudů nepočítají, jen objem.
+describe('sudy odběratele — do kusů ne, do litrů ano', () => {
+  const DAD = 'do sudů odběratele (Duck and Dog)';
+  const s = (id: string, pkg: string, ks: number, note: string | null, beer = 'sv'): ZaznamKeg => ({ ...z(id, '2026-11-30', beer, pkg, ks), note });
+  const d = dny([
+    s('1', 'k30', 16, null),
+    s('2', 'k30', 13, DAD),
+    s('3', 'k50', 3, `Řez: Tank 4 50 % + Tank 7 50 %; ${DAD}`),
+    s('4', 'k50', 18, 'Proplach cest: NaOH 2% (20 minut)'),
+    s('5', 'k20', 4, 'do sudů odběratele'),
+    s('6', 'k30', 5, null, 'tm'),
+  ]);
+  const sv = d[0].davky.find((x) => x.beerId === 'sv')!;
+
+  it('buňka dělí kusy: naše zvlášť, odběratelovy zvlášť; záznamy zůstávají všechny', () => {
+    expect(bunkaDavky(sv, 30)).toMatchObject({ ks: 16, odberatele: 13 });
+    expect(bunkaDavky(sv, 30).zaznamy.map((x) => x.id)).toEqual(['1', '2']);
+    expect(bunkaDavky(sv, 50)).toMatchObject({ ks: 18, odberatele: 3 });
+    // Buňka jen se sudy odběratele: mezi našimi nula.
+    expect(bunkaDavky(sv, 20)).toMatchObject({ ks: 0, odberatele: 4 });
+  });
+
+  it('součty dne po sloupcích: naše a odběratelovy zvlášť', () => {
+    expect(souctyDne(d[0], [50, 30, 20])).toEqual([18, 21, 0]);
+    expect(souctyDneOdberatele(d[0], [50, 30, 20])).toEqual([3, 13, 4]);
+  });
+
+  it('kusy dávky a dne; litry se nedělí — počítá se celý objem', () => {
+    expect(kusyDavky(sv)).toEqual({ ks: 34, odberatele: 20 });
+    expect(kusyDne(d[0])).toEqual({ ks: 39, odberatele: 20 });
+    // 16×30 + 13×30 + 3×50 + 18×50 + 4×20 = 2 000 l u světlé, + 5×30 u tmavé.
+    expect(sv.celkemL).toBe(2000);
+    expect(d[0].celkemL).toBe(2150);
+  });
+
+  it('sloupec vznikne i tam, kde jsou jen sudy odběratele', () => {
+    expect(sloupceKeg(d)).toEqual([50, 30, 20]);
+  });
+
+  it('popis sudů odběratele v dávce: od největšího, jména jednou', () => {
+    expect(sudyOdberateleDavky(sv)).toEqual({ text: '3× 50 L, 13× 30 L, 4× 20 L', odberatele: ['Duck and Dog'] });
+    expect(sudyOdberateleDavky(d[0].davky.find((x) => x.beerId === 'tm')!)).toBeNull();
+  });
+
+  it('obal mimo katalog a značka beze jména', () => {
+    const dd = dny([s('1', 'bez', 2, 'do sudů odběratele')]);
+    expect(sudyOdberateleDavky(dd[0].davky[0])).toEqual({ text: '2× obal mimo katalog', odberatele: [] });
+  });
+
+  it('bez značky se nic nemění: všechno jsou sudy pivovaru', () => {
+    expect(kusyZaznamu([s('1', 'k30', 16, null), s('2', 'k30', 4, 'nalil jsem to do sudů odběratele a dva do našich')])).toEqual({ ks: 20, odberatele: 0 });
+    expect(kusyZaznamu([])).toEqual({ ks: 0, odberatele: 0 });
   });
 });
