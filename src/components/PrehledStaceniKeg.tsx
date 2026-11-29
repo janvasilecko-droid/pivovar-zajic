@@ -11,6 +11,9 @@
 //    záznamů téhož obalu, otevřou se podrobnosti,
 //  - klepnutí na název piva otevře podrobnosti: záznamy po jednom (úprava, ±1,
 //    smazání). Tam zůstalo všechno, co uměla dlaždice před tabulkou.
+//  - sudy ODBĚRATELE (značka na řádku stáčení, lib/sudyOdberatele.ts) se nepočítají do kusů, jen do litrů
+//    (majitel 27. a 29. 11. 2026: „DaD … ani do počtu stočených sudů, jen se počítá objem“). Jsou vidět
+//    vedle čísla jako „+13 odb.“ a pod řádkem je napsáno, čí sudy to byly.
 // Zápisy do databáze zůstávají v Kegging.tsx a chodí sem jako funkce.
 import { Fragment, useState } from 'react';
 import { ClipboardList, Pencil, Trash2 } from 'lucide-react';
@@ -18,7 +21,8 @@ import type { Beer, Package } from '../lib/supabase';
 import { beerBg, beerBorder, beerText, formatPackageLabel } from '../lib/supabase';
 import { puvodZapisu } from '../lib/puvodZapisu';
 import { davkyStaceni, dnyStaceni, nazevDne, type DavkaStaceni } from '../lib/prehledStaceni';
-import { bunkaDavky, sloupceKeg, souctyDne, zaznamyBezSloupce, zdrojAVytrata, type ZaznamKeg } from '../lib/prehledStaceniKeg';
+import { bunkaDavky, kusyDne, sloupceKeg, souctyDne, souctyDneOdberatele, sudyOdberateleDavky, zaznamyBezSloupce, zdrojAVytrata, type ZaznamKeg } from '../lib/prehledStaceniKeg';
+import { bezZnackySuduOdberatele, jeDoSuduOdberatele, popisSuduOdberatele } from '../lib/sudyOdberatele';
 import { vytrataKeKontrole } from '../lib/prehledStaceniTabulka';
 import { Modal } from './ui';
 import { PolicekCisla } from './PrehledStaceniLahvi';
@@ -26,8 +30,20 @@ import { IkonaSud } from './ikony';
 
 /** Buňka s kusy — stejná jantarová jako sudy v tabulce lahví. */
 const BARVA_BUNKY = 'bg-amber-100 text-amber-900';
+/** Buňka, kde jsou jen sudy odběratele — do kusů se nepočítají, proto bez jantarové výplně. */
+const BARVA_BUNKY_ODBERATELE = 'bg-white text-neutral-800 border border-dashed border-neutral-400';
+
+/** „+13 odb.“ — kusy stočené do sudů odběratele (do počtu sudů se nepočítají). */
+function Odberatele({ ks, samotne }: { ks: number; samotne?: boolean }) {
+  return (
+    <span className={`block text-udaj font-bold leading-tight ${samotne ? 'text-neutral-800' : 'text-neutral-700'}`} data-testid="odb-keg">
+      +{ks} odb.
+    </span>
+  );
+}
 
 const cislo = (n: number) => n.toLocaleString('cs-CZ', { maximumFractionDigits: 1 });
+const velkePismeno = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 type Props<R extends ZaznamKeg & { package_label?: string | null }> = {
   zaznamy: R[];
@@ -57,15 +73,23 @@ export default function PrehledStaceniKeg<R extends ZaznamKeg & { package_label?
   const vybrana: DavkaStaceni<R> | undefined = vybranyKlic
     ? dny.flatMap((d) => d.davky).find((d) => d.klic === vybranyKlic)
     : undefined;
+  const jsouSudyOdberatele = zaznamy.some((z) => jeDoSuduOdberatele(z.note));
 
   return (
     <div className="space-y-3" data-testid="prehled-keg-po-dnech">
       <p className="text-udaj text-neutral-600">
         Klepni na číslo a přepiš ho (Enter uloží). Klepnutí na název piva otevře podrobnosti: záznamy po jednom, úprava a smazání.
       </p>
+      {jsouSudyOdberatele && (
+        <p className="text-udaj font-bold text-neutral-800 bg-neutral-100 border border-neutral-300 rounded px-2 py-1" data-testid="vysvetlivka-odb-keg">
+          „odb.“ = sudy odběratele. Do kusů se nepočítají, do litrů ano.
+        </p>
+      )}
 
       {dny.map((den) => {
         const soucty = souctyDne(den, sloupce);
+        const souctyOdb = souctyDneOdberatele(den, sloupce);
+        const kusy = kusyDne(den);
         const idDne = `keg-den-${den.datum || 'bez-data'}`;
         return (
           <section key={den.datum} aria-labelledby={idDne} data-testid="den-keg" className="rounded-xl border-2 border-amber-300/80 bg-white overflow-hidden shadow-2xs">
@@ -74,7 +98,9 @@ export default function PrehledStaceniKeg<R extends ZaznamKeg & { package_label?
                 <span className="truncate">{nazevDne(den.datum)}</span>
                 {den.datum === dnes && <span className="chip badge-amber !py-0 shrink-0">dnes</span>}
               </h3>
-              <span className="shrink-0 text-sm font-black text-amber-900 tabular-nums">{den.celkemKs} ks · {cislo(den.celkemL)} L</span>
+              <span className="shrink-0 text-sm font-black text-amber-900 tabular-nums" data-testid="soucet-dne-keg">
+                {kusy.ks} ks{kusy.odberatele !== 0 && <span title="Sudy odběratele — do kusů se nepočítají"> +{kusy.odberatele} odb.</span>} · {cislo(den.celkemL)} L
+              </span>
             </header>
 
             <div className="overflow-x-auto">
@@ -99,7 +125,9 @@ export default function PrehledStaceniKeg<R extends ZaznamKeg & { package_label?
                     const { zdrojL, vytrata } = zdrojAVytrata(davka);
                     const kontrola = vytrataKeKontrole(vytrata);
                     const mimo = zaznamyBezSloupce(davka, sloupce);
-                    const poznamky = [...new Set(davka.polozky.map((p) => (p.zaznam.note ?? '').trim()).filter((t) => t && !puvodZapisu(t)))];
+                    const odberatelovy = sudyOdberateleDavky(davka);
+                    // Značku sudů odběratele ukazuje řádek výš (sudy-odberatele-keg), v poznámce by byla podruhé.
+                    const poznamky = [...new Set(davka.polozky.map((p) => bezZnackySuduOdberatele(p.zaznam.note) ?? '').filter((t) => t && !puvodZapisu(t)))];
                     const puvody = [...new Set(davka.polozky.map((p) => puvodZapisu(p.zaznam.note)?.popis).filter((t): t is string => !!t))];
                     return (
                       <Fragment key={davka.klic}>
@@ -125,16 +153,17 @@ export default function PrehledStaceniKeg<R extends ZaznamKeg & { package_label?
                             const klicBunky = `${davka.klic}|${l}`;
                             return (
                               <td key={l} className={`p-px text-center border-t-2 border-black/15 ${i === 0 ? 'border-l border-l-neutral-200' : ''}`}>
-                                {b.ks === 0 ? (
+                                {b.ks === 0 && b.odberatele === 0 ? (
                                   <span className="block py-2 text-neutral-400" aria-hidden>·</span>
                                 ) : editace === klicBunky && b.zaznamy.length === 1 ? (
                                   <PolicekCisla
-                                    vychozi={String(b.ks)}
+                                    vychozi={String(b.ks + b.odberatele)}
                                     popisek={`Počet sudů ${cislo(l)} L — ${davka.beerName}`}
                                     onPotvrdit={(text) => {
                                       setEditace(null);
                                       const n = Math.round(Number(text.replace(',', '.')));
-                                      if (Number.isFinite(n) && n >= 1 && n !== b.ks) onPocet(b.zaznamy[0].id, n);
+                                      // Jediný záznam v buňce: jeho počet je buď mezi našimi, nebo mezi odběratelovými.
+                                      if (Number.isFinite(n) && n >= 1 && n !== b.ks + b.odberatele) onPocet(b.zaznamy[0].id, n);
                                     }}
                                     onZrusit={() => setEditace(null)}
                                   />
@@ -142,10 +171,11 @@ export default function PrehledStaceniKeg<R extends ZaznamKeg & { package_label?
                                   <button
                                     type="button"
                                     onClick={() => (b.zaznamy.length === 1 ? setEditace(klicBunky) : setVybranyKlic(davka.klic))}
-                                    aria-label={`${davka.beerName}, ${cislo(l)} L: ${b.ks} ks${b.zaznamy.length > 1 ? ' (víc záznamů)' : ''}`}
-                                    className={`block mx-auto w-full max-w-[4.5rem] min-h-[44px] min-w-[2.5rem] rounded-md px-0.5 text-sm font-extrabold tabular-nums transition ${BARVA_BUNKY}`}
+                                    aria-label={`${davka.beerName}, ${cislo(l)} L: ${b.ks} ks${b.odberatele !== 0 ? ` a ${b.odberatele} ks v sudech odběratele` : ''}${b.zaznamy.length > 1 ? ' (víc záznamů)' : ''}`}
+                                    className={`block mx-auto w-full max-w-[4.5rem] min-h-[44px] min-w-[2.5rem] rounded-md px-0.5 text-sm font-extrabold tabular-nums transition ${b.ks === 0 ? BARVA_BUNKY_ODBERATELE : BARVA_BUNKY}`}
                                   >
-                                    {b.ks}{b.zaznamy.length > 1 && <span className="text-udaj font-bold text-amber-800"> ×{b.zaznamy.length}</span>}
+                                    {b.ks !== 0 && b.ks}{b.ks !== 0 && b.zaznamy.length > 1 && <span className="text-udaj font-bold text-amber-800"> ×{b.zaznamy.length}</span>}
+                                    {b.odberatele !== 0 && <Odberatele ks={b.odberatele} samotne={b.ks === 0} />}
                                   </button>
                                 )}
                               </td>
@@ -176,6 +206,11 @@ export default function PrehledStaceniKeg<R extends ZaznamKeg & { package_label?
                                   <Pencil size={13} aria-hidden /> Upravit / smazat
                                 </button>
                               </div>
+                              {odberatelovy && (
+                                <p className="font-bold text-neutral-800" data-testid="sudy-odberatele-keg">
+                                  V sudech odběratele{odberatelovy.odberatele.length > 0 ? ` (${odberatelovy.odberatele.join(', ')})` : ''}: {odberatelovy.text} — jen litry, do kusů se nepočítají.
+                                </p>
+                              )}
                               {mimo.length > 0 && (
                                 <p className="font-bold text-neutral-800">
                                   jiné obaly: {mimo.map((z) => `${z.quantity}× ${formatPackageLabel(z.package_label) || 'obal chybí v katalogu'}`).join(', ')}
@@ -201,7 +236,10 @@ export default function PrehledStaceniKeg<R extends ZaznamKeg & { package_label?
                   <tr data-testid="celkem-dne-keg" className="bg-amber-50 text-amber-950">
                     <th scope="row" className="sticky left-0 z-[1] bg-amber-50 text-left align-middle px-2 py-1.5 border-t-2 border-amber-300 text-[13px] font-black">Celkem</th>
                     {sloupce.map((l, i) => (
-                      <td key={l} className={`px-px py-1.5 text-center font-black tabular-nums border-t-2 border-amber-300 ${i === 0 ? 'border-l' : ''}`}>{soucty[i] || '—'}</td>
+                      <td key={l} className={`px-px py-1.5 text-center font-black tabular-nums border-t-2 border-amber-300 ${i === 0 ? 'border-l' : ''}`}>
+                        {soucty[i] || (souctyOdb[i] ? '' : '—')}
+                        {souctyOdb[i] !== 0 && <Odberatele ks={souctyOdb[i]} samotne={!soucty[i]} />}
+                      </td>
                     ))}
                   </tr>
                 </tfoot>
@@ -222,8 +260,13 @@ export default function PrehledStaceniKeg<R extends ZaznamKeg & { package_label?
                   </span>
                   <span className="ml-auto font-display font-black text-lg tabular-nums text-amber-950">{r.quantity} ks</span>
                 </div>
-                {(r.note ?? '').trim() && !puvodZapisu(r.note) && (
-                  <p className="text-xs font-semibold text-neutral-700 break-words">{r.note}</p>
+                {jeDoSuduOdberatele(r.note) && (
+                  <p className="text-xs font-bold text-neutral-800 bg-neutral-100 border border-neutral-300 rounded px-1.5 py-0.5" data-testid="stitek-sudy-odberatele">
+                    {velkePismeno(popisSuduOdberatele(r.note))} — počítají se jen litry, ne kusy.
+                  </p>
+                )}
+                {bezZnackySuduOdberatele(r.note) && !puvodZapisu(r.note) && (
+                  <p className="text-xs font-semibold text-neutral-700 break-words">{bezZnackySuduOdberatele(r.note)}</p>
                 )}
                 {puvodZapisu(r.note) && (
                   <div className="text-udaj font-bold text-sky-800 bg-sky-50 border border-sky-200 rounded px-1.5 py-0.5 inline-flex items-center gap-1">

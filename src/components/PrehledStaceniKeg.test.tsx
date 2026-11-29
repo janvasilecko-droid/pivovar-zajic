@@ -138,3 +138,93 @@ describe('PrehledStaceniKeg', () => {
     expect(screen.queryAllByTestId('den-keg')).toHaveLength(0);
   });
 });
+
+// Majitel 27. a 29. 11. 2026: sudy odběratele (Duck and Dog) se do počtu stočených sudů nepočítají, jen objem.
+describe('PrehledStaceniKeg — sudy odběratele', () => {
+  const DAD = 'do sudů odběratele (Duck and Dog)';
+  const SE_SUDY: Radek[] = [
+    r('1', '2026-11-30', 'sv', 'k30', 16),
+    r('2', '2026-11-30', 'sv', 'k30', 13, { note: DAD }),
+    r('3', '2026-11-30', 'sv', 'k50', 3, { note: `ranní várka; ${DAD}` }),
+    r('4', '2026-11-30', 'tm', 'k30', 5),
+    r('5', '2026-11-30', 'tm', 'k20', 4, { note: 'do sudů odběratele' }),
+  ];
+
+  it('den počítá do kusů jen sudy pivovaru; sudy odběratele jsou vedle, litry jsou celé', () => {
+    vykresli(SE_SUDY);
+    // 16 + 5 našich, 13 + 3 + 4 odběratelových; 29×30 + 3×50 + 5×30 + 4×20 = 1 250 l.
+    expect(screen.getByTestId('soucet-dne-keg').textContent).toBe('21 ks +20 odb. · 1\u00a0250 L');
+  });
+
+  it('buňka: naše číslo a pod ním „+N odb.“; buňka jen se sudy odběratele nemá mezi našimi nic', () => {
+    vykresli(SE_SUDY);
+    const smisena = screen.getByRole('button', { name: '12° Světlá, 30 L: 16 ks a 13 ks v sudech odběratele (víc záznamů)' });
+    expect(smisena.textContent).toBe('16 ×2+13 odb.');
+    expect(smisena.className).toContain('bg-amber-100');
+    const jenOdberatele = screen.getByRole('button', { name: '12° Světlá, 50 L: 0 ks a 3 ks v sudech odběratele' });
+    expect(jenOdberatele.textContent).toBe('+3 odb.');
+    expect(jenOdberatele.className).not.toContain('bg-amber-100');
+    expect(jenOdberatele.className).toContain('border-dashed');
+    // Buňka bez sudů odběratele je jako dřív.
+    expect(screen.getByRole('button', { name: '12° Tmavá, 30 L: 5 ks' }).textContent).toBe('5');
+  });
+
+  it('Celkem dne: po sloupcích naše kusy a vedle odběratelovy', () => {
+    vykresli(SE_SUDY);
+    // 50 L: jen 3 odb. · 30 L: 21 našich + 13 odb. · 20 L: jen 4 odb.
+    expect(screen.getByTestId('celkem-dne-keg').textContent).toBe('Celkem+3 odb.21+13 odb.+4 odb.');
+  });
+
+  it('pod řádkem je napsáno, co šlo do sudů odběratele a čí byly; značka se v poznámce neopakuje', () => {
+    vykresli(SE_SUDY);
+    const popisy = screen.getAllByTestId('sudy-odberatele-keg').map((p) => p.textContent);
+    expect(popisy).toEqual([
+      'V sudech odběratele (Duck and Dog): 3× 50 L, 13× 30 L — jen litry, do kusů se nepočítají.',
+      'V sudech odběratele: 4× 20 L — jen litry, do kusů se nepočítají.',
+    ]);
+    expect(screen.getByText('ranní várka')).toBeTruthy();
+    expect(screen.queryByText(/ranní várka; do sudů/)).toBeNull();
+    expect(screen.queryByText(DAD)).toBeNull();
+  });
+
+  it('vysvětlivka „odb.“ je vidět, jen když nějaké sudy odběratele v přehledu jsou', () => {
+    vykresli(SE_SUDY);
+    expect(screen.getByTestId('vysvetlivka-odb-keg').textContent).toContain('sudy odběratele');
+  });
+
+  it('bez sudů odběratele se nic nového neukazuje', () => {
+    vykresli();
+    expect(screen.queryByTestId('vysvetlivka-odb-keg')).toBeNull();
+    expect(screen.queryAllByTestId('odb-keg')).toHaveLength(0);
+    expect(screen.queryAllByTestId('sudy-odberatele-keg')).toHaveLength(0);
+    expect(screen.getAllByTestId('soucet-dne-keg').map((x) => x.textContent)).toEqual(['6 ks · 120 L', '7 ks · 250 L']);
+  });
+
+  it('přepsání čísla v buňce jen se sudy odběratele mění ten jeden záznam', () => {
+    const fn = vykresli(SE_SUDY);
+    fireEvent.click(screen.getByRole('button', { name: '12° Světlá, 50 L: 0 ks a 3 ks v sudech odběratele' }));
+    const pole = screen.getByLabelText('Počet sudů 50 L — 12° Světlá') as HTMLInputElement;
+    expect(pole.value).toBe('3');
+    // Stejné číslo nic neuloží, jiné ano.
+    fireEvent.keyDown(pole, { key: 'Enter' });
+    expect(fn.onPocet).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '12° Světlá, 50 L: 0 ks a 3 ks v sudech odběratele' }));
+    const znovu = screen.getByLabelText('Počet sudů 50 L — 12° Světlá');
+    fireEvent.change(znovu, { target: { value: '5' } });
+    fireEvent.keyDown(znovu, { key: 'Enter' });
+    expect(fn.onPocet).toHaveBeenCalledWith('3', 5);
+  });
+
+  it('podrobnosti: označený záznam má štítek a poznámku bez značky', () => {
+    vykresli(SE_SUDY);
+    fireEvent.click(screen.getByRole('button', { name: 'Podrobnosti: 12° Světlá' }));
+    const seznam = screen.getByTestId('zaznamy-davky');
+    const stitky = within(seznam).getAllByTestId('stitek-sudy-odberatele').map((x) => x.textContent);
+    expect(stitky).toEqual([
+      'Sudy odběratele (Duck and Dog) — počítají se jen litry, ne kusy.',
+      'Sudy odběratele (Duck and Dog) — počítají se jen litry, ne kusy.',
+    ]);
+    expect(within(seznam).getByText('ranní várka')).toBeTruthy();
+    expect(within(seznam).queryByText(/do sudů odběratele/)).toBeNull();
+  });
+});

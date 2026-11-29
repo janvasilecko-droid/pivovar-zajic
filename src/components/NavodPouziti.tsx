@@ -348,6 +348,10 @@ const ODDILY: Oddil[] = [
         jak: 'Stáčení KEG → Přehled je ve stejném stylu jako přehled lahví: každý den má pás („Pondělí 12. 10." a součet kusů a litrů), pod ním tabulku — řádek je pivo v barvě piva, sloupce jsou velikosti sudů (50 · 30 · 20 · 15 · 10 l; prázdné se nekreslí), dole Celkem. Pod řádkem je, kolik litrů se stočilo, z kolika litrů z tanku a jaká byla výtrata (jen když je objem z tanku znám u všech záznamů dávky). Číslo v buňce přepíšeš klepnutím (Enter uloží); klepnutí na název piva otevře záznamy po jednom (úprava, ±1 sud, smazání).',
       },
       {
+        co: 'Sudy odběratele ve stáčení',
+        jak: 'Duck and Dog má svoje sudy — do počtu stočených sudů se nepočítají, počítá se jen objem. Když zapisuješ stáčení a pivo se sudem sedí na jeho otevřenou objednávku, appka se zeptá „Stáčelo se tohle do sudů odběratele?“. „Do jejich sudů“ řádek rozdělí (tolik kusů, kolik má objednáno) a označí; „Do našich sudů“ nechá všechno jako dřív. Označené kusy jsou ve Stáčení KEG → Přehled i v týdenním seznamu pod zápisem vedle čísla jako „+13 odb.“ a do kusů se nepočítají, litry se počítají celé; pod řádkem je napsáno, čí sudy to byly. Sklad, inventura ani plán stáčení se tím nemění. U Řezání zaškrtneš „Stočeno do sudů odběratele“ pro celý zápis. Dodatečně to jde zapnout i vypnout u každého záznamu: Přehled → název piva → tužka → „Stočeno do sudů odběratele“. Starší záznamy se samy nemění.',
+      },
+      {
         co: 'Přehled objednávek jako tabulka',
         jak: 'V Objednávkách je pod vyhledáváním přepínač Karty / Tabulka (pamatuje si volbu). Tabulka dává objednávku na jeden řádek — odběratel, den, položky, stav. Klepnutí na řádek ho rozbalí do původní karty se všemi funkcemi (úprava, odbavení, WhatsApp, smazání…), zaškrtávátko na začátku řádku vybírá objednávku bez rozbalení. Filtry, seskupení i hledání fungují stejně jako u karet.',
       },

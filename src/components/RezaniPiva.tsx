@@ -5,6 +5,7 @@ import { Minus, Plus, Scissors } from 'lucide-react';
 import { supabase, beerBg, beerBorder, beerText, type Beer, type CellarTank, type Package } from '../lib/supabase';
 import { businessDateISO } from '../lib/businessDate';
 import { litryRezu, popisRezu, vyslednePivoRezu, problemyRezu, rozdelPodilB, rozdelRez, tankyKRezu } from '../lib/rezani';
+import { oznacDoSuduOdberatele } from '../lib/sudyOdberatele';
 import { odectiSudyDoRezu } from '../lib/rezaniSudy';
 import { odectiPodilRezu } from '../lib/jantarZapis';
 import { chyba, oznam, potvrd, uspech } from '../lib/toast';
@@ -91,6 +92,9 @@ export default function RezaniPiva({
   // 🧮 Jen odečíst (16. 10. 2026: „z řezání máš jen odečíst pivo z tanku" — sudy z řezu
   // už byly zapsané zvlášť, takže „+4" ze stočení by je do skladu přičetlo podruhé).
   const [jenOdecist, setJenOdecist] = useState(false);
+  // 🛢️ Celý řez šel do sudů odběratele (Duck and Dog…): řádky dostanou značku a přehled stočení jejich
+  // kusy nepočítá mezi sudy pivovaru, jen litry (majitel 27. a 29. 11. 2026, lib/sudyOdberatele.ts).
+  const [doSuduOdberatele, setDoSuduOdberatele] = useState(false);
   // Který výběr je zrovna rozbalený (jen jeden naráz).
   const [otevreno, setOtevreno] = useState<'A' | 'B' | 'pivo' | 'sudy' | null>(null);
   const prepni = (k: 'A' | 'B' | 'pivo' | 'sudy') => setOtevreno((o) => (o === k ? null : k));
@@ -229,6 +233,7 @@ export default function RezaniPiva({
       }
       // Každý řádek se dělí zvlášť, ať úprava nebo smazání jednoho řádku
       // vrátí do tanků přesně to, co se za něj odečetlo.
+      const poznamkaRezu = poznamka.trim() ? `${popis} · ${poznamka.trim()}` : popis;
       const payloads = radky.map((r) => {
         const { aL: radekA } = rozdelRez(r.pocet * Number(r.obal.volume_l), podilA);
         return {
@@ -238,7 +243,8 @@ export default function RezaniPiva({
           package_id: r.obal.id,
           package_label: r.obal.label,
           quantity: r.pocet,
-          note: poznamka.trim() ? `${popis} · ${poznamka.trim()}` : popis,
+          // Značka jde na KONEC — „Řez: …“ musí zůstat na začátku poznámky (podle něj se řez pozná).
+          note: doSuduOdberatele ? oznacDoSuduOdberatele(poznamkaRezu) : poznamkaRezu,
           cellar_tank_id: tankA!.id,
           source_volume_l: radekA || null,
         };
@@ -298,6 +304,7 @@ export default function RezaniPiva({
       setPocty({});
       setSudyPocty({});
       setPoznamka('');
+      setDoSuduOdberatele(false);
       onUlozeno();
     } finally {
       setUklada(false);
@@ -448,6 +455,17 @@ export default function RezaniPiva({
         <label className="label" htmlFor="rez-poznamka">Poznámka (nepovinné)</label>
         <input id="rez-poznamka" type="text" className="input" value={poznamka} onChange={(e) => setPoznamka(e.target.value)} />
       </div>
+
+      {/* Bez řádků stáčení (jen odečet) není co označit. */}
+      {!jenOdecist && (
+        <label className="flex items-start gap-2 text-sm font-bold text-neutral-800 cursor-pointer select-none min-h-[44px]">
+          <input type="checkbox" className="w-4 h-4 mt-0.5 accent-primary-600" checked={doSuduOdberatele} onChange={(e) => setDoSuduOdberatele(e.target.checked)} />
+          <span>
+            Stočeno do sudů odběratele
+            <span className="block text-xs font-semibold text-neutral-600">V přehledu stočení se počítají jen litry, ne kusy. Sklad a plán se nemění.</span>
+          </span>
+        </label>
+      )}
 
       {litry > 0 && (
         <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">

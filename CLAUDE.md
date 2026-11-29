@@ -56,6 +56,15 @@
 - Přístup Claude do databáze: proměnné prostředí `VITE_SUPABASE_URL`
   a `SUPABASE_SERVICE_ROLE_KEY` v nastavení prostředí (projeví se v nové relaci).
 
+## Sudy odběratele (Duck and Dog)
+- Majitel 27. a 29. 11. 2026: sudy DaD nejsou obaly pivovaru — do počtu sudů se nepočítají (Malé sudy, Statistika
+  malých sudů, Stáčení KEG → Přehled), objem piva ano. Ve skladu a v plánu stáčení je DaD normální zákazník
+  (rozhodnutí 20. 10. 2026: „DaD neřeš, udělej z něj normálního zákazníka“) — to se tím nemění.
+- U stáčení to nese **značka na konci poznámky řádku** „do sudů odběratele (Jméno)“ (`src/lib/sudyOdberatele.ts`).
+  Appka se na ni ptá při zápisu, u řezání a v úpravě záznamu je zaškrtávátko. Sklad, inventura, odečet manka ani
+  plán se podle značky neřídí; začátek poznámky („Řez: …“, „Doplněno z inventury …“) čtou jiná pravidla, proto
+  je značka vždy na konci. Starší řádky se samy neoznačují — označí je majitel (pravidlo „Data neopravuj“).
+
 ## Starší telefony (podlaha prohlížeče)
 - Majitel 25. 11. 2026: šéfovi nejde aplikace na starším Androidu — „zkus to udělat dostupnější“. Podlaha je
   **Chrome / WebView 66**, doporučeno 90 (`src/lib/podlahaProhlizece.ts`); APK potřebuje Android 7. Změřené příčiny

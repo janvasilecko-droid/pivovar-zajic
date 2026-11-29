@@ -25,7 +25,9 @@ import { BeerTileGrid } from '../components/BeerTileGrid';
 import { chyba, oznam, potvrd, toastZpet, uspech, volba } from '../lib/toast';
 import { platneDatum, radkyZKonceptu, smazKoncept, useRozepsanyZapis } from '../lib/rozepsanyZapis';
 import RozepsanyZapisPruh from '../components/RozepsanyZapisPruh';
-import { navrhniPripojeniZapsaneho, otevrenePolozkyVlastnich, priradDoVlastnich, rozdelRadkyNaVlastni } from '../lib/stoceniDoVlastnich';
+import { navrhniPripojeniZapsaneho, otevreneMimoNaseObaly, otevrenePolozkyVlastnich, priradDoVlastnich, priradMimoNaseObaly, rozdelRadkyDoSuduOdberatele } from '../lib/stoceniDoVlastnich';
+import { bezZnackySuduOdberatele, jeDoSuduOdberatele, oznacDoSuduOdberatele, popisSuduOdberatele, rozdelKusyPodleSudu } from '../lib/sudyOdberatele';
+import { pocitaSeOd } from '../lib/maleSudy';
 import { nejvetsiTank, odpojPrecerpane, radkyBezTanku, tankRadku, tankyProPivo } from '../lib/tankUZapisu';
 import { potrebujeTank } from '../lib/limonady';
 import RadkyZFotkyPoDnech from '../components/RadkyZFotkyPoDnech';
@@ -309,6 +311,9 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
     () => filtrObdobim.filter((r) => Number(r.quantity) > 0),
     [filtrObdobim],
   );
+  // 🛢️ Kusy období: sudy pivovaru a zvlášť sudy odběratele (značka na řádku, lib/sudyOdberatele.ts).
+  // Majitel 27. a 29. 11. 2026: sudy DaD se do počtu stočených sudů nepočítají, jen objem.
+  const kusyObdobi = useMemo(() => rozdelKusyPodleSudu(filtrObdobim), [filtrObdobim]);
 
   // businessDateISO(), NE new Date().toISOString() — ten je vždycky UTC.
   // Kolem půlnoci pražského času (UTC je o 1–2 h pozadu) by vyšel jiný
@@ -385,13 +390,15 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
     }).join('\n');
     const ok = await potvrd(
       `Přiřadit zapsané stáčení k objednávkám do jejich sudů?\n\n${seznam}\n\n` +
-      'Započítá se do stáčení, skladu i inventury, ale na ostatní objednávky se nepoužije.',
+      'Započítá se do stáčení, skladu i inventury, ale na ostatní objednávky se nepoužije. Sudy se nepočítají mezi sudy pivovaru — v přehledu stočení jen litry.',
       { titulek: 'Do sudů odběratele', potvrdit: 'Přiřadit' },
     );
     if (!ok) return;
     let chybne = 0;
     for (const n of navrhPripojeni) {
-      const { error } = await supabase.from('kegging').update({ order_item_id: n.polozkaId }).eq('id', n.radekId);
+      // Spolu s vazbou dostane řádek značku „do sudů odběratele“ — podle ní přehled nepočítá kusy mezi naše sudy.
+      const poznamka = oznacDoSuduOdberatele(rows.find((r) => r.id === n.radekId)?.note, n.odberatel);
+      const { error } = await supabase.from('kegging').update({ order_item_id: n.polozkaId, note: poznamka }).eq('id', n.radekId);
       if (error) { chybne++; chyba(error); }
     }
     await load(true);
@@ -1174,39 +1181,53 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
       if (dotaz && !(await potvrd(dotaz, { titulek: 'Zkontrolujte množství', potvrdit: 'Ano, uložit' }))) return false;
     }
 
-    // 🛢️ Do sudů odběratele s vlastními sudy (Duck and Dog, Michal
-    // Fojtovice, Martin u malých — lib/stoceniDoVlastnich.ts). Když pivo
-    // a obal sedí na jejich otevřenou objednávku, zeptá se. „Do jejich" =
-    // řádek se připojí k jejich položce: počítá se do stáčení, skladu
-    // i inventury, ale plán ho na ostatní objednávky nepoužije.
+    // 🛢️ Do sudů ODBĚRATELE. Když pivo a obal sedí na otevřenou objednávku odběratele, který si vozí
+    // vlastní sudy, appka se zeptá. Jsou dva druhy (lib/stoceniDoVlastnich.ts):
+    //  • odběratel s vlastními sudy (Michal Fojtovice, Martin u malých, objednávka „do jejich sudu“) —
+    //    řádek se připojí k jeho položce: počítá se do stáčení, skladu i inventury, ale plán ho na ostatní
+    //    objednávky nepoužije;
+    //  • odběratel mimo naše obaly (Duck and Dog) — ve skladu a plánu normální zákazník, jen jeho sudy
+    //    nejsou obaly pivovaru (majitel 27. a 29. 11. 2026). Řádek se nepřipojuje, dostane jen značku.
+    // V obou případech nese řádek značku „do sudů odběratele“ (lib/sudyOdberatele.ts) a přehled stočení
+    // jeho kusy nepočítá mezi sudy pivovaru — jen litry.
+    const zapisovane = filled.map((r) => ({ beerId: r.beerId, pkgId: r.pkgId, pocet: Number(r.qty) }));
     const otevreneVlastni = otevrenePolozkyVlastnich({
       objednavky: orders,
       polozky: orderItems,
       obaly: packages,
       stoceni: rows as { order_item_id?: string | null }[],
     });
-    const prirazeniVlastnich = priradDoVlastnich(
-      filled.map((r) => ({ beerId: r.beerId, pkgId: r.pkgId, pocet: Number(r.qty) })),
-      otevreneVlastni,
+    const prirazeniVlastnich = priradDoVlastnich(zapisovane, otevreneVlastni);
+    const prirazeniMimo = priradMimoNaseObaly(
+      zapisovane,
+      otevreneMimoNaseObaly({
+        objednavky: orders, polozky: orderItems, obaly: packages, stoceni: rows,
+        // Předem objednaná na pozdější týden: zeptá se až v týdnu závozu (stejné pravidlo jako malé sudy).
+        ceka: (o) => pocitaSeOd(o, businessDateISO()) !== null,
+      }),
+      // Kusy, které už jdou k odběrateli s vlastními sudy, se podruhé nenabízejí.
+      filled.map((_, i) => prirazeniVlastnich.filter((p) => p.radek === i).reduce((n, p) => n + p.kusu, 0)),
     );
-    let radkyKUlozeni = filled.map((r) => ({ ...r, orderItemId: null as string | null }));
-    if (prirazeniVlastnich.length > 0) {
-      const seznam = prirazeniVlastnich.map((p) => {
+    let radkyKUlozeni = filled.map((r) => ({ ...r, orderItemId: null as string | null, sudyOdberatele: null as string | null }));
+    if (prirazeniVlastnich.length > 0 || prirazeniMimo.length > 0) {
+      const seznam = [...prirazeniVlastnich, ...prirazeniMimo].map((p) => {
         const r = filled[p.radek];
         return `• ${p.odberatel}: ${p.kusu}× ${packages.find((x) => x.id === r.pkgId)?.label ?? 'sud'} ${beers.find((b) => b.id === r.beerId)?.name ?? ''}`;
       }).join('\n');
+      const sVlastnimi = [...new Set(prirazeniVlastnich.map((p) => p.odberatel))].join(', ');
       const odpoved = await volba(
         `Stáčelo se tohle do sudů odběratele?\n\n${seznam}\n\n` +
-        'Do jejich sudů: započítá se do stáčení, skladu i inventury, ale na ostatní objednávky se nepoužije.\n' +
+        'Do jejich sudů: pivo se započítá do stáčení, skladu i inventury jako vždycky. Sudy se nepočítají mezi sudy pivovaru — v přehledu stočení jen litry.' +
+        (sVlastnimi ? ` U odběratele s vlastními sudy (${sVlastnimi}) se navíc nepoužije na ostatní objednávky.` : '') + '\n' +
         'Do našich sudů: jsou to sudy pivovaru jako vždycky.',
         [
           { klic: 'jejich', label: 'Do jejich sudů', ton: 'hlavni' },
           { klic: 'nase', label: 'Do našich sudů', ton: 'vedlejsi' },
         ],
-        { titulek: 'Vlastní sudy odběratele' },
+        { titulek: 'Sudy odběratele' },
       );
       if (odpoved === null) return false;
-      if (odpoved === 'jejich') radkyKUlozeni = rozdelRadkyNaVlastni(filled, prirazeniVlastnich);
+      if (odpoved === 'jejich') radkyKUlozeni = rozdelRadkyDoSuduOdberatele(filled, prirazeniVlastnich, prirazeniMimo);
     }
 
     // 🛢️ Zápis bez tanku se dřív uložil TIŠE — a spolu s číslem tanku zmizel
@@ -1249,7 +1270,8 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
       return {
         entry_date: r.datum, beer_id: r.beerId || null, beer_name: beer?.name ?? null,
         package_id: r.pkgId, package_label: pkg?.label ?? null, quantity: n,
-        note: note || null,
+        // Řádek do sudů odběratele nese značku na konci poznámky (lib/sudyOdberatele.ts).
+        note: r.sudyOdberatele ? oznacDoSuduOdberatele(note || null, r.sudyOdberatele) : (note || null),
         cellar_tank_id: tank?.id ?? null,
         source_volume_l: sourceL || null,
         ...(r.orderItemId ? { order_item_id: r.orderItemId } : {}),
@@ -2005,9 +2027,11 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
             // odečtu z inventury „Celkem" ukazovalo víc, než se doopravdy
             // vyrobilo. Z provozu 21. 9. 2026: „musi se to odecitat uz ze
             // zadanych dat, ne dat to zvlast jako polozky."
-            const totalCount = tydenVsechno
-              .filter((r) => (!weekBeerFilter || r.beer_id === weekBeerFilter) && (!weekPkgFilter || r.package_id === weekPkgFilter))
-              .reduce((s, r) => s + Number(r.quantity), 0);
+            // Sudy odběratele (značka na řádku) se do kusů nepočítají — stejně jako v Přehledu.
+            const kusyTydne = rozdelKusyPodleSudu(tydenVsechno
+              .filter((r) => (!weekBeerFilter || r.beer_id === weekBeerFilter) && (!weekPkgFilter || r.package_id === weekPkgFilter)));
+            const totalCount = kusyTydne.nase;
+            const odbTydne = kusyTydne.odberatele !== 0 ? ` +${kusyTydne.odberatele} odb.` : '';
             const weekBeerIds = new Set(weekRowsAll.map((r) => r.beer_id));
             const weekBeers = beers.filter((b) => weekBeerIds.has(b.id));
             const weekPkgIds = new Set(weekRowsAll.map((r) => r.package_id));
@@ -2058,7 +2082,7 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
                       <div key={datum} className="rounded-xl border border-neutral-200 dark:border-neutral-700 overflow-hidden bg-white dark:bg-neutral-900">
                         <div className="flex items-center justify-between px-3 py-2 bg-neutral-100 dark:bg-neutral-800 border-b border-neutral-200 dark:border-neutral-700">
                           <span className="font-display font-black text-sm text-neutral-900 dark:text-neutral-100">{denACesky(datum)}</span>
-                          <span className="text-xs font-black text-neutral-600 dark:text-neutral-300 tabular-nums">{zaznamy.reduce((n, r) => n + Number(r.quantity || 0), 0)} ks</span>
+                          <span className="text-xs font-black text-neutral-600 dark:text-neutral-300 tabular-nums" data-testid="tyden-den-ks">{(() => { const k = rozdelKusyPodleSudu(zaznamy); return `${k.nase} ks${k.odberatele !== 0 ? ` +${k.odberatele} odb.` : ''}`; })()}</span>
                         </div>
                         {zaznamy.map((r) => {
                           const beer = beers.find((b) => b.id === r.beer_id);
@@ -2070,7 +2094,7 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
                               <span className="w-1.5 self-stretch shrink-0" style={{ backgroundColor: beerBg(beer) }} aria-hidden="true" />
                               <button type="button" onClick={() => setEditingRow(r)} className="tap flex-1 min-w-0 text-left pl-1.5 py-1" title="Upravit záznam">
                                 <span className="block font-black text-sm truncate text-neutral-900 dark:text-neutral-100">{beerName(beer)}</span>
-                                <span className="block text-udaj font-bold text-neutral-500 dark:text-neutral-400 truncate">{[cas, puvod].filter(Boolean).join(' · ')}</span>
+                                <span className="block text-udaj font-bold text-neutral-500 dark:text-neutral-400 truncate">{[cas, puvod, jeDoSuduOdberatele(r.note) ? popisSuduOdberatele(r.note) : null].filter(Boolean).join(' · ')}</span>
                               </button>
                               <span className="shrink-0 text-xs font-black px-1.5 py-0.5 rounded border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-100">{vol > 0 ? `${vol} l` : '—'}</span>
                               <button type="button" onClick={() => increment(r.id, -1)} disabled={Number(r.quantity) <= 0} className="btn-pocet !w-10 !min-h-[44px] disabled:opacity-30" aria-label="Ubrat sud">−</button>
@@ -2085,7 +2109,7 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
                   })()}
                   <div className="rounded bg-emerald-200/60 p-3 flex items-center justify-between font-black text-emerald-950 text-sm">
                     <span><PackageIcon className="ikona-text" /> Celkem</span>
-                    <span>{totalCount} ks</span>
+                    <span data-testid="tyden-celkem-ks">{totalCount} ks{odbTydne}</span>
                   </div>
                 </div>
 
@@ -2127,9 +2151,14 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
                                   {puvodZapisu(r.note)?.popis}
                                 </div>
                               )}
-                              {vlastniPoznamka(r.note) && (
-                                <div className="text-udaj text-neutral-500 mt-0.5 truncate max-w-[200px]" title={vlastniPoznamka(r.note) ?? undefined}>
-                                  {vlastniPoznamka(r.note)}
+                              {jeDoSuduOdberatele(r.note) && (
+                                <div className="text-udaj font-bold text-neutral-800 bg-neutral-100 border border-neutral-300 rounded px-1.5 py-0.5 mt-1 inline-block" title="Počítají se jen litry, ne kusy">
+                                  {popisSuduOdberatele(r.note)}
+                                </div>
+                              )}
+                              {vlastniPoznamka(bezZnackySuduOdberatele(r.note)) && (
+                                <div className="text-udaj text-neutral-500 mt-0.5 truncate max-w-[200px]" title={vlastniPoznamka(bezZnackySuduOdberatele(r.note)) ?? undefined}>
+                                  {vlastniPoznamka(bezZnackySuduOdberatele(r.note))}
                                 </div>
                               )}
                             </td>
@@ -2205,7 +2234,7 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
                         <td className="py-1.5 px-2 font-black text-emerald-950"></td>
                         <td className="py-1.5 px-2 font-black text-emerald-950"><PackageIcon className="ikona-text" /> Celkem</td>
                         <td className="py-1.5 px-2 text-right font-black text-emerald-950"></td>
-                        <td className="py-1.5 px-2 text-right font-black text-emerald-950">{totalCount}</td>
+                        <td className="py-1.5 px-2 text-right font-black text-emerald-950">{totalCount}{odbTydne}</td>
                         <td className="py-1.5 px-2 text-right font-black text-emerald-950"></td>
                       </tr>
 
@@ -2252,7 +2281,7 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
               <span className="chip bg-amber-100/60 text-amber-900/70 text-xs font-bold">
                 {/* Počet záznamů = co je vidět dole (kladné řádky); součet ks
                     ale počítá z filtrObdobim, ať v sobě má i opravy z inventury. */}
-                {filteredRows.length} záznamů · <span className="text-amber-950 font-black tabular-nums">{filtrObdobim.reduce((s, r) => s + Number(r.quantity || 0), 0)} ks</span>
+                {filteredRows.length} záznamů · <span className="text-amber-950 font-black tabular-nums" data-testid="kusy-obdobi-keg">{kusyObdobi.nase} ks{kusyObdobi.odberatele !== 0 && ` +${kusyObdobi.odberatele} odb.`}</span>
               </span>
             )}
           </div>
@@ -2302,7 +2331,7 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
           // Celkem se počítá z filtrObdobim (kladné i opravy), ne ze
           // sortedRows (jen kladné) — jinak by „Celkem" po odečtu z
           // inventury ukazovalo víc, než se doopravdy vyrobilo.
-          const totalCount = filtrObdobim.reduce((s, r) => s + Number(r.quantity), 0);
+          const totalCount = kusyObdobi.nase;
           const totalLiters = filtrObdobim.reduce((s, r) => {
             const pkg = packages.find((p) => p.id === r.package_id);
             return s + (pkg ? Number(r.quantity) * Number(pkg.volume_l) : 0);
@@ -2329,9 +2358,14 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
                 onSmazat={(id) => { void del(id); }}
               />
               <div className="mt-2 rounded bg-amber-200/60 p-3 space-y-1 font-black text-amber-950 text-sm">
-                <div className="flex items-center justify-between"><span><PackageIcon className="ikona-text" /> Celkem</span><span>{totalCount} ks</span></div>
+                <div className="flex items-center justify-between"><span><PackageIcon className="ikona-text" /> Celkem</span><span data-testid="celkem-ks-keg">{totalCount} ks</span></div>
+                {kusyObdobi.odberatele !== 0 && (
+                  <div className="flex items-center justify-between text-xs font-bold text-amber-950" data-testid="celkem-odberatele-keg">
+                    <span>V sudech odběratele (do kusů se nepočítají)</span><span>+{kusyObdobi.odberatele} ks</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-xs font-bold text-amber-800">
-                  <span>{totalLiters.toLocaleString('cs-CZ', { maximumFractionDigits: 0 })} L</span>
+                  <span data-testid="celkem-litry-keg">{totalLiters.toLocaleString('cs-CZ', { maximumFractionDigits: 0 })} L</span>
                   <span>{(totalLiters / 100).toLocaleString('cs-CZ', { maximumFractionDigits: 2 })} hl</span>
                 </div>
               </div>
@@ -2692,6 +2726,24 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
                 className="input"
               />
             </div>
+            {/* 🛢️ Ruční označení: řádek šel do sudů odběratele (Duck and Dog…). Značka je v poznámce
+                (lib/sudyOdberatele.ts), proto se po zaškrtnutí objeví i v poli výš. Mění jen počet kusů
+                v přehledech stočení — sklad ani plán ne. */}
+            <label className="flex items-start gap-2 text-sm font-bold text-neutral-800 cursor-pointer select-none min-h-[44px]">
+              <input
+                type="checkbox"
+                className="w-4 h-4 mt-0.5 accent-emerald-600"
+                checked={jeDoSuduOdberatele(editingRow.note)}
+                onChange={(e) => setEditingRow({
+                  ...editingRow,
+                  note: e.target.checked ? oznacDoSuduOdberatele(editingRow.note) : bezZnackySuduOdberatele(editingRow.note),
+                })}
+              />
+              <span>
+                Stočeno do sudů odběratele
+                <span className="block text-udaj font-semibold text-neutral-600">V přehledu stočení se počítají jen litry, ne kusy. Sklad a plán se nemění.</span>
+              </span>
+            </label>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditingRow(null)} className="btn-secondary">Zrušit</button>
               <button type="submit" className="btn-primary !rounded">Uložit změny</button>

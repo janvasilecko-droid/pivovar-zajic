@@ -296,3 +296,59 @@ describe('Řezání — jen odečíst (sudy zapsané jinde)', () => {
   });
 });
 
+// Majitel 27. a 29. 11. 2026: sudy odběratele (Duck and Dog) se do počtu stočených sudů nepočítají, jen objem.
+// U řezu se to zaškrtne pro celý zápis; řádky dostanou značku na KONEC poznámky.
+describe('Řezání — do sudů odběratele', () => {
+  beforeEach(() => { zapisy.length = 0; rpc.mockClear(); (chyba as any).mockClear(); });
+
+  function priprav(onUlozeno = vi.fn()) {
+    render(<RezaniPiva beers={piva} kegPackages={obaly} cellarTanks={tanky} mesicUzamcen={() => false} onUlozeno={onUlozeno} />);
+    vyberTank('A', 't1');
+    vyberTank('B', 't2');
+    fireEvent.click(screen.getByText('50/50'));
+    fireEvent.change(screen.getByLabelText('Počet KEG 50l'), { target: { value: '2' } });
+    fireEvent.click(screen.getByLabelText('Více KEG 30l'));
+    return onUlozeno;
+  }
+
+  it('zaškrtnuto: každý řádek řezu nese značku za popisem řezu a poznámkou; tanky se odečtou jako vždy', async () => {
+    const onUlozeno = priprav();
+    fireEvent.change(screen.getByLabelText('Poznámka (nepovinné)'), { target: { value: 'pro DaD' } });
+    fireEvent.click(screen.getByLabelText(/Stočeno do sudů odběratele/));
+    fireEvent.click(screen.getByText('Uložit řez'));
+    await waitFor(() => expect(onUlozeno).toHaveBeenCalled());
+    const kegging = zapisy.find((z) => z.tabulka === 'kegging')!.data;
+    expect(kegging.map((r: any) => [r.package_id, r.quantity, r.note])).toEqual([
+      ['k50', 2, 'Řez: Tank 1 50 % + Tank 2 50 % · pro DaD; do sudů odběratele'],
+      ['k30', 1, 'Řez: Tank 1 50 % + Tank 2 50 % · pro DaD; do sudů odběratele'],
+    ]);
+    // Poznámka dál začíná „Řez:“ — podle toho se řez pozná (výtrata, úprava řádku).
+    expect(kegging.every((r: any) => /^Řez:/.test(r.note))).toBe(true);
+    expect(rpc).toHaveBeenCalledWith('adjust_tank_volume', { p_tank_id: 't1', p_delta_l: -65 });
+  });
+
+  it('nezaškrtnuto: poznámka je jako dřív, bez značky', async () => {
+    const onUlozeno = priprav();
+    fireEvent.click(screen.getByText('Uložit řez'));
+    await waitFor(() => expect(onUlozeno).toHaveBeenCalled());
+    const kegging = zapisy.find((z) => z.tabulka === 'kegging')!.data;
+    expect(kegging.map((r: any) => r.note)).toEqual(['Řez: Tank 1 50 % + Tank 2 50 %', 'Řez: Tank 1 50 % + Tank 2 50 %']);
+  });
+
+  it('po uložení se zaškrtnutí vrátí — další řez už značku nedostane', async () => {
+    const onUlozeno = priprav();
+    const pole = screen.getByLabelText(/Stočeno do sudů odběratele/) as HTMLInputElement;
+    fireEvent.click(pole);
+    expect(pole.checked).toBe(true);
+    fireEvent.click(screen.getByText('Uložit řez'));
+    await waitFor(() => expect(onUlozeno).toHaveBeenCalled());
+    await waitFor(() => expect((screen.getByLabelText(/Stočeno do sudů odběratele/) as HTMLInputElement).checked).toBe(false));
+  });
+
+  it('u „jen odečíst“ (žádný řádek stáčení) se zaškrtávátko nenabízí', () => {
+    priprav();
+    expect(screen.getByLabelText(/Stočeno do sudů odběratele/)).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/Sudy z řezu už mám zapsané jinde/));
+    expect(screen.queryByLabelText(/Stočeno do sudů odběratele/)).toBeNull();
+  });
+});
