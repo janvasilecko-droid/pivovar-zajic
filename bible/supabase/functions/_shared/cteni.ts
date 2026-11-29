@@ -143,7 +143,8 @@ export function dotazHledani(v: unknown): string {
   return t;
 }
 
-const bezDiakritiky = (z: string): string => z.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** Text malými písmeny bez diakritiky (stejně jako bible_bez_diakritiky + lower v SQL). */
+export const bezDiakritiky = (z: string): string => z.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Slova dotazu bez diakritiky malými písmeny (jako bible_dotaz v SQL). */
 export function slovaDotazu(dotaz: string): string[] {
@@ -166,9 +167,14 @@ const KONCOVKY = (
 ).split(' ').sort((a, b) => b.length - a.length);
 const ZNACKY = new Set(['ph', 'o2', 'fe', 'cu', 'zn', 'ca', 'mg']);
 
-/** Slova otázky pro volné hledání: bez výplňových slov, s uříznutou českou koncovkou (chmelovaru → chmelovar), nejvýš 8. */
-export function slovaVolne(dotaz: string): string[] {
-  const vysledek: string[] = [];
+/**
+ * Slova otázky pro volné hledání i s kmenem: bez výplňových slov, s uříznutou českou koncovkou
+ * (chmelovaru → chmelovar), každý kmen jednou v pořadí otázky, nejvýš `max`. `slovo` je slovo
+ * otázky bez diakritiky — když se pošle do SQL (bible_slova_volne), dá tentýž kmen.
+ */
+export function slovaSKmeny(dotaz: string, max = 8): { slovo: string; kmen: string }[] {
+  const vysledek: { slovo: string; kmen: string }[] = [];
+  if (max <= 0) return vysledek;
   for (const slovo of bezDiakritiky(dotaz).split(/[^a-z0-9]+/)) {
     const cislo = /^[0-9]+$/.test(slovo);
     if (!(slovo.length >= 3 || cislo || ZNACKY.has(slovo)) || VYPLNOVA.has(slovo)) continue;
@@ -177,10 +183,15 @@ export function slovaVolne(dotaz: string): string[] {
       const k = KONCOVKY.find((x) => slovo.endsWith(x) && slovo.length - x.length >= 3);
       if (k) kmen = slovo.slice(0, -k.length);
     }
-    if (!vysledek.includes(kmen)) vysledek.push(kmen);
-    if (vysledek.length === 8) break;
+    if (!vysledek.some((v) => v.kmen === kmen)) vysledek.push({ slovo, kmen });
+    if (vysledek.length === max) break;
   }
   return vysledek;
+}
+
+/** Slova otázky pro volné hledání: bez výplňových slov, s uříznutou českou koncovkou (chmelovaru → chmelovar), nejvýš 8. */
+export function slovaVolne(dotaz: string): string[] {
+  return slovaSKmeny(dotaz, 8).map((s) => s.kmen);
 }
 
 /**

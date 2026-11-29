@@ -40,4 +40,12 @@ describe('text odpovědi ke zkopírování a sdílení', () => {
   it('odkaz na stránku knihy vede do čtečky appky', () => {
     expect(odkazNaStranuKnihy(KNIHA, 7, ZAKLAD)).toBe(`${ZAKLAD}?page=bible&sub=kniha:${KNIHA}:7`);
   });
+
+  it('naučený záznam je ve zdrojích názvem a úrovní, bez odkazu (R40)', () => {
+    const nauceny: ZdrojOdpovedi = { n: 1, dokumentId: null, pdfIndex: null, nazev: 'Podlahy ve sklepě', tistena: null, kapitola: null, zdroj: 'nauceno', url: null, citat: 'Pěnou.', zkusenostId: 'aaaaaaaa-0000-4000-8000-000000000001', uroven: 3 };
+    const t = textOdpovedi({ text: 'Pěnou[1].', citace: [nauceny, { ...nauceny, n: 2, nazev: 'Bez úrovně', uroven: undefined }] }, null, ZAKLAD);
+    expect(t).toContain('Zdroje:\n[1] Naučeno od pivovaru: Podlahy ve sklepě (úroveň 3)\n[2] Naučeno od pivovaru: Bez úrovně');
+    expect(t).not.toContain('sub=kniha');
+    expect(t).not.toContain('Pěnou.\n[1] Naučeno od pivovaru: Podlahy ve sklepě (úroveň 3) —');
+  });
 });

@@ -183,3 +183,20 @@ describe('přísný režim „Jen z knih a dat“ v zadání pro Claude (R37)', 
     expect(dlouha.indexOf('REŽIM ODPOVĚDÍ')).toBeLessThan(dlouha.indexOf('Otázka:'));
   });
 });
+
+describe('naučeno od pivovaru v zadání pro Claude (R40)', () => {
+  const VETA = 'Nejdřív se podívej, co jsme tě naučili (hledej_zkusenosti se slovy otázky)';
+  it('běžná otázka, analýza problému i přísný režim: Claude se má nejdřív podívat do naučeného a říct, že to má od nás', () => {
+    for (const z of [
+      zadaniProClaude('Čím myjeme podlahy?'),
+      zadaniProClaude('Najdi příčiny.', { nazev: 'Pivo málo pění' }),
+      zadaniProClaude('Čím myjeme podlahy?', null, null, null, 'knihy'),
+      zadaniProClaude('Čím myjeme podlahy?', null, { id: 'dddddddd-0000-4000-8000-000000000001', navazuje: true }, 'Tank 7: 12°'),
+    ]) {
+      expect(z).toContain(VETA);
+      expect(z).toContain('řiď se tím, řekni, že to máš od nás, a kde se to liší od knih, uveď obojí');
+      expect(z.indexOf(VETA)).toBeLessThan(z.indexOf('Otázka:'));
+      expect(z.indexOf(VETA)).toBeGreaterThan(z.indexOf(`Použij konektor „${KONEKTOR}“`));
+    }
+  });
+});

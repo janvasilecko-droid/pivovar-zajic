@@ -3,7 +3,7 @@
 // (tučné písmo a nadpisy by v SMS, WhatsAppu i e-mailu byly hvězdičky
 // a mřížky); citace [n] zůstanou a dole je seznam zdrojů — kniha se stranou
 // a odkazem do čtečky appky (otevře ho jen člověk s přístupem do bible),
-// web s adresou.
+// web s adresou, naučený záznam názvem (R40).
 import type { ZdrojOdpovedi, ZpravaChatu } from './bibleChatApi';
 import { odkazAplikace } from './odkazAplikace';
 
@@ -25,6 +25,7 @@ function prostyText(text: string): string {
 
 function radekZdroje(z: ZdrojOdpovedi, zaklad: string): string {
   if (z.zdroj === 'web') return `[${z.n}] ${z.nazev} (web, neověřený zdroj)${z.url ? ` — ${z.url}` : ''}`;
+  if (z.zdroj === 'nauceno') return `[${z.n}] Naučeno od pivovaru: ${z.nazev}${typeof z.uroven === 'number' ? ` (úroveň ${z.uroven})` : ''}`;
   const odkaz = z.dokumentId && z.pdfIndex ? ` — ${odkazNaStranuKnihy(z.dokumentId, z.pdfIndex, zaklad)}` : '';
   return `[${z.n}] ${z.nazev}, ${misto(z)}${z.kapitola ? ` · ${z.kapitola}` : ''}${z.zdroj === 'preklad' ? ' (český překlad)' : ''}${odkaz}`;
 }

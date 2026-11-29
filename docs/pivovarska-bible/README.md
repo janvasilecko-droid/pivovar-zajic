@@ -62,6 +62,7 @@ s citací kniha–kapitola–strana a počítá deterministickým výpočetním 
 | AI sládek jako normální chatbot na všechno kolem pivovaru — návody (vaření, varna), hygiena a plísně, vady, výpočty; knihy hlavní zdroj, jinak obecná odborná praxe (označená), nikdy nevydávaná za citaci (R36) | hotovo (24. 11. 2026) — bez migrace |
 | Hledání podle významu — vektory pasáží (pgvector, embeddingy OpenAI) spojené s hledáním podle slov metodou RRF; stav ve Správě znalostí (R38) | hotovo (24. 11. 2026) — migrace `20261124000000_bible_vektory` (Databáze bible) a zpracování knih ručně |
 | AI sládek jako samostatná aplikace na `/sladek/` — vlastní ikona, manifest a přihlášení, stejný chat, hledání v knihách, čtečka a data (R39) | hotovo (24. 11. 2026) — bez ručního kroku |
+| Naučit AI sládka — záložka „Naučit“, oprava odpovědi a „Naučit tohle“ v chatu; naučené záznamy u každé otázky, citované jako zdroj „Naučeno od pivovaru“; i přes konektor (R40) | hotovo (29. 11. 2026) — bez migrace, bez ručního kroku |
 | Přísný režim „Jen z knih a dat“ — přepínač v chatu: odpovídá výhradně z knih, zkušeností, várek, profilu a výpočtů, bez obecné znalosti a bez internetu (R37) | hotovo (24. 11. 2026) — bez migrace |
 
 ## AI sládek — chatbot v appce (etapa 5)

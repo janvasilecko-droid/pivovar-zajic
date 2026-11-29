@@ -69,7 +69,7 @@ function Formular({ role, pocatek, ulozit, zrusit, uklada }: {
       </label>
       <label className="block space-y-1 text-xs font-black uppercase tracking-wide text-neutral-300">
         Co se stalo a co pomohlo
-        <textarea className="input w-full min-h-[120px] normal-case" maxLength={8000} value={z.text} onChange={(e) => setZ({ ...z, text: e.target.value })} />
+        <textarea className="input w-full normal-case" rows={5} maxLength={8000} value={z.text} onChange={(e) => setZ({ ...z, text: e.target.value })} />
       </label>
       <label className="block space-y-1 text-xs font-black uppercase tracking-wide text-neutral-300">
         Odkud to je (volitelné)
@@ -100,7 +100,20 @@ function Formular({ role, pocatek, ulozit, zrusit, uklada }: {
   );
 }
 
-export function BibleZkusenosti({ role }: { role: BibleRole }) {
+/** Strop jednoho načtení ze serveru (bible-api vrací nejvýš tolik záznamů). */
+export const ZKUSENOSTI_NAJEDNOU = 100;
+
+export function BibleZkusenosti({ role, bezZapisu = false, obnov = 0, zvyraznit = null, poNacteni }: {
+  role: BibleRole;
+  /** Seznam vložený do záložky „Naučit“ (R40): bez úvodu a bez tlačítka zápisu — zapisuje se formulářem nad ním. */
+  bezZapisu?: boolean;
+  /** Změna čísla načte seznam znovu (po zápisu odjinud). */
+  obnov?: number;
+  /** Záznam, na který se má seznam posunout a zvýraznit ho (citace „Naučeno“ v odpovědi AI sládka). */
+  zvyraznit?: { id: string; klic: number } | null;
+  /** Kolik záznamů je v seznamu bez filtrů (null = seznam je zrovna filtrovaný nebo se nenačetl). */
+  poNacteni?: (pocet: number | null) => void;
+}) {
   const { profile } = useAuth();
   const mojeId = profile?.id ?? null;
   const smiPsat = role === 'prispiva' || role === 'spravuje';
@@ -117,25 +130,48 @@ export function BibleZkusenosti({ role }: { role: BibleRole }) {
   const poradi = useRef(0);
   const [hledaneSlovo, setHledaneSlovo] = useState('');
 
-  async function nacti(q = dotaz) {
+  async function nacti(q = dotaz, f: { oblast: string; nejhorsi: number } = { oblast, nejhorsi }) {
     const moje = ++poradi.current;
     setNacita(true);
-    const r = await nactiZkusenosti({ dotaz: q, oblast: oblast || undefined, nejhorsi });
+    const r = await nactiZkusenosti({ dotaz: q, oblast: f.oblast || undefined, nejhorsi: f.nejhorsi });
     if (moje !== poradi.current) return; // mezitím přišlo novější hledání
     setNacita(false);
+    const bezFiltru = !q.trim() && !f.oblast && f.nejhorsi >= 5;
     if (r.stav === 'ok') {
       setSeznam(r.zkusenosti);
       setMigrace(r.migrace);
       setZprava(null);
       setHledaneSlovo(q.trim());
+      poNacteni?.(bezFiltru ? r.zkusenosti.length : null);
     } else {
       setSeznam(null);
       setZprava(r.zprava);
+      poNacteni?.(null);
     }
   }
 
-  // Filtr oblasti a důvěryhodnosti se projeví hned; dotaz až po „Hledat".
-  useEffect(() => { void nacti(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [oblast, nejhorsi]);
+  // Filtr oblasti a důvěryhodnosti se projeví hned; dotaz až po „Hledat". Stejně tak zápis odjinud (obnov).
+  useEffect(() => { void nacti(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [oblast, nejhorsi, obnov]);
+
+  // Záznam z citace v odpovědi: filtry pryč (ať v seznamu určitě je), po načtení se na něj seznam posune.
+  const zvyrazneny = zvyraznit?.id ?? null;
+  const kartyRef = useRef<HTMLUListElement | null>(null);
+  useEffect(() => {
+    if (!zvyraznit) return;
+    setFormular(null);
+    if (dotaz || oblast || nejhorsi < 5) {
+      setDotaz('');
+      setOblast('');
+      setNejhorsi(5);
+      void nacti('', { oblast: '', nejhorsi: 5 });
+    }
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [zvyraznit?.id, zvyraznit?.klic]);
+  useEffect(() => {
+    if (!zvyrazneny || !seznam) return;
+    const karta = kartyRef.current?.querySelector(`[data-zkusenost="${zvyrazneny}"]`);
+    karta?.scrollIntoView?.({ block: 'center' });
+  }, [zvyrazneny, zvyraznit?.klic, seznam]);
 
   const smiUpravit = (z: Zkusenost) => smiPsat && (role === 'spravuje' || (z.zapsal === mojeId && z.uroven >= 4));
   const smiSmazat = (z: Zkusenost) => smiPsat && (role === 'spravuje' || z.zapsal === mojeId);
@@ -161,29 +197,36 @@ export function BibleZkusenosti({ role }: { role: BibleRole }) {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-neutral-300 max-w-2xl">
-        Praxe sládků: případové studie, postupy a řešení problémů. U každého záznamu je vidět, jak moc se mu dá věřit (1 = ověřená publikace, 5 = neověřená informace).
-        Jednotlivá zkušenost není obecné pravidlo.
-      </p>
+      {!bezZapisu && (
+        <p className="text-sm text-neutral-300 max-w-2xl">
+          Praxe sládků: případové studie, postupy a řešení problémů. U každého záznamu je vidět, jak moc se mu dá věřit (1 = ověřená publikace, 5 = neověřená informace).
+          Jednotlivá zkušenost není obecné pravidlo. AI sládek tyhle záznamy přikládá ke každé otázce — co sem zapíšeš, to se naučí.
+        </p>
+      )}
 
       <form className="flex flex-wrap gap-2" role="search" onSubmit={(e) => { e.preventDefault(); void nacti(); }}>
         <label className="sr-only" htmlFor="bible-zk-dotaz">Hledat ve zkušenostech</label>
         <input id="bible-zk-dotaz" className="input flex-1 min-w-[180px]" value={dotaz} onChange={(e) => setDotaz(e.target.value)} placeholder="např. pěnění chmelovar" enterKeyHint="search" />
         <button type="submit" className="btn-amber" disabled={nacita}><Search size={18} /> Hledat</button>
-        <label className="sr-only" htmlFor="bible-zk-oblast">Oblast</label>
-        <select id="bible-zk-oblast" className="input" value={oblast} onChange={(e) => setOblast(e.target.value)}>
-          <option value="">Všechny oblasti</option>
-          {BIBLE_OBLASTI.map((o) => <option key={o.kod} value={o.kod}>{o.kod} · {o.nazev}</option>)}
-        </select>
-        <label className="sr-only" htmlFor="bible-zk-uroven">Důvěryhodnost</label>
-        <select id="bible-zk-uroven" className="input" value={nejhorsi} onChange={(e) => setNejhorsi(Number(e.target.value))}>
-          <option value={5}>Všechny úrovně</option>
-          <option value={3}>Jen ověřené (1–3)</option>
-          <option value={4}>Bez neověřených (1–4)</option>
-        </select>
+        {/* V záložce „Naučit“ stačí hledání — filtry oblasti a úrovně má dlaždice Zkušenosti sládků. */}
+        {!bezZapisu && (
+          <>
+            <label className="sr-only" htmlFor="bible-zk-oblast">Oblast</label>
+            <select id="bible-zk-oblast" className="input" value={oblast} onChange={(e) => setOblast(e.target.value)}>
+              <option value="">Všechny oblasti</option>
+              {BIBLE_OBLASTI.map((o) => <option key={o.kod} value={o.kod}>{o.kod} · {o.nazev}</option>)}
+            </select>
+            <label className="sr-only" htmlFor="bible-zk-uroven">Důvěryhodnost</label>
+            <select id="bible-zk-uroven" className="input" value={nejhorsi} onChange={(e) => setNejhorsi(Number(e.target.value))}>
+              <option value={5}>Všechny úrovně</option>
+              <option value={3}>Jen ověřené (1–3)</option>
+              <option value={4}>Bez neověřených (1–4)</option>
+            </select>
+          </>
+        )}
       </form>
 
-      {smiPsat && !formular && (
+      {smiPsat && !formular && !bezZapisu && (
         <button type="button" className="btn-amber" onClick={() => setFormular({ id: null, pocatek: PRAZDNY })}>
           <Plus size={18} /> Zapsat zkušenost
         </button>
@@ -203,13 +246,16 @@ export function BibleZkusenosti({ role }: { role: BibleRole }) {
         <div className="rounded-xl border border-neutral-700 bg-neutral-900 p-3 text-sm text-neutral-200">
           {hledaneSlovo || oblast || nejhorsi < 5
             ? 'Nic jsem nenašel. Zkus jiné slovo nebo uvolni filtry.'
-            : 'Zatím tu žádná zkušenost není.' + (smiPsat ? ' Zapiš první tlačítkem výše.' : '')}
+            : bezZapisu
+              ? 'Zatím ho nikdo nic nenaučil.' + (smiPsat ? ' Napiš první věc do pole nahoře.' : '')
+              : 'Zatím tu žádná zkušenost není.' + (smiPsat ? ' Zapiš první tlačítkem výše.' : '')}
         </div>
       )}
       {seznam && migrace && seznam.length > 0 && (
-        <ul className="space-y-2" aria-label="Zkušenosti">
+        <ul className="space-y-2" aria-label="Zkušenosti" ref={kartyRef}>
           {seznam.map((z) => (
-            <li key={z.id} className="rounded-xl border border-neutral-700 bg-neutral-900 p-3 space-y-2">
+            <li key={z.id} data-zkusenost={z.id} aria-current={z.id === zvyrazneny ? 'true' : undefined}
+              className={`rounded-xl border bg-neutral-900 p-3 space-y-2 ${z.id === zvyrazneny ? 'border-amber-400 ring-2 ring-amber-400' : 'border-neutral-700'}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`rounded border px-1.5 py-0.5 text-[11px] font-black ${BARVA_UROVNE[z.uroven] ?? BARVA_UROVNE[5]}`} title={nazevUrovne(z.uroven)}>
                   Úroveň {z.uroven} · {nazevUrovne(z.uroven)}
