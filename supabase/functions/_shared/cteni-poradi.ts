@@ -16,6 +16,8 @@
 //     ještě běželo. Dokud potíž není (Gemini je jen pomalý, fotku čte 30–50 s),
 //     zálohy se nevolají: objednávka nemá chodit dalším službám zbytečně.
 //     S `zalohyHned` startují zároveň s nejlepším čtením (ví se, že to nejde),
+//     s `rezervaVzdy` v rezervě vždy, i bez ohlášené potíže — to je pro čtení,
+//     kde zálohy čte tatáž služba (viz níž u `rezervaVzdy`),
 //   • vyhrává čtení, které je v pořadí nejvýš a něco přečetlo. Na výš
 //     postavené se čeká, dokud neskončí (každé si hlídá čas samo), takže
 //     rychlá slabší odpověď nepředběhne pomalejší lepší.
@@ -78,6 +80,18 @@ export async function ctiSPoradim(opts: {
   rezervaMs: number;
   /** Zálohy startují hned vedle nejlepšího čtení (už se ví, že nejlepší nejde). */
   zalohyHned?: boolean;
+  /**
+   * Zálohy se v rezervě rozjedou vždy — i když nejlepší čtení žádnou potíž
+   * neohlásilo a je „jen pomalé". Jen tam, kde zálohy čte tatáž služba pod
+   * týmž klíčem (čtení fotky v appce: všechno Gemini), takže objednávka nejde
+   * nikomu dalšímu. Nejlepší čtení má dál přednost, když to do konce stihne.
+   *
+   * 30. 11. 2026, majitel: „Čtení z fotky selhalo: HTTP 502". Bez tohohle se
+   * u zdravého, jen pomalého Gemini zálohy zkusily až po něm — tedy až když
+   * čas došel — a ctiPresGemini už žádný pokus nezačal (chce aspoň 15 s).
+   * Fotka, kterou důkladné čtení nestihne do stropu, tak končila chybou vždy.
+   */
+  rezervaVzdy?: boolean;
 }): Promise<VysledekCteni & { zalozni: boolean }> {
   const zrus = new AbortController();
   let bezi: Promise<VysledekCteni>[] | null = null;
@@ -103,7 +117,7 @@ export async function ctiSPoradim(opts: {
     else if (opts.zalohy) {
       casovac = setTimeout(() => {
         jeRezerva = true;
-        if (maPotiz) spustZalohy();
+        if (maPotiz || opts.rezervaVzdy) spustZalohy();
       }, Math.max(0, opts.zbyvaMs() - opts.rezervaMs));
     }
     for (const draha of nejlepsi) {

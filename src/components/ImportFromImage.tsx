@@ -1,4 +1,4 @@
-import { AlertTriangle, Camera, Check, ChevronLeft, FileText, Image as ImageIcon, Lightbulb, Lock, NotebookPen, Siren, SkipForward, Unlock } from 'lucide-react';
+import { AlertTriangle, Camera, Check, ChevronLeft, FileText, Image as ImageIcon, Lightbulb, Lock, NotebookPen, RotateCw, Siren, SkipForward, Unlock } from 'lucide-react';
 import{ useState, useRef, useEffect } from 'react';
 import { Modal, Spinner } from './ui';
 import { PlaceCombobox } from './PlaceCombobox';
@@ -25,6 +25,8 @@ import { DenZavozuTlacitka } from './DenZavozuTlacitka';
 import { DEN_KDY, vychoziDenZavozu } from '../lib/denZavozu';
 import { nactiZvyklosti, neobvykleMnozstvi, type Zvyklosti } from '../lib/zvyklostiOdberatele';
 import { matchAgainstCatalog } from '../../supabase/functions/_shared/place-match';
+import { selhaniCteniFotky, typObrazkuZDataUrl, zalozniCteniFotky } from '../lib/cteniFotkyVysledek';
+import { nahlasChybu, zalogujANahlas } from '../lib/chybyHlaseni';
 
 type ExistingItem = { beer_id: string | null; package_id: string | null; quantity: number };
 type PhotoEntry = { dataUrl: string; name: string; fingerprint: string };
@@ -82,6 +84,14 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
   const [confirmed, setConfirmed] = useState(false);
   const [userAllowedDups, setUserAllowedDups] = useState<Set<number>>(new Set());
   const [skipReason, setSkipReason] = useState<string | null>(null);
+  // 📷 Čtení fotky selhalo / četla ji záloha (30. 11. 2026, lib/cteniFotkyVysledek.ts):
+  // podrobnosti k chybě, otisky fotek, které se nepřečetly (jdou zkusit znovu bez
+  // nového výběru), a upozornění u fotek, které četlo jen záložní čtení.
+  const [errPodrobnosti, setErrPodrobnosti] = useState<string | null>(null);
+  const [selhaleFotky, setSelhaleFotky] = useState<string[]>([]);
+  const [zalozniCteni, setZalozniCteni] = useState<{ otisk: string; text: string }[]>([]);
+  // Kolikrát už se která fotka nepřečetla — další pokus o ni zkusí na serveru jiné náhradní verze modelu.
+  const nepovedenePokusyRef = useRef<Map<string, number>>(new Map());
 
   // 🚨 Detekce DUPLICITNÍ OBJEDNÁVKY napříč fotkami v jedné relaci:
   // sledujeme úspěšně importované objednávky (odběratel + datum + položky).
@@ -355,10 +365,14 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
           targetDataUrl = editedUrl;
         }
 
-        setPhotos((prev) => [...prev, { dataUrl: targetDataUrl, name: file.name, fingerprint: fileFingerprint(file) }]);
-        rememberFingerprint(fileFingerprint(file));
+        const otisk = fileFingerprint(file);
+        setPhotos((prev) => [...prev, { dataUrl: targetDataUrl, name: file.name, fingerprint: otisk }]);
         const base64 = targetDataUrl.split(',')[1] ?? '';
-        await runOcrFromBase64(base64, file.type || 'image/jpeg', photoIdx > 0, photoIdx);
+        // Typ podle toho, co se opravdu posílá: po oříznutí je fotka JPEG, i když byl soubor PNG.
+        const precteno = await runOcrFromBase64(base64, typObrazkuZDataUrl(targetDataUrl, file.type || 'image/jpeg'), photoIdx > 0, photoIdx, otisk);
+        // „Už jsi nahrál/a" se pamatuje jen u fotky, která se přečetla — po chybě čtení
+        // by appka při novém pokusu radila tutéž fotku přeskočit.
+        if (precteno) rememberFingerprint(otisk);
       } catch (e: any) {
         setErr('Chyba při zpracování fotky: ' + (e?.message ?? String(e)));
       }
@@ -367,9 +381,13 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
     setBusy(false);
   }
 
-  async function runOcrFromBase64(base64: string, mimeType: string, append: boolean, photoIndex: number) {
+  /** Přečte jednu fotku; vrací, jestli se čtení povedlo. `otisk` = otisk fotky v `photos` (kvůli „Zkusit znovu"). */
+  async function runOcrFromBase64(base64: string, mimeType: string, append: boolean, photoIndex: number, otisk?: string): Promise<boolean> {
     setProgress(append ? 40 : 10);
     setErr(null);
+    setErrPodrobnosti(null);
+    if (otisk) setZalozniCteni((prev) => prev.filter((z) => z.otisk !== otisk));
+    const kolo = otisk ? (nepovedenePokusyRef.current.get(otisk) ?? 0) : 0;
     if (!append) setParsed(null);
     try {
       setProgress(append ? 55 : 30);
@@ -396,19 +414,30 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
           packages: packages.map((p) => ({ id: p.id, label: p.label })),
           places: places.map((pl) => pl.name),
           placeAliases: placeAliasList,
+          ...(kolo > 0 ? { kolo } : {}),
         }),
 
       });
 
       const respText = await resp.text();
       if (!resp.ok) {
-        let msg = `HTTP ${resp.status}`;
-        try { msg += ': ' + (JSON.parse(respText)?.error ?? respText); } catch { msg += ': ' + respText; }
-        throw new Error(msg);
+        // Server říká, co se stalo (nestihl / přetížený / došel limit); podrobnosti
+        // se ukážou pod chybou a zapíšou mezi chyby appky, ať se dá příčina dohledat.
+        const selhani = selhaniCteniFotky(resp.status, respText);
+        zalogujANahlas('čtení fotky objednávky', new Error(selhani.hlaseni));
+        setErrPodrobnosti(selhani.podrobnosti);
+        throw new Error(selhani.zprava);
       }
       let data: any;
       try { data = JSON.parse(respText); } catch { throw new Error('Neplatná odpověď: ' + respText.slice(0, 200)); }
       if (data?.error) throw new Error(data.error);
+      if (otisk) setSelhaleFotky((prev) => prev.filter((x) => x !== otisk));
+      // Fotku četla jen záloha → upozornit a zapsat (jak často důkladné čtení nevyjde a proč).
+      const zaloha = zalozniCteniFotky(data);
+      if (zaloha) {
+        if (otisk) setZalozniCteni((prev) => [...prev.filter((z) => z.otisk !== otisk), { otisk, text: zaloha.upozorneni }]);
+        nahlasChybu('odchycena', new Error(zaloha.hlaseni));
+      }
 
       setProgress(80);
 
@@ -428,7 +457,7 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
           // Pokud jde o přidání dalších fotek (append), quietly skip
           if (append && geminiItems.length === 0) {
             setProgress(100);
-            return; // Ticho přeskočíme, protože neobsahuje žádné nové položky
+            return true; // Ticho přeskočíme, protože neobsahuje žádné nové položky
           }
           // Pokud přidáváme první fotku nebo fotka obsahuje položky, pokračujeme
           // s varováním
@@ -513,8 +542,14 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
       });
 
       setProgress(100);
+      return true;
     } catch (e: any) {
       setErr('Čtení z fotky selhalo: ' + (e?.message ?? String(e)));
+      if (otisk) {
+        setSelhaleFotky((prev) => (prev.includes(otisk) ? prev : [...prev, otisk]));
+        nepovedenePokusyRef.current.set(otisk, kolo + 1);
+      }
+      return false;
     }
   }
 
@@ -529,15 +564,25 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
     setEditingImage(f.dataUrl);
   }
   async function precistOriznutou(i: number, dataUrl: string) {
+    const otisk = photos[i]?.fingerprint;
     setPhotos((prev) => prev.map((f, j) => (j === i ? { ...f, dataUrl } : f)));
     setFocusedLine(null);
     setParsed((prev) => (prev ? prev.filter((p) => p.line._manual || p.line.photo_index !== i) : prev));
     setBusy(true);
     try {
-      await runOcrFromBase64(dataUrl.split(',')[1] ?? '', 'image/jpeg', true, i);
+      const precteno = await runOcrFromBase64(dataUrl.split(',')[1] ?? '', typObrazkuZDataUrl(dataUrl), true, i, otisk);
+      if (precteno && otisk) rememberFingerprint(otisk);
     } finally {
       setBusy(false);
     }
+  }
+
+  // 🔁 „Zkusit znovu" po chybě čtení (30. 11. 2026): fotka v okně zůstává, takže ji
+  // není potřeba vybírat znovu — přečtou se jen ty, u kterých čtení selhalo.
+  async function zkusitZnovu() {
+    if (busy) return;
+    const znovu = photos.map((f, i) => ({ f, i })).filter(({ f }) => selhaleFotky.includes(f.fingerprint));
+    for (const { f, i } of znovu) await precistOriznutou(i, f.dataUrl);
   }
 
   function onEditorConfirm(editedDataUrl: string) {
@@ -771,6 +816,27 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
     setParsed(dedup);
   }
 
+  // Chyba čtení: věta, malým písmem podrobnosti ze serveru (kdo co vrátil, jak dlouho
+  // to trvalo — podle nich se dá příčina poznat i ze snímku obrazovky) a „Zkusit znovu"
+  // u fotek, které se nepřečetly. Stejný blok je na první obrazovce i v kontrole položek.
+  const jdeZkusitZnovu = !busy && photos.some((f) => selhaleFotky.includes(f.fingerprint));
+  // Upozornění jen k fotkám, které v okně pořád jsou (odebraná fotka ho nenechá viset).
+  const upozorneniZalohy = photos.flatMap((f, i) => {
+    const z = zalozniCteni.find((x) => x.otisk === f.fingerprint);
+    return z ? [{ otisk: f.fingerprint, cislo: i + 1, text: z.text }] : [];
+  });
+  const chybaCteni = err ? (
+    <div role="alert" className="text-sm text-rose-700 bg-rose-500/10 rounded px-3 py-2 space-y-2">
+      <div>{err}</div>
+      {errPodrobnosti && <div className="text-xs break-words">Podrobnosti: {errPodrobnosti}</div>}
+      {jdeZkusitZnovu && (
+        <button type="button" className="btn-ghost !rounded" onClick={() => { void zkusitZnovu(); }}>
+          <RotateCw className="ikona-text" /> Zkusit znovu
+        </button>
+      )}
+    </div>
+  ) : null;
+
   return (
     <>
     <Modal open onClose={onClose} title="Načíst objednávku z fotky / e-mailu" wide>
@@ -960,7 +1026,8 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
           </div>
         )}
 
-        {err && <div className="text-sm text-rose-700 bg-rose-500/10 rounded px-3 py-2">{err}</div>}
+        {/* Při otevřené kontrole položek je chyba vidět v ní; tady by byla podruhé pod ní. */}
+        {!parsed && chybaCteni}
 
         <div>
           <label className="label">Text objednávky (z fotky nebo e-mailu)</label>
@@ -1023,7 +1090,16 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
           </div>
 
           <div className="flex-1 overflow-y-auto scrollbar-thin px-4 py-3 space-y-3">
-            {err && <div className="text-sm text-rose-700 bg-rose-500/10 rounded px-3 py-2">{err}</div>}
+            {chybaCteni}
+            {upozorneniZalohy.length > 0 && (
+              <div role="status" className="text-sm text-amber-700 bg-amber-500/10 border border-amber-300 rounded px-3 py-2 font-medium space-y-1">
+                {upozorneniZalohy.map((u) => (
+                  <div key={u.otisk}>
+                    <AlertTriangle className="ikona-text" /> {photos.length > 1 ? `Fotka ${u.cislo}: ` : ''}{u.text}
+                  </div>
+                ))}
+              </div>
+            )}
 
             {/* 📅 Společný den závozu přímo v kontrole (16. 10. 2026) — okno s tlačítky
                 je pod touhle obrazovkou a „Zpět na fotky" řádky zahodí. Položky, u kterých

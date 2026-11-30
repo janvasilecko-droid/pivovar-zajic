@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { ctiPresGemini, jineFlashVerze, planPokusuFoto, planPokusuText, planyFotky } from './gemini-cteni';
+import { BEZ_PREMYSLENI, ctiPresGemini, jineFlashVerze, planPokusuFoto, planPokusuText, planyFotky } from './gemini-cteni';
 
 describe('Plán čtení fotky přes Gemini (zdarma, víc pokusů)', () => {
   it('hlavní model, pauza, jiná flash verze, delší pauza, Gemma', () => {
@@ -171,6 +171,69 @@ describe('Plány pro čtení fotky víc modely najednou (17. 11. 2026 — čten�
     const p = planyFotky(NABIDKA);
     const vsechny = [...modely(p.hlavni), ...p.nahradni.flatMap(modely), ...modely(p.slabsi)].sort();
     expect(vsechny).toEqual(modely(planPokusuFoto(NABIDKA)).sort());
+  });
+
+  // 30. 11. 2026: fotka, kterou důkladné čtení nestihne, se čte týmiž modely bez přemýšlení.
+  it('rychlé čtení: hlavní model a tytéž náhradní verze jako v důkladném, každý jednou a bez pauz', () => {
+    expect(planyFotky(NABIDKA).rychle).toEqual([
+      { model: 'gemini-3.5-flash', json: true, pauzaMs: 0 },
+      { model: 'gemini-flash-latest', json: true, pauzaMs: 0 },
+      { model: 'gemini-3.8-flash', json: true, pauzaMs: 0 },
+    ]);
+    expect(modely(planyFotky(NABIDKA, 1).rychle)).toEqual(['gemini-3.5-flash', 'gemini-3.7-flash', 'gemini-3.6-flash']);
+    expect(modely(planyFotky(null).rychle)).toEqual(['gemini-3.5-flash']);
+    expect(modely(planyFotky(['gemini-3.5-flash', 'gemini-3.5-flash-lite']).rychle)).toEqual(['gemini-3.5-flash']);
+    expect(BEZ_PREMYSLENI).toEqual({ thinkingConfig: { thinkingBudget: 0 } });
+  });
+});
+
+describe('ctiPresGemini — odpověď, která se nedá použít, po sobě nechá stopu (30. 11. 2026)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+  const PLAN = [
+    { model: 'gemini-3.5-flash', json: true, pauzaMs: 0 },
+    { model: 'gemini-flash-latest', json: true, pauzaMs: 0 },
+  ];
+  const volej = (potize: string[] = []) => {
+    const chyby: string[] = [];
+    return ctiPresGemini({
+      klic: 'k', plan: PLAN, parts: [{ text: 'x' }], timeoutMs: 10_000, zbyvaMs: () => 100_000,
+      prijmi: (_m, c) => (c.includes('{') ? c : ''), chyby, priChybe: () => { potize.push('potíž'); },
+    }).then((text) => ({ text, chyby }));
+  };
+  const telo = (o: unknown) => new Response(JSON.stringify(o), { status: 200 });
+
+  it('useknutá odpověď bez JSON: důvod ukončení a délka (ne text), ohlásí potíž a zkusí další model', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(telo({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'Objednávka: ' }] } }] }))
+      .mockResolvedValueOnce(telo({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: '{"a":1}' }] } }] })));
+    const potize: string[] = [];
+    const { text, chyby } = await volej(potize);
+    expect(text).toBe('{"a":1}');
+    expect(chyby).toEqual(['gemini gemini-3.5-flash: nepoužitelná odpověď (MAX_TOKENS, 12 znaků)']);
+    expect(chyby.join(' ')).not.toContain('Objednávka');
+    expect(potize).toEqual(['potíž']);
+  });
+
+  it('prázdná odpověď, zablokovaný pokyn a běžné ukončení bez JSON', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(telo({ promptFeedback: { blockReason: 'PROHIBITED_CONTENT' } }))
+      .mockResolvedValueOnce(telo({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'nevím' }] } }] })));
+    const { text, chyby } = await volej();
+    expect(text).toBe('');
+    expect(chyby).toEqual([
+      'gemini gemini-3.5-flash: nepoužitelná odpověď (PROHIBITED_CONTENT, prázdná)',
+      'gemini gemini-flash-latest: nepoužitelná odpověď (5 znaků)',
+    ]);
+  });
+
+  it('odpověď bez kandidátů i bez důvodu: „prázdná"; přijatá odpověď žádnou stopu nenechá', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(telo({}))
+      .mockResolvedValueOnce(telo({ candidates: [{ content: { parts: [{ text: '{"b":2}' }] } }] })));
+    const { text, chyby } = await volej();
+    expect(text).toBe('{"b":2}');
+    expect(chyby).toEqual(['gemini gemini-3.5-flash: nepoužitelná odpověď (prázdná)']);
   });
 });
 

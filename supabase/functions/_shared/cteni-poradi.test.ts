@@ -111,6 +111,58 @@ describe('čtení víc AI najednou s pořadím (jedno volání se musí vejít d
     expect(z).toEqual(['start hlavní', 'konec hlavní', 'start mistral', 'konec mistral']);
   });
 
+  // 30. 11. 2026: fotku ručně psané výdejky četl Gemini déle než 58 s — bez chyby, jen pomalu.
+  // Zálohy se nerozjely (potíž nikdo neohlásil), po vypršení času už na ně nezbylo nic
+  // a „Načíst objednávku z fotky" skončilo chybou 502. `rezervaVzdy` je pro čtení, kde
+  // zálohy čte tatáž služba, takže se objednávka nikomu dalšímu neposílá.
+  it('rezervaVzdy: zdravé, jen pomalé nejlepší čtení to nestihne → zálohy se rozjedou v rezervě a jejich výsledek se použije', async () => {
+    const z: string[] = [];
+    const { vysledek, trvalo } = await spust({
+      nejlepsi: [draha('hlavní', 58_000, '', z)],
+      zalohy: [draha('rychlé', 10_000, '{"r":1}', z)],
+      zbyvaMs: zbyva(58_000), rezervaMs: 26_000, rezervaVzdy: true,
+    });
+    expect(vysledek).toEqual({ text: '{"r":1}', provider: 'rychlé', zalozni: true });
+    expect(trvalo).toBe(58_000);
+    expect(z).toEqual(['start hlavní', 'start rychlé', 'konec rychlé', 'konec hlavní']);
+  });
+
+  it('rezervaVzdy: pomalé nejlepší čtení to stihne → platí ono a není to záložní čtení, i když záloha odpověděla dřív', async () => {
+    const z: string[] = [];
+    const { vysledek, trvalo } = await spust({
+      nejlepsi: [draha('hlavní', 50_000, '{"h":1}', z)],
+      zalohy: [draha('rychlé', 10_000, '{"r":1}', z)],
+      zbyvaMs: zbyva(58_000), rezervaMs: 26_000, rezervaVzdy: true,
+    });
+    expect(vysledek).toEqual({ text: '{"h":1}', provider: 'hlavní', zalozni: false });
+    expect(trvalo).toBe(50_000);
+    expect(z).toEqual(['start hlavní', 'start rychlé', 'konec rychlé', 'konec hlavní']);
+  });
+
+  it('rezervaVzdy: nejlepší čtení odpoví před rezervou → zálohy se vůbec nerozjedou', async () => {
+    const z: string[] = [];
+    const { vysledek, trvalo } = await spust({
+      nejlepsi: [draha('hlavní', 31_999, '{"h":1}', z)],
+      zalohy: [draha('rychlé', 10_000, '{"r":1}', z)],
+      zbyvaMs: zbyva(58_000), rezervaMs: 26_000, rezervaVzdy: true,
+    });
+    expect(vysledek.provider).toBe('hlavní');
+    expect(trvalo).toBe(31_999);
+    expect(z).toEqual(['start hlavní', 'konec hlavní']);
+  });
+
+  it('rezervaVzdy: zálohy startují přesně v rezervě (58 − 26 = 32 s), ne dřív', async () => {
+    const z: string[] = [];
+    const casy: number[] = [];
+    const zaloha: DrahaCteni = (zrus, potiz) => { casy.push(Date.now() - start); return draha('rychlé', 10_000, '{"r":1}', z)(zrus, potiz); };
+    await spust({
+      nejlepsi: [draha('hlavní', 58_000, '', z)],
+      zalohy: [zaloha],
+      zbyvaMs: zbyva(58_000), rezervaMs: 26_000, rezervaVzdy: true,
+    });
+    expect(casy).toEqual([32_000]);
+  });
+
   it('potíž ohlášená až v rezervě → zálohy se rozjedou hned v tu chvíli', async () => {
     const z: string[] = [];
     const { vysledek, trvalo } = await spust({
