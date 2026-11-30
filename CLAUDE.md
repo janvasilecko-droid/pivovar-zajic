@@ -102,6 +102,19 @@
   nemá kopii. Když majitel hlásí „bez signálu nevidím data“, zeptej se, co píše pruh nahoře („Kopie dat v telefonu:
   …“ nebo „zatím není kopie dat“) a co ukazuje Nastavení → Ostatní → „Práce bez signálu“ (data, obrazovky) — nehádat.
 
+## Čtení objednávky z fotky
+- Majitel 30. 11. 2026 poslal snímek okna „Načíst objednávku z fotky“: „Čtení z fotky selhalo: HTTP 502: Gemini nepřečetl
+  fotku“. Jedno volání má na čtení 58 s (`supabase/functions/_shared/cas-cteni.ts`); důkladné čtení (Gemini s přemýšlením)
+  hustě popsanou ručně psanou fotku nestihne. V `parse-order-image` proto zálohy startují 26 s před koncem vždy
+  (`rezervaVzdy`) a první je tentýž model bez přemýšlení. U WhatsAppu (`parse-order-text`) startují jen při potíži —
+  zálohou jsou tam cizí služby a objednávka jim nemá chodit zbytečně. To nesjednocovat.
+- **Když majitel hlásí, že se fotka nepřečetla nebo se přečetla špatně:** podívej se do tabulky `app_errors` — zpráva
+  začíná „Čtení fotky objednávky:“ a je v ní souhrn ze serveru (který model co vrátil, jak dlouho to trvalo, nebo „četla
+  záloha (rychle, model)“). Totéž má majitel malým písmem pod chybou, takže stačí jeho snímek obrazovky. Nehádat.
+- Zopakovat čtení přes nasazenou funkci s interním klíčem z `app_secrets` relace 30. 11. nepovolila — neobcházet to.
+  Příčina z 30. 11. proto není změřená, jen nejpravděpodobnější (PR #577). A jestli rychlé čtení (`thinkingBudget: 0`,
+  změřeno 15. 10. 2026 u tabulky stáčení) na dnešním API opravdu běží bez přemýšlení, ukáže až první zápis v `app_errors`.
+
 ## Pivovarská bible (odborná knihovna + AI sládek)
 - AI je **Claude (Anthropic API), ne Gemini** — rozhodnutí majitele 30. 10. 2026
   („chci aby to bylo napojené na Claude", „ne gemini"). Klíč ANTHROPIC_API_KEY
