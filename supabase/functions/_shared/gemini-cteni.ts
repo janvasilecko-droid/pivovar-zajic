@@ -24,6 +24,13 @@ const HLAVNI = "gemini-3.5-flash";
 const GEMMA = "gemma-3-27b-it";
 
 /**
+ * Nastavení generování s vypnutým „přemýšlením" modelu (jde do `extra`
+ * v ctiPresGemini). Čtení tabulky tak trvá 3–15 s místo ~50 s (změřeno
+ * 15. 10. 2026); model, který to nastavení odmítne, se zkusí bez něj.
+ */
+export const BEZ_PREMYSLENI = { thinkingConfig: { thinkingBudget: 0 } };
+
+/**
  * Pořadí pokusů pro fotku. `dostupne` = názvy modelů, které klíč právě
  * nabízí (bez prefixu „models/"); null = seznam se nepodařilo načíst.
  */
@@ -72,12 +79,18 @@ export function jineFlashVerze(dostupne: string[] | null): string[] {
  *    hlavního modelu. `kolo` (kolikáté čtení téže zprávy) je střídá: když
  *    dvojice z minulého kola neodpověděla, další kolo zkusí jiné verze,
  *  • `slabsi` — Gemma s obrazem a lite verze: čtou rukopis hůř, proto až
- *    jako záloha.
+ *    jako záloha,
+ *  • `rychle` — hlavní model a tytéž náhradní verze, každý jednou a bez pauz.
+ *    Volá se s vypnutým přemýšlením (BEZ_PREMYSLENI) jako první záloha, když
+ *    důkladné čtení nestíhá čas serveru (30. 11. 2026: ručně psaná výdejka,
+ *    důkladné čtení přes 58 s → HTTP 502). Čte líp než Gemma a lite — je to
+ *    tentýž model, jen bez rozmýšlení.
  */
 export function planyFotky(dostupne: string[] | null, kolo = 0): {
   hlavni: PokusGemini[];
   nahradni: PokusGemini[][];
   slabsi: PokusGemini[];
+  rychle: PokusGemini[];
 } {
   const jine = jineFlashVerze(dostupne);
   const od = jine.length > 2 ? ((Math.max(0, Math.floor(kolo)) * 2) % jine.length) : 0;
@@ -87,6 +100,7 @@ export function planyFotky(dostupne: string[] | null, kolo = 0): {
     hlavni: cely.filter((p) => p.model === HLAVNI),
     nahradni: vybrane.map((model) => [{ model, json: true, pauzaMs: 0 }]),
     slabsi: cely.filter((p) => p.model !== HLAVNI && !jine.includes(p.model)),
+    rychle: [HLAVNI, ...vybrane].map((model) => ({ model, json: true, pauzaMs: 0 })),
   };
 }
 
@@ -121,6 +135,17 @@ export async function dostupneModelyGemini(klic: string): Promise<string[] | nul
   } catch {
     return null;
   }
+}
+
+/** Proč odpověď modelu nešla použít: důvod ukončení od Gemini a délka textu (ne text sám). */
+// deno-lint-ignore no-explicit-any
+function popisNepouzitelne(data: any, candidate: string): string {
+  const duvod = data?.promptFeedback?.blockReason ?? data?.candidates?.[0]?.finishReason;
+  const casti = [
+    typeof duvod === "string" && duvod && duvod !== "STOP" ? duvod.slice(0, 40) : "",
+    candidate ? `${candidate.length} znaků` : "prázdná",
+  ];
+  return casti.filter(Boolean).join(", ");
 }
 
 /**
@@ -180,6 +205,10 @@ export async function ctiPresGemini(opts: {
           const candidate = data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") ?? "";
           const text = opts.prijmi(pokus.model, candidate);
           if (text) return text;
+          // Odpověď přišla, ale nedá se použít (prázdná, bez JSON, useknutá,
+          // zablokovaná). Do 30. 11. 2026 po ní nezůstala žádná stopa — z chyby
+          // čtení pak nešlo poznat, že model odpověděl a proč to nestačilo.
+          opts.chyby.push(`gemini ${pokus.model}: nepoužitelná odpověď (${popisNepouzitelne(data, candidate)})`);
           opts.priChybe?.();
           continue plan; // nepoužitelný výstup → další pokus
         }

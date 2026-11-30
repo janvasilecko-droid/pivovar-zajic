@@ -2,9 +2,10 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { readJsonWithLimit, requireApprovedUser } from "../_shared/require-user.ts";
 import { vlastniJmenaPiv } from "../_shared/beer-match.ts";
 import { radkyDoPokynu } from "../_shared/naucene-opravy.ts";
-import { ctiPresGemini, dostupneModelyGemini, planPokusuText, planyFotky, type PokusGemini } from "../_shared/gemini-cteni.ts";
+import { BEZ_PREMYSLENI, ctiPresGemini, dostupneModelyGemini, planPokusuText, planyFotky, type PokusGemini } from "../_shared/gemini-cteni.ts";
 import { ctiSPoradim, type DrahaCteni } from "../_shared/cteni-poradi.ts";
 import { REZERVA_PRO_ZALOHY_MS, stropCteni } from "../_shared/cas-cteni.ts";
+import { duvodNeprecteni, souhrnPotizi } from "../_shared/duvod-neprecteni.ts";
 import { odpovedVisionGoogle, prepisFotkyGoogle } from "../_shared/google-ocr.ts";
 import { PRAVIDLA_CTENI_OBJEDNAVEK, RUKOPIS_LISTKU } from "../_shared/order-rules.ts";
 import { cteniTabulky } from "../_shared/tabulka-cteni.ts";
@@ -26,17 +27,65 @@ const corsHeaders = {
 // jistých jen 75 s, ne 150 (viz _shared/cas-cteni.ts). Do 17. 11. 2026 se tu
 // počítalo se 140 s a pokusy šly za sebou: když byl Gemini přetížený, čtení
 // se protáhlo a server ho ukončil (HTTP 546). Proto teď hlavní model a dvě
-// náhradní verze čtou fotku SOUBĚŽNĚ, slabší čtení (Gemma, „lite", čtení
-// z přepisu) se přidá jen při potížích (_shared/cteni-poradi.ts) a celek
-// hlídá stropCteni() (58 s).
+// náhradní verze čtou fotku SOUBĚŽNĚ, slabší čtení (rychlé čtení bez
+// přemýšlení, Gemma, „lite", čtení z přepisu) se přidá v rezervě
+// (_shared/cteni-poradi.ts) a celek hlídá stropCteni() (58 s).
+//
+// 30. 11. 2026, majitel: „Čtení z fotky selhalo: HTTP 502" u fotky ručně psané
+// výdejky. Zálohy se do té doby rozjely jen tehdy, když Gemini ohlásil chybu.
+// Když fotku jen četl déle než 58 s (bez chyby — rukopis v tabulce s přemýšlením
+// trvá kolem minuty), zálohy přišly na řadu až po vypršení času a čtení skončilo
+// chybou vždy. Proto tady zálohy startují v rezervě vždy (`rezervaVzdy` — čte je
+// tatáž služba pod týmž klíčem) a první z nich je tentýž model bez přemýšlení.
 const AI_TIMEOUT_MS = {
   gemini: 55_000,
 };
 
+/** Jak se fotka četla: důkladně (s přemýšlením), rychle (bez něj), slabším modelem, nebo z přepisu. */
+type ZpusobCteni = "dukladne" | "rychle" | "slabsi" | "prepis";
+
+/**
+ * Jedna dráha čtení přes Gemini. `provider` výsledku říká, který model četl
+ * a jak („gemini-3.5-flash|rychle") — jde do `_cetl` v odpovědi funkce.
+ */
+function drahaGemini(o: {
+  klic: string;
+  plan: PokusGemini[];
+  // deno-lint-ignore no-explicit-any
+  parts: any[];
+  zpusob: ZpusobCteni;
+  prijmi: (candidate: string) => string;
+  zbyvaMs: () => number;
+  chyby: string[];
+  extra?: Record<string, unknown>;
+}): DrahaCteni {
+  // „Potíž" dráha nehlásí: zálohy tu startují v rezervě vždy (rezervaVzdy), ne až po ohlášené chybě.
+  return async (zrus) => {
+    let model = "";
+    const text = await ctiPresGemini({
+      klic: o.klic,
+      plan: o.plan,
+      parts: o.parts,
+      timeoutMs: AI_TIMEOUT_MS.gemini,
+      zbyvaMs: o.zbyvaMs,
+      zrus,
+      // Poslední model, který odpověděl; když dráha něco vrátí, je to ten, jehož odpověď se přijala.
+      prijmi: (m, candidate) => {
+        model = m;
+        return o.prijmi(candidate);
+      },
+      chyby: o.chyby,
+      extra: o.extra,
+    });
+    return { provider: `${model}|${o.zpusob}`, text };
+  };
+}
+
 /**
  * Přečte fotku přes Gemini: hlavní model a náhradní „flash" verze vedle sebe,
- * Gemma a „lite" (a `dalsiZalohy`) jako záloha. Vrací text odpovědi ("" když
- * nepřečetl nikdo) a jestli četla záloha.
+ * v rezervě se přidají zálohy — s `rychlaZaloha` napřed tentýž model bez
+ * přemýšlení, pak Gemma a „lite" a nakonec `dalsiZalohy`. Vrací text odpovědi
+ * ("" když nepřečetl nikdo), jestli četla záloha a kdo četl („model|způsob").
  */
 async function ctiFotkuPresGemini(o: {
   klic: string;
@@ -48,30 +97,28 @@ async function ctiFotkuPresGemini(o: {
   chyby: string[];
   extra?: Record<string, unknown>;
   dalsiZalohy?: DrahaCteni[];
-}): Promise<{ text: string; zalozni: boolean }> {
-  const plany = planyFotky(o.dostupne);
-  const draha = (plan: PokusGemini[], hlasiPotiz = false): DrahaCteni => async (zrus, potiz) => ({
-    provider: "gemini",
-    text: await ctiPresGemini({
-      klic: o.klic,
-      plan,
-      parts: o.parts,
-      timeoutMs: AI_TIMEOUT_MS.gemini,
-      zbyvaMs: o.zbyvaMs,
-      zrus,
-      priChybe: hlasiPotiz ? potiz : undefined,
-      prijmi: (_model, candidate) => o.prijmi(candidate),
-      chyby: o.chyby,
-      extra: o.extra,
-    }),
-  });
+  /** První záloha = rychlé čtení bez přemýšlení (čtení objednávky; tabulka stáčení už bez přemýšlení čte). */
+  rychlaZaloha?: boolean;
+  /** Kolikátý pokus o tutéž fotku to je (0 = první) — další pokus zkusí jiné náhradní verze modelu. */
+  kolo?: number;
+}): Promise<{ text: string; zalozni: boolean; cetl: string }> {
+  const plany = planyFotky(o.dostupne, o.kolo);
+  const spolecne = { klic: o.klic, parts: o.parts, prijmi: o.prijmi, zbyvaMs: o.zbyvaMs, chyby: o.chyby };
   const vysledek = await ctiSPoradim({
-    nejlepsi: [draha(plany.hlavni, true), ...plany.nahradni.map((plan) => draha(plan))],
-    zalohy: [...(plany.slabsi.length > 0 ? [draha(plany.slabsi)] : []), ...(o.dalsiZalohy ?? [])],
+    nejlepsi: [
+      drahaGemini({ ...spolecne, plan: plany.hlavni, zpusob: "dukladne", extra: o.extra }),
+      ...plany.nahradni.map((plan) => drahaGemini({ ...spolecne, plan, zpusob: "dukladne", extra: o.extra })),
+    ],
+    zalohy: [
+      ...(o.rychlaZaloha ? [drahaGemini({ ...spolecne, plan: plany.rychle, zpusob: "rychle", extra: BEZ_PREMYSLENI })] : []),
+      ...(plany.slabsi.length > 0 ? [drahaGemini({ ...spolecne, plan: plany.slabsi, zpusob: "slabsi", extra: o.extra })] : []),
+      ...(o.dalsiZalohy ?? []),
+    ],
     zbyvaMs: o.zbyvaMs,
     rezervaMs: REZERVA_PRO_ZALOHY_MS,
+    rezervaVzdy: true,
   });
-  return { text: vysledek.text, zalozni: vysledek.zalozni };
+  return { text: vysledek.text, zalozni: vysledek.zalozni, cetl: vysledek.provider };
 }
 
 interface OrderItem {
@@ -204,7 +251,7 @@ Deno.serve(async (req: Request) => {
             prijmi: (candidate) => (parsujOdpovedAi(candidate) ? candidate : ""),
             chyby: chybyTabulky,
             // Čtení buněk nepotřebuje „přemýšlet" — bez toho trvá 3–15 s místo ~50 s.
-            extra: { thinkingConfig: { thinkingBudget: 0 } },
+            extra: BEZ_PREMYSLENI,
           })).text,
       });
       const telo = odpoved.status === 200 ? odpoved.telo : { ...odpoved.telo, _chyby: chybyTabulky };
@@ -477,6 +524,10 @@ Do odpovědi VŽDY přidej i top-level pole "place_name" (na úrovni celé odpov
 
     const zacatekCteni = Date.now();
     const stropMs = stropCteni(body.maxMs);
+    // „Zkusit znovu" v appce posílá, kolikátý pokus o tutéž fotku to je — další pokus
+    // vedle hlavního modelu zkusí jiné náhradní verze než ten, který nevyšel.
+    // Záporné a necelé číslo si srovná planyFotky; tady se odchytí jen to, co číslo není.
+    const kolo = Number.isFinite(Number(body.kolo)) ? Number(body.kolo) : 0;
 
     // Google Gemini (nativní JSON mode, vision) — bezplatný klíč. Hlavní model
     // (při přetížení ještě dvakrát po pauze) a dvě náhradní „flash" verze čtou
@@ -487,32 +538,31 @@ Do odpovědi VŽDY přidej i top-level pole "place_name" (na úrovni celé odpov
     // 🔎 Fotka se nejdřív přepíše na text (Google Vision). Gemini dostane fotku
     // i přepis; když fotku nepřečte, čte se objednávka z přepisu jako text
     // (lite modely mají velkou bezplatnou kvótu).
-    const ocrText = visionKey
-      ? await prepisFotkyGoogle({ klic: visionKey, imageBase64, admin: supabase, chyby: chybyGemini, timeoutMs: Math.min(12_000, Math.round(stropMs / 4)) })
-      : "";
+    // Přepis a seznam modelů běží vedle sebe — na samotné čtení tak zbude víc času.
+    const [ocrText, dostupne] = await Promise.all([
+      visionKey
+        ? prepisFotkyGoogle({ klic: visionKey, imageBase64, admin: supabase, chyby: chybyGemini, timeoutMs: Math.min(12_000, Math.round(stropMs / 4)) })
+        : Promise.resolve(""),
+      dostupneModelyGemini(geminiKey),
+    ]);
     const prepis = ocrText
       ? `\n\nPŘEPIS FOTKY (OCR — strojový přepis, u rukopisu plete znaky: „1l"/„1,5l" jako „11"/„1,51", „0,5" jako „05", „5"↔„S", „0"↔„O"):\n"""\n${ocrText}\n"""`
       : "";
-    const dostupne = await dostupneModelyGemini(geminiKey);
     const prijmi = (candidate: string) => (candidate.includes("{") ? candidate : "");
     // Záloha: objednávka z přepisu jako text (bez fotky).
-    const zPrepisu: DrahaCteni = async (zrus) => ({
-      provider: "gemini",
-      text: await ctiPresGemini({
-        klic: geminiKey,
-        plan: planPokusuText(dostupne),
-        parts: [
-          { text: prompt },
-          { text: "Fotku objednávky piva přepsalo OCR (přepis níže). Přečti objednávku z přepisu přesně podle instrukcí, zjevné chyby OCR oprav podle smyslu, a vrať JSON." + prepis },
-        ],
-        timeoutMs: AI_TIMEOUT_MS.gemini,
-        zbyvaMs,
-        zrus,
-        prijmi: (_model, candidate) => prijmi(candidate),
-        chyby: chybyGemini,
-      }),
+    const zPrepisu = drahaGemini({
+      klic: geminiKey,
+      plan: planPokusuText(dostupne),
+      parts: [
+        { text: prompt },
+        { text: "Fotku objednávky piva přepsalo OCR (přepis níže). Přečti objednávku z přepisu přesně podle instrukcí, zjevné chyby OCR oprav podle smyslu, a vrať JSON." + prepis },
+      ],
+      zpusob: "prepis",
+      prijmi,
+      zbyvaMs,
+      chyby: chybyGemini,
     });
-    const { text, zalozni } = await ctiFotkuPresGemini({
+    const { text, zalozni, cetl } = await ctiFotkuPresGemini({
       klic: geminiKey,
       dostupne,
       parts: [
@@ -527,11 +577,17 @@ Do odpovědi VŽDY přidej i top-level pole "place_name" (na úrovni celé odpov
       zbyvaMs,
       chyby: chybyGemini,
       dalsiZalohy: ocrText ? [zPrepisu] : [],
+      rychlaZaloha: true,
+      kolo,
     });
+    const trvaloMs = Date.now() - zacatekCteni;
 
     if (!text) {
+      // Věta říká, co se stalo (nestihl / přetížený / došel limit / odmítl) —
+      // „nepřečetl fotku (ani po opakování)" neřeklo nic. `_souhrn` si appka
+      // zapíše mezi chyby, ať se příčina dá dohledat i zpětně.
       return new Response(
-        JSON.stringify({ error: "Gemini nepřečetl fotku (ani po opakování) — zkus to za chvíli znovu.", _chyby: chybyGemini }),
+        JSON.stringify({ error: duvodNeprecteni(chybyGemini), _chyby: chybyGemini, _souhrn: souhrnPotizi(chybyGemini), _trvalo_ms: trvaloMs }),
         { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
@@ -562,9 +618,18 @@ Do odpovědi VŽDY přidej i top-level pole "place_name" (na úrovni celé odpov
     }
 
     // `_zalozni` = fotku nepřečetl hlavní Gemini ani jeho náhradní verze, ale
-    // slabší čtení (Gemma, „lite", čtení z přepisu) — víc chyb v řádcích.
+    // slabší čtení (bez přemýšlení, Gemma, „lite", čtení z přepisu) — víc chyb
+    // v řádcích. `_cetl` říká, který model četl a jak; `_souhrn` u záložního
+    // čtení, proč to důkladné nevyšlo.
+    const [model, zpusob] = cetl.split("|");
     return new Response(
-      JSON.stringify({ ...parsed, _zalozni: zalozni }),
+      JSON.stringify({
+        ...parsed,
+        _zalozni: zalozni,
+        _cetl: { model, zpusob },
+        _trvalo_ms: trvaloMs,
+        ...(zalozni ? { _souhrn: souhrnPotizi(chybyGemini) } : {}),
+      }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (err: any) {
