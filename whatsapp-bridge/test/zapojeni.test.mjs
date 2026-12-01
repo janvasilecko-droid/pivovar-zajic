@@ -81,6 +81,14 @@ test('tep se ukládá do proměnné, přes kterou se zapisuje hned', () => {
   assert.match(kod, /return tep \? tep\.zapis\(\) : Promise\.resolve\(\);/);
 });
 
+test('zpráva, kterou webhook nevzal, se odkládá — a veřejný stav ukáže, kolik jich čeká jen v paměti', () => {
+  assert.match(kod, /const vysledek = await forwardToWebhook\(payload, logger\);/);
+  assert.match(kod, /if \(!vysledek\?\.ok\) \{\s+await odloZpravu\(supabase, payload, /);
+  assert.match(kod, /cekaVPameti: pocetVPameti\(\),/);
+  // Doposílání běží po připojení i pravidelně.
+  assert.equal((kod.match(/posliOdlozene\(supabase, logger\);/g) || []).length, 2);
+});
+
 test('kódy zavření v lib/oziveni.js sedí s knihovnou', () => {
   assert.equal(KOD_ODHLASENO, DisconnectReason.loggedOut);
   assert.equal(KOD_KONFLIKT, DisconnectReason.connectionReplaced);

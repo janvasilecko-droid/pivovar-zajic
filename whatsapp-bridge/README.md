@@ -210,7 +210,7 @@ Nehádat a neradit QR naslepo. Most říká sám, co se děje:
 
 | Kde | Co tam je |
 |---|---|
-| `https://whatsapp-bridge-g1v0.onrender.com/` | `connected`, `verzeWa` (verze klienta ohlášená WhatsAppu), `zdrojVerze` (`web` / `zaloha`), `uptime`. Když je `uptime` opakovaně pár vteřin, most se točí ve smyčce restartů. |
+| `https://whatsapp-bridge-g1v0.onrender.com/` | `connected`, `verzeWa` (verze klienta ohlášená WhatsAppu), `zdrojVerze` (`web` / `zaloha`), `cekaVPameti` (zprávy, které most drží jen v paměti), `uptime`. Když je `uptime` opakovaně pár vteřin, most se točí ve smyčce restartů. |
 | `https://whatsapp-bridge-g1v0.onrender.com/qr/raw` | Jestli most QR opravdu nabízí (`qr` není `null`). Jen tehdy má smysl radit „naskenuj QR". |
 | tabulka `whatsapp_most_stav` | `pripojeno`, `poznamka` (důvod posledního odpojení — píše se hned, ne až s minutovým tepem), `verze` (commit, ze kterého most běží), `naposledy`. |
 
@@ -231,6 +231,18 @@ npm run zkouska-verze                # tak, jak se připojuje most
 npm run zkouska-verze -- --zaloha    # web schválně vypnutý → záložní verze
 npm run zkouska-verze -- --knihovna  # jen verze zabudovaná v knihovně
 ```
+
+### Když zprávu nejde předat aplikaci
+
+Most zprávu od WhatsAppu převezme jen jednou — co se nepodaří předat webhooku, nesmí se ztratit (`lib/webhook.js`):
+
+1. Webhook se zkouší 4× za sebou. Když nevyjde, zpráva jde do fronty `whatsapp_neodeslane` a posílá se znovu po
+   připojení a každých 10 minut. Počet čekajících ukazuje v appce hloubkový audit.
+2. Zprávu, kterou webhook odmítá natrvalo (např. 413 — příliš velká), fronta přeskočí a pokračuje dalšími; důvod je
+   u řádku ve sloupci `chyba`. Po 12 odmítnutích se přestane zkoušet, řádek zůstává jako neodeslaný.
+3. Když nejde webhook ani databáze (výpadek Supabase), zůstane zpráva v paměti mostu a zkouší se po minutě znovu.
+   Kolik jich tam je, ukazuje `cekaVPameti` na `https://whatsapp-bridge-g1v0.onrender.com/`. Paměť nepřežije restart
+   mostu — je to pojistka na minuty.
 
 ### Zprávy z doby, kdy most nebyl připojený
 
