@@ -18,8 +18,8 @@ import { sudyVenku, DLOUHO_VENKU_DNI, type SudyVenku } from '../lib/sudyVenku';
 import { useAuth } from '../lib/auth';
 import { openNavigation, buildCustomerDeliveryWhatsAppText, openCustomerWhatsApp } from '../lib/navigation';
 import { printDeliveryList } from '../lib/safePrint';
-import { chyba, oznam } from '../lib/toast';
-import { jeNakladkaNaPlose } from '../lib/homeLayout';
+import { chyba, oznam, potvrd } from '../lib/toast';
+import { jeNakladkaNaPlose, prepniPrehledNakladky } from '../lib/homeLayout';
 import { queueHomeLayoutPatch } from '../lib/profileSync';
 import { zavibruj } from '../lib/haptika';
 import { UkolyObjednavky, UkolyDne } from '../components/ZavozUkoly';
@@ -72,10 +72,27 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
   // závozu dát tam zaškrtávací pole přidat přehled na plochu"). Provede to
   // plocha při dalším otevření (lib/homeLayout.ts, pouzijPozadavekNakladky).
   const nakladkaNaPlose = jeNakladkaNaPlose((profile as any)?.home_layout);
-  const prepniNakladkuNaPlose = (chci: boolean) => {
-    const pozadavek = chci ? 'pridat' : 'odebrat';
-    patchProfile({ home_layout: { ...((profile as any)?.home_layout ?? {}), nakladkaPozadavek: pozadavek } as any });
-    queueHomeLayoutPatch({ nakladkaPozadavek: pozadavek });
+  // Odškrtnutí se ptá. Pole je hned vedle „Skrýt zavezené" a o výsledku dřív
+  // řekla jen krátká hláška — 1. 12. 2026 majitel: „Proč mi zmizelo co
+  // naložit?" Okno z plochy bylo pryč a nikdo nevěděl, kdy se to přepnulo.
+  // Zaškrtnutí (přidání) zůstává na jedno klepnutí.
+  //
+  // Profil se po dotazu čte z odkazu, ne z proměnné: dotaz může být otevřený
+  // dlouho a profil se mezitím může načíst znovu (změna plochy na jiném
+  // zařízení). Se starou kopií by se ta změna v telefonu přepsala.
+  const profilTed = useRef(profile);
+  profilTed.current = profile;
+  const prepniNakladkuNaPlose = async (chci: boolean) => {
+    const zmena = await prepniPrehledNakladky(chci, {
+      potvrd: () => potvrd(
+        'Okno „Nakládka" (co naložit na závoz) zmizí z plochy. Vrátíš ho zaškrtnutím tady v Rozvozu.',
+        { titulek: 'Schovat přehled nakládky z plochy?', potvrdit: 'Ano, schovat', zrusit: 'Nechat na ploše' },
+      ),
+      ted: new Date(),
+    });
+    if (!zmena) return;
+    patchProfile({ home_layout: { ...((profilTed.current as any)?.home_layout ?? {}), ...zmena } as any });
+    queueHomeLayoutPatch(zmena);
     oznam(chci ? 'Přehled nakládky bude nahoře na ploše.' : 'Přehled nakládky z plochy zmizí.');
   };
   const [orders, setOrders] = useState<Order[]>([]);
@@ -693,7 +710,7 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
               <input
                 type="checkbox"
                 checked={nakladkaNaPlose}
-                onChange={(e) => prepniNakladkuNaPlose(e.target.checked)}
+                onChange={(e) => { void prepniNakladkuNaPlose(e.target.checked); }}
                 className="w-4 h-4 rounded text-amber-500 focus:ring-amber-400 accent-amber-500"
               />
               <span>Přehled na plochu</span>
