@@ -204,6 +204,42 @@ Pak restartuj službu (Render → service → Manual Deploy → Deploy).
 
 ---
 
+## Když WhatsApp nechodí — kde hledat příčinu
+
+Nehádat a neradit QR naslepo. Most říká sám, co se děje:
+
+| Kde | Co tam je |
+|---|---|
+| `https://whatsapp-bridge-g1v0.onrender.com/` | `connected`, `verzeWa` (verze klienta ohlášená WhatsAppu), `zdrojVerze` (`web` / `zaloha`), `uptime`. Když je `uptime` opakovaně pár vteřin, most se točí ve smyčce restartů. |
+| `https://whatsapp-bridge-g1v0.onrender.com/qr/raw` | Jestli most QR opravdu nabízí (`qr` není `null`). Jen tehdy má smysl radit „naskenuj QR". |
+| tabulka `whatsapp_most_stav` | `pripojeno`, `poznamka` (důvod posledního odpojení — píše se hned, ne až s minutovým tepem), `verze` (commit, ze kterého most běží), `naposledy`. |
+
+### Kód 405 — WhatsApp odmítá verzi klienta (1. 12. 2026)
+
+Knihovna Baileys hlásí WhatsAppu verzi WhatsApp Web, kterou má v sobě zabudovanou. Když zestárne, WhatsApp
+každé připojení zavře kódem 405. Session je v pořádku a **QR nepomůže**.
+
+- Most si proto verzi zjišťuje před každým připojením z `https://web.whatsapp.com/sw.js` (`lib/verzeWa.js`).
+- Když to nejde, vezme novější z dvojice `OVERENA_VERZE` (v `lib/verzeWa.js`) a verze zabudované v knihovně.
+- Když WhatsApp odmítne i tu, zkouší to most jednou za 5 minut (ne po 3 vteřinách) a důvod je v poznámce tepu.
+  Pak je potřeba do `OVERENA_VERZE` dát číslo, které zrovna rozdává `sw.js` (`client_revision`), a nasadit.
+
+Zkouška bez přihlašovacích údajů (čerstvá identita v paměti, nic se nepáruje, běžící most neruší):
+
+```bash
+npm run zkouska-verze                # tak, jak se připojuje most
+npm run zkouska-verze -- --zaloha    # web schválně vypnutý → záložní verze
+npm run zkouska-verze -- --knihovna  # jen verze zabudovaná v knihovně
+```
+
+### Zprávy z doby, kdy most nebyl připojený
+
+WhatsApp je doručí při dalším připojení jako dávku typu `append`. Most je zpracuje stejně jako živé
+(`lib/prijem.js`). Zprávy, které most sám odeslal (`POST /send`), knihovna neohlašuje (`emitOwnEvents: false`) —
+jinak by se shrnutí objednávky vracelo do appky. Ty dvě věci patří k sobě; neměnit jednu bez druhé.
+
+---
+
 ## Jak ověřit, že vše funguje
 
 1. V telefonu/počítači pošli zprávu do skupiny **Objednávky pivovar**.

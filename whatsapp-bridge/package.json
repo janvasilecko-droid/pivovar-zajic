@@ -9,8 +9,9 @@
   },
   "scripts": {
     "start": "node index.js",
-    "check": "node --check index.js && node --check lib/supabaseAuth.js && node --check lib/webhook.js && node --check lib/filter.js && node --check lib/media.js && node --check lib/oziveni.js",
-    "test": "node --test test/filter.test.mjs test/media.test.mjs test/history.test.mjs test/oziveni.test.mjs"
+    "check": "node --check index.js && node --check lib/supabaseAuth.js && node --check lib/webhook.js && node --check lib/filter.js && node --check lib/media.js && node --check lib/oziveni.js && node --check lib/stav.js && node --check lib/history.js && node --check lib/verzeWa.js && node --check lib/prijem.js && node --check zkouska-verze.mjs",
+    "test": "node --test test/filter.test.mjs test/media.test.mjs test/history.test.mjs test/oziveni.test.mjs test/verzeWa.test.mjs test/prijem.test.mjs test/stav.test.mjs test/zapojeni.test.mjs",
+    "zkouska-verze": "node zkouska-verze.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

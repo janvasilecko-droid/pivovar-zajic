@@ -115,6 +115,25 @@
   Příčina z 30. 11. proto není změřená, jen nejpravděpodobnější (PR #577). A jestli rychlé čtení (`thinkingBudget: 0`,
   změřeno 15. 10. 2026 u tabulky stáčení) na dnešním API opravdu běží bez přemýšlení, ukáže až první zápis v `app_errors`.
 
+## WhatsApp most (Render)
+- Majitel 1. 12. 2026 poslal snímek Plochy s dlaždicí „WhatsApp nechodí !“. Změřená příčina: WhatsApp od 1:14 ráno
+  odmítal verzi klienta zabudovanou v knihovně mostu (kód 405), most se točil ve smyčce restartů a do databáze se
+  nedostal žádný důvod. Session byla v pořádku — QR by nepomohl. Podrobnosti a postup: `whatsapp-bridge/README.md`
+  („Když WhatsApp nechodí“).
+- **Když majitel hlásí, že WhatsApp nechodí:** nehádat a neradit QR naslepo. Podívej se do tabulky
+  `whatsapp_most_stav` (`pripojeno`, `poznamka`, `verze`, `naposledy`) a na https://whatsapp-bridge-g1v0.onrender.com/
+  (`connected`, `verzeWa`, `uptime` — opakovaně pár vteřin = smyčka restartů). QR raď, jen když ho most opravdu nabízí
+  (https://whatsapp-bridge-g1v0.onrender.com/qr/raw má `qr` jiné než `null`).
+- Verzi klienta si most zjišťuje před každým připojením z webu WhatsAppu (`whatsapp-bridge/lib/verzeWa.js`, záloha
+  `OVERENA_VERZE`). Jestli ji WhatsApp přijímá, zkusíš bez přihlašovacích údajů: `cd whatsapp-bridge && npm run
+  zkouska-verze`. **Session z `whatsapp_session` nikdy nečti ani nepoužívej** (jen názvy klíčů a časy).
+- Zprávy z doby výpadku doručí WhatsApp po připojení jako dávku `append`; most je zpracuje (`lib/prijem.js`) a vlastní
+  odeslané zprávy knihovna neohlašuje (`emitOwnEvents: false`). Patří to k sobě — neměnit jedno bez druhého.
+- Most nenasazuje ani netestuje CI. Testy: `cd whatsapp-bridge && npm ci --omit=dev --ignore-scripts && npm test`.
+  Po sloučení změny ve `whatsapp-bridge/` ověř, že `whatsapp_most_stav.verze` je nový commit; když se do ~10 minut
+  nezmění, Render ho sám nenasadil a majitel musí v https://dashboard.render.com u služby `whatsapp-bridge` dát
+  „Manual Deploy → Deploy latest commit“.
+
 ## Pivovarská bible (odborná knihovna + AI sládek)
 - AI je **Claude (Anthropic API), ne Gemini** — rozhodnutí majitele 30. 10. 2026
   („chci aby to bylo napojené na Claude", „ne gemini"). Klíč ANTHROPIC_API_KEY

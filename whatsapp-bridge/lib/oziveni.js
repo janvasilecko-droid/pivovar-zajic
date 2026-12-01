@@ -56,6 +56,62 @@ export function odstupMs(pokus) {
   return RADA[i];
 }
 
+/** Kódy, se kterými WhatsApp zavírá spojení (shodné s `DisconnectReason` knihovny, viz test). */
+export const KOD_ODHLASENO = 401;
+export const KOD_KONFLIKT = 440;
+/**
+ * WhatsApp odmítl verzi klienta, kterou most ohlásil. V knihovně pro to jméno
+ * není; změřeno 1. 12. 2026 zkouškou nanečisto (viz verzeWa.js).
+ */
+export const KOD_ODMITNUTA_VERZE = 405;
+
+/** Odmítnutou verzi další pokus za 3 s nespraví — zkouší se jednou za 5 minut. */
+export const ODSTUP_ODMITNUTO_MS = 5 * 60_000;
+
+/**
+ * Co po zavření spojení: za jak dlouho zkusit znovu a co napsat do tepu.
+ * Poznámku z tepu čte člověk v appce, proto říká i to, co (ne)pomůže.
+ *
+ * @param {number|undefined} kod  kód, se kterým WhatsApp spojení zavřel
+ * @param {object} [o]
+ * @param {string} [o.verze]      verze klienta, kterou most ohlásil („2.3000.…")
+ * @returns {{druh: 'odhlaseno'|'konflikt'|'odmitnuta-verze'|'jine', zaMs: number, poznamka: string, duvod: string}}
+ */
+export function poZavreni(kod, { verze = '' } = {}) {
+  if (kod === KOD_ODHLASENO) {
+    return {
+      druh: 'odhlaseno',
+      zaMs: 1000,
+      poznamka: 'odhlášeno ve WhatsAppu',
+      duvod: 'odhlášeno ve WhatsAppu — nové párování',
+    };
+  }
+  if (kod === KOD_KONFLIKT) {
+    // Připojit se hned zpátky by vykoplo instanci, která zrovna vyhrála, a ta
+    // by za chvíli vykopla nás — viz dlouhý komentář u `connection.update`.
+    return {
+      druh: 'konflikt',
+      zaMs: 60_000,
+      poznamka: 'konflikt — připojila se druhá instance, čekám minutu',
+      duvod: 'konflikt instancí',
+    };
+  }
+  if (kod === KOD_ODMITNUTA_VERZE) {
+    // 1. 12. 2026 most do WhatsAppu bušil každé 3 vteřiny celou noc (a mezi
+    // tím se ~380× restartoval). Odmítnutou verzi opakování nespraví; verze
+    // se před každým pokusem zjišťuje znovu, takže stačí zkoušet zřídka.
+    const kterou = verze ? ` ${verze}` : '';
+    return {
+      druh: 'odmitnuta-verze',
+      zaMs: ODSTUP_ODMITNUTO_MS,
+      poznamka: `WhatsApp odmítá verzi mostu${kterou} (kód 405). QR nepomůže — most to zkouší znovu každých 5 minut; když to trvá déle, potřebuje aktualizaci.`,
+      duvod: 'WhatsApp odmítl verzi mostu (kód 405)',
+    };
+  }
+  const popis = `spojení zavřeno (kód ${kod ?? '?'})`;
+  return { druh: 'jine', zaMs: 3000, poznamka: popis, duvod: popis };
+}
+
 /** Minut mezi dvěma časy; null, když čas chybí nebo je nesmyslný. */
 function minutOd(casISO, ted) {
   if (!casISO) return null;
