@@ -24,7 +24,7 @@ import { spustTep, spustPrikazy } from './lib/stav.js';
 import { rozhodniOObnove, odstupMs, MAX_POKUSU, poZavreni } from './lib/oziveni.js';
 import { zjistiVerziWa, verzeText } from './lib/verzeWa.js';
 import { zpracovatDavku } from './lib/prijem.js';
-import { forwardToWebhook, odloZpravu, posliOdlozene } from './lib/webhook.js';
+import { forwardToWebhook, odloZpravu, posliOdlozene, pocetVPameti } from './lib/webhook.js';
 import { prepareImageForForwarding, ensureMediaBucket, getImageMessage } from './lib/media.js';
 
 // sync:true → logy se okamžitě zapíší (nespoléháme na flush bufferu při killu/exit)
@@ -257,6 +257,9 @@ function startHttpServer(state) {
       connected: state.connected,
       verzeWa: state.verzeWa,
       zdrojVerze: state.zdrojVerze,
+      // Zprávy, které se nepodařilo předat aplikaci ani odložit do databáze
+      // (výpadek Supabase) a most je drží v paměti — viz lib/webhook.js.
+      cekaVPameti: pocetVPameti(),
     }));
   }).listen(port, () => logger.info(`[health] HTTP server na portu ${port} (QR: /qr, odesílání: POST /send)`));
 }
