@@ -23,6 +23,14 @@ export type ParsedLine = {
   confidence: 'high' | 'low' | 'unknown';
   issues: string[];
   matched_alias?: string | null;
+  /**
+   * Množství není v řádku napsané („Nx", „N ks") — parser vzal první číslo
+   * řádku (záchranný fallback v parseOrderText). U řádku tabulky „Zajíc 12
+   * světlý ležák 20L keg" je to první číslo ale STUPEŇ, ne počet (1. 12. 2026,
+   * Maneo: z přepisu fotky bez sloupce množství vzniklo „12× 12° Světlá 20l").
+   * Kdo takový řádek jen DOPLŇUJE k cizímu čtení, musí vědět, že je to odhad.
+   */
+  mnozstviOdhad?: boolean;
   _removed?: boolean;
   _manual?: boolean;
   bbox?: { x0: number; y0: number; x1: number; y1: number };
@@ -480,7 +488,7 @@ function findBboxForContext(context: string, linesWithBbox?: { text: string; bbo
   return bestScore > 0.15 ? best : undefined;
 }
 
-type Token = { qty: number; volStr: string | null; degree: string | null; start: number; end: number };
+type Token = { qty: number; volStr: string | null; degree: string | null; start: number; end: number; odhad?: boolean };
 
 // 🧠 "VŠE [stupeň]" NA KONCI OBJEDNÁVKY:
 // Pokud text obsahuje "vše 11sv", "vse 11sv", "vše 11", "všechno 11sv" apod.,
@@ -622,7 +630,7 @@ export function parseOrderText(
       if (bare) {
         const qty = parseInt(bare[0], 10);
         if (qty > 0) {
-          tokens.push({ qty, volStr: null, degree: null, start: bare.index ?? 0, end: (bare.index ?? 0) + bare[0].length });
+          tokens.push({ qty, volStr: null, degree: null, start: bare.index ?? 0, end: (bare.index ?? 0) + bare[0].length, odhad: true });
         }
       }
     }
@@ -742,6 +750,7 @@ export function parseOrderText(
         issues,
         matched_alias: alias,
         bbox,
+        ...(t.odhad ? { mnozstviOdhad: true } : {}),
       });
     }
   }

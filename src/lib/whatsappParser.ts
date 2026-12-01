@@ -788,12 +788,38 @@ export async function parseWhatsAppOrderMessageWithAI(
       return items.some((it) => it.package_id === l.package_id && it.quantity === l.quantity
         && sNorm((it as { raw?: string }).raw ?? '').includes(kus));
     };
+    // Řádek, u kterého lokální parser množství jen ODHADL (v řádku není „Nx"
+    // ani „N ks" a vzal první číslo): když AI tentýž řádek už přečetla — její
+    // položka ho cituje a má stejný obal — o množství rozhoduje AI, ne odhad.
+    //
+    // Z provozu 1. 12. 2026 (Maneo, fotku četla záloha): přepis měl názvy
+    // („ajíc 12 světlý ležák 20L keg") a množství ve dvou oddělených
+    // sloupcích. AI je spárovala správně (2×), lokální parser vzal z řádku
+    // bez množství stupeň (12×) a ke 13 správným řádkům přibylo 11 zdvojených
+    // s množstvím 10, 11 a 12.
+    //
+    // Každá položka od AI pokryje nejvýš JEDEN takový řádek: stojí-li řádek
+    // na fotce dvakrát a AI má jen jednu položku, druhý se doplní dál.
+    const pocetOdAi = items.length;
+    const uzPokryla = new Set<number>();
+    const pokrytyOdhad = (l: { raw?: string; originalLine?: string; package_id: string | null }) => {
+      const kus = sNorm(l.originalLine ?? l.raw ?? '');
+      if (kus.length < 6) return false;
+      for (let i = 0; i < pocetOdAi; i++) {
+        if (uzPokryla.has(i) || items[i].package_id !== l.package_id) continue;
+        if (!sNorm((items[i] as { raw?: string }).raw ?? '').includes(kus)) continue;
+        uzPokryla.add(i);
+        return true;
+      }
+      return false;
+    };
     for (const l of zTextu) {
       // Jen jednoznačné řádky: bez piva nebo bez obalu by to byl šum.
       if (!l.beer_id || !l.package_id || !l.quantity) continue;
       const mam = uzMame.get(klic(l)) ?? 0;
       if (mam > 0) { uzMame.set(klic(l), mam - 1); continue; }
       if (pokrytyRadkem(l)) continue;
+      if (l.mnozstviOdhad && pokrytyOdhad(l)) continue;
       items.push({ ...l, confidence: 'low' });
     }
   } catch (e) {
