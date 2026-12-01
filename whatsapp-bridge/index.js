@@ -14,14 +14,16 @@
  */
 
 import { createServer } from 'node:http';
-import makeWASocket, { DisconnectReason } from '@whiskeysockets/baileys';
+import makeWASocket, { DEFAULT_CONNECTION_CONFIG } from '@whiskeysockets/baileys';
 import qrcodeTerminal from 'qrcode-terminal';
 import pino from 'pino';
 import { getSupabase, useSupabaseAuthState, clearSession } from './lib/supabaseAuth.js';
 import { createMessageGate, smiProjit } from './lib/filter.js';
 import { HistoryCollector, normTs } from './lib/history.js';
 import { spustTep, spustPrikazy } from './lib/stav.js';
-import { rozhodniOObnove, odstupMs, MAX_POKUSU } from './lib/oziveni.js';
+import { rozhodniOObnove, odstupMs, MAX_POKUSU, poZavreni } from './lib/oziveni.js';
+import { zjistiVerziWa, verzeText } from './lib/verzeWa.js';
+import { zpracovatDavku } from './lib/prijem.js';
 import { forwardToWebhook, odloZpravu, posliOdlozene } from './lib/webhook.js';
 import { prepareImageForForwarding, ensureMediaBucket, getImageMessage } from './lib/media.js';
 
@@ -69,6 +71,15 @@ function remember(id) {
 const GROUP_SUBJECTS = new Map();
 const GROUP_SUBJECT_TTL_MS = 10 * 60 * 1000;
 
+/**
+ * Adresa stránky s QR, jak ji má člověk otevřít. Na Renderu ji most zná
+ * z prostředí; jinde (lokální běh) se odkáže jen na cestu.
+ */
+const ADRESA_QR = (() => {
+  const zaklad = (process.env.RENDER_EXTERNAL_URL || process.env.BRIDGE_PUBLIC_URL || '').trim().replace(/\/+$/, '');
+  return zaklad ? `${zaklad}/qr` : 'stránku /qr mostu';
+})();
+
 // --- Sdílený stav pro QR endpoint -----------------------------------------
 // `/qr` (živá HTML stránka) a `/qr/raw` (JSON) čtou poslední QR string, který
 // sem zapisuje `connection.update`. QR se rotuje každých ~20 s — díky tomu, že
@@ -79,7 +90,13 @@ const qrState = {
   connected: false,
   updatedAt: null,
   sock: null, // aktuální živý Baileys socket (přepisuje se při každém (re)připojení) — čte ho POST /send
-  poznamka: null, // poslední důvod odpojení / stav — píše se do tepu
+  // Poslední důvod odpojení / stav — píše se do tepu a čte ho člověk v appce.
+  // Nikdy prázdné: s prázdnou poznámkou appka radí „naskenuj QR", a to je
+  // správná rada jen tehdy, když most QR opravdu nabízí (viz `qr` níž).
+  poznamka: 'most startuje — připojuje se k WhatsAppu',
+  posledniZavreni: null, // proč WhatsApp naposledy zavřel spojení (do poznámky při restartu)
+  verzeWa: null, // verze klienta ohlášená WhatsAppu („2.3000.…"), viz lib/verzeWa.js
+  zdrojVerze: null, // 'web' = zjištěná z webu, 'zaloha' = z kódu / knihovny
   posledniUdalost: null, // kdy naposledy něco přišlo z WhatsAppu (diagnostika hluché session)
   odpojenoOd: null, // ISO čas posledního `close` (null = připojeno) — čte hlídač oživení
   pokusuOObnovu: 0, // kolik znovupřipojení po sobě selhalo (nuluje se při `open`)
@@ -230,7 +247,17 @@ function startHttpServer(state) {
     }
 
     res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ ok: true, service: 'whatsapp-bridge', uptime: process.uptime() }));
+    res.end(JSON.stringify({
+      ok: true,
+      service: 'whatsapp-bridge',
+      uptime: process.uptime(),
+      // Ať jde zvenku bez přihlášení poznat, jestli je most spojený a jakou
+      // verzi klienta WhatsAppu hlásí (1. 12. 2026 ji WhatsApp odmítal a
+      // nebylo to odnikud vidět).
+      connected: state.connected,
+      verzeWa: state.verzeWa,
+      zdrojVerze: state.zdrojVerze,
+    }));
   }).listen(port, () => logger.info(`[health] HTTP server na portu ${port} (QR: /qr, odesílání: POST /send)`));
 }
 
@@ -467,6 +494,27 @@ let koncim = false;
 /** Běží právě naplánovaná obnova? Dva souběžné `start()` by se praly o session. */
 let obnovaBezi = false;
 
+/** Tep do databáze (`{ zapis, zastav }`) — spouští se dole, až je vše připravené. */
+let tep = null;
+
+/** Zapíše stav do databáze hned, ne až s minutovým tepem (viz lib/stav.js). */
+function zapisTepHned() {
+  return tep ? tep.zapis() : Promise.resolve();
+}
+
+/**
+ * Ukončí proces (Render ho nahodí načisto) — ale až po zápisu tepu.
+ *
+ * Dřív tu byla jen pauza 1,5 s „ať se stihne zapsat tep s poznámkou". Tep se
+ * ale psal jen jednou za minutu, takže se za tu chvíli nezapsalo nic a důvod
+ * restartu zmizel s procesem (1. 12. 2026: celou noc restarty bez jediného
+ * důvodu v databázi). Zápis má 3 s; když se nepovede, končí se i tak.
+ */
+function ukonciPoTepu() {
+  const limit = new Promise((resolve) => setTimeout(resolve, 3000));
+  Promise.race([zapisTepHned(), limit]).finally(() => process.exit(1));
+}
+
 /**
  * 🫀 Jediná cesta ke znovupřipojení — a hlavně: nikdy slepá ulička.
  *
@@ -488,11 +536,12 @@ function naplanujObnovu(zaMs, duvod) {
   // znovu a znovu), `start()` nikdy nespadne a bez tohohle by se most
   // donekonečna točil v třísekundové smyčce, aniž by se kdy restartoval.
   if (qrState.pokusuOObnovu >= MAX_POKUSU) {
-    qrState.poznamka = `${MAX_POKUSU}× se nepodařilo připojit — restartuji se`;
+    // Důvod posledního zavření patří do poznámky — bez něj je z „nepodařilo se
+    // připojit" poznat jen to, že to nejde, ne proč.
+    const naposledy = qrState.posledniZavreni || duvod;
+    qrState.poznamka = `${MAX_POKUSU}× se nepodařilo připojit — most se restartuje. Naposledy: ${naposledy}.`;
     logger.error(`[obnova] ${duvod} — ${MAX_POKUSU}. marný pokus, ukončuji proces, ať ho hosting nahodí načisto`);
-    // Krátká pauza, ať se stihne zapsat tep s poznámkou — jinak v appce
-    // svítí jen „most se neozývá" bez důvodu.
-    setTimeout(() => process.exit(1), 1500).unref?.();
+    ukonciPoTepu();
     return;
   }
 
@@ -534,7 +583,21 @@ async function start() {
     gate.startRefresh();
   }
 
-  const { state, saveCreds } = await useSupabaseAuthState({ logger });
+  // Verze klienta se zjišťuje před KAŽDÝM připojením (viz lib/verzeWa.js):
+  // verzi zabudovanou v knihovně začal WhatsApp 1. 12. 2026 odmítat kódem 405.
+  // Zjištění nikdy nevyhodí chybu a má vlastní časový limit, takže připojení
+  // nezdrží víc než o pár vteřin; session se mezitím čte z databáze.
+  const [{ state, saveCreds }, verze] = await Promise.all([
+    useSupabaseAuthState({ logger }),
+    zjistiVerziWa({ knihovni: DEFAULT_CONNECTION_CONFIG?.version }),
+  ]);
+  qrState.verzeWa = verzeText(verze.version) || null;
+  qrState.zdrojVerze = verze.zdroj;
+  if (verze.zdroj === 'web') {
+    logger.info(`[verze] WhatsAppu hlásím verzi klienta ${qrState.verzeWa} (zjištěná z webu)`);
+  } else {
+    logger.warn(`[verze] ${verze.proc} — hlásím záložní verzi ${qrState.verzeWa || '(výchozí z knihovny)'}`);
+  }
 
   const sock = makeWASocket({
     auth: state,
@@ -543,6 +606,12 @@ async function start() {
     printQRInTerminal: false,
     syncFullHistory: SYNC_HISTORY,
     markOnlineOnConnect: false,
+    ...(verze.version ? { version: verze.version } : {}),
+    // Zprávy, které most sám odeslal (POST /send), knihovna jinak ohlašuje
+    // jako dávku typu 'append' — stejně jako zprávy doručené se zpožděním po
+    // výpadku, které se zpracovávat MUSÍ (viz lib/prijem.js). Vlastní odeslané
+    // zprávy se do appky vracet nesmějí, proto je knihovna neohlašuje vůbec.
+    emitOwnEvents: false,
   });
   qrState.sock = sock; // POST /send vždy použije aktuální (znovu)připojený socket
 
@@ -560,6 +629,14 @@ async function start() {
       // se nuluje, ať se proces nerestartuje uprostřed skenování a QR se
       // pod rukama neměnil.
       qrState.pokusuOObnovu = 0;
+      // Teď — a jen teď — je „naskenuj QR" správná rada. Appka ji přebírá
+      // z poznámky v tepu; QR se střídá co ~20 s, takže se zapisuje jen při
+      // změně textu, ne s každým novým kódem.
+      const radaQr = `čeká na spárování — otevři ${ADRESA_QR} a naskenuj QR ve WhatsAppu (Nastavení → Propojená zařízení)`;
+      if (qrState.poznamka !== radaQr) {
+        qrState.poznamka = radaQr;
+        zapisTepHned();
+      }
 
       console.log('\n============================================================');
       console.log('  QR kód pro spárování — v telefonu otevři:');
@@ -586,7 +663,11 @@ async function start() {
       // ho skenoval; navíc nebylo poznat, jestli je most spárovaný.
       qrState.qr = null;
       qrState.poznamka = 'spojení navázáno';
+      qrState.posledniZavreni = null;
       logger.info('[conn] OPEN — spárováno a online ✔');
+      // Do databáze hned: jinak appka ještě minutu po připojení hlásí
+      // „WhatsApp nechodí".
+      zapisTepHned();
       // Co se během výpadku webhooku nepodařilo předat, jde ven hned, jak je
       // zase spojení. Typický výpadek (nasazení edge funkce) trvá minuty,
       // takže se fronta dožene sama a nikdo o ní nemusí vědět.
@@ -605,9 +686,18 @@ async function start() {
         return;
       }
       const code = lastDisconnect?.error?.output?.statusCode;
-      const loggedOut = code === DisconnectReason.loggedOut;
-      qrState.poznamka = loggedOut ? 'odhlášeno ve WhatsAppu' : `spojení zavřeno (kód ${code ?? '?'})`;
+      // Co s tím (za jak dlouho zkusit znovu, co napsat do tepu) rozhoduje
+      // čistá funkce v lib/oziveni.js — jde otestovat bez socketu.
+      const plan = poZavreni(code, { verze: qrState.verzeWa || '' });
+      const loggedOut = plan.druh === 'odhlaseno';
+      qrState.poznamka = plan.poznamka;
+      qrState.posledniZavreni = plan.duvod;
       logger.warn(`[conn] připojení zavřeno (statusCode=${code}, loggedOut=${loggedOut})`);
+      // Důvod jde do databáze HNED. Dřív čekal na minutový tep a proces se
+      // mezitím stihl ukončit — v appce pak nebylo vidět, proč most nejede.
+      // (Až za kontrolou `koncim` výš: končící instance nesmí přepsat stav
+      // té nové.)
+      zapisTepHned();
       if (loggedOut) {
         // Uživatel odpojil zařízení v WhatsAppu → smažeme session; start() pak
         // vygeneruje nový QR. (Znovupárování je zároveň jediný spolehlivý způsob,
@@ -618,7 +708,7 @@ async function start() {
         } catch (e) {
           logger.error({ err: e }, '[conn] nelze smazat whatsapp_session');
         }
-        naplanujObnovu(1000, 'odhlášeno ve WhatsAppu — nové párování');
+        naplanujObnovu(plan.zaMs, plan.duvod);
       } else {
         // KONFLIKT (statusCode 440, `stream:error` s `conflict type="replaced"`)
         // znamená, že se na TUTÉŽ session připojil někdo další — na Renderu
@@ -638,15 +728,19 @@ async function start() {
         // Proto se po konfliktu čeká podstatně dýl. Souběžná instance je
         // vždycky krátkodobá (dobíhající deploy), takže než tenhle pokus
         // vyprší, zůstane naživu jen jedna — a přetahovaná nezačne.
-        const konflikt = code === DisconnectReason.connectionReplaced || code === 440;
-        const zaMs = konflikt ? 60_000 : 3000;
-        if (konflikt) {
-          qrState.poznamka = 'konflikt — připojila se druhá instance, čekám minutu';
+        //
+        // ODMÍTNUTÁ VERZE (kód 405, 1. 12. 2026): WhatsApp nepřijal verzi
+        // klienta, kterou most ohlásil. Opakovat to po 3 vteřinách nemá
+        // smysl — tu noc most do WhatsAppu bušil ~240× za hodinu. Zkouší se
+        // jednou za 5 minut a verze se před každým pokusem zjišťuje znovu.
+        if (plan.druh === 'konflikt') {
           logger.warn('[conn] KONFLIKT (jiná instance převzala session) — čekám 60 s, ať se přetahovaná nerozjede');
+        } else if (plan.druh === 'odmitnuta-verze') {
+          logger.error(`[conn] WhatsApp odmítl verzi klienta ${qrState.verzeWa || '?'} (kód 405) — další pokus za 5 minut, verze se před ním zjistí znovu`);
         } else {
           logger.info('[conn] Restartuji připojení za 3 sekundy...');
         }
-        naplanujObnovu(zaMs, konflikt ? 'konflikt instancí' : `spojení zavřeno (kód ${code ?? '?'})`);
+        naplanujObnovu(plan.zaMs, plan.duvod);
       }
     }
   });
@@ -658,7 +752,15 @@ async function start() {
     // (viz konflikt v connection.update výš): v druhém případě je
     // `pripojeno: true`, ale tahle značka celé dny nehne.
     qrState.posledniUdalost = new Date().toISOString();
-    if (type !== 'notify') return;
+    // Živé zprávy ('notify') i zprávy doručené se zpožděním po výpadku
+    // ('append') — ty druhé se dřív zahazovaly, viz lib/prijem.js.
+    if (!zpracovatDavku(type)) return;
+    if (type === 'append') {
+      const sObsahem = messages.filter((m) => m?.message).length;
+      if (sObsahem > 0) {
+        logger.info(`[msg] ${sObsahem} zpráv doručených se zpožděním (vznikly, když most nebyl připojený) — zpracovávám jako živé`);
+      }
+    }
     for (const msg of messages) {
       try {
         await handleMessage(sock, gate.getGate(), supabase, msg);
@@ -768,7 +870,7 @@ spustSebeBuzeni(logger);
 // odlišit „nikdo nic neposlal" od „most neběžel": obojí vypadá stejně, tedy
 // prázdno. Na bezplatném Renderu je to podstatné, instance po ~15 minutách
 // nečinnosti usne a spící most zprávy živě nedostane.
-spustTep(
+tep = spustTep(
   supabase,
   () => {
     // „Přihlášená, ale hluchá" session (viz konflikt v connection.update):
@@ -807,9 +909,11 @@ setInterval(() => {
   });
   if (akce === 'nic') return;
   if (akce === 'restart') {
-    qrState.poznamka = `${duvod} — restartuji se`;
+    // I tady s důvodem posledního zavření — „odpojeno 20 min" samo neříká proč.
+    const naposledy = qrState.posledniZavreni ? ` Naposledy: ${qrState.posledniZavreni}.` : '';
+    qrState.poznamka = `${duvod} — most se restartuje.${naposledy}`;
     logger.error(`[hlídač] ${duvod} — ukončuji proces, ať ho hosting nahodí načisto`);
-    setTimeout(() => process.exit(1), 1500).unref?.();
+    ukonciPoTepu();
     return;
   }
   logger.warn(`[hlídač] ${duvod} — vynucuji znovupřipojení`);

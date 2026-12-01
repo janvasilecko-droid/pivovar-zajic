@@ -20,16 +20,33 @@ const TEP_MS = 60 * 1000;
 const PRIKAZY_MS = 30 * 1000;
 
 /**
- * Spustí pravidelný zápis tepu. Vrací funkci pro zastavení.
+ * Spustí pravidelný zápis tepu.
+ *
+ * Vrací `{ zapis, zastav }`. `zapis()` zapíše stav HNED a nečeká na minutový
+ * interval — volá se při každé změně spojení a před ukončením procesu.
+ *
+ * Proč: 1. 12. 2026 WhatsApp zavíral mostu každé připojení. Důvod (kód
+ * zavření) se psal jen do paměti a do databáze měl jít s dalším minutovým
+ * tepem — jenže proces se po pěti marných pokusech ukončil dřív, než minuta
+ * uběhla, a nový začal zase s prázdnou poznámkou. V databázi tak celou noc
+ * stálo jen „nepřipojeno" bez důvodu a appka radila naskenovat QR, což by
+ * nepomohlo.
+ *
+ * Zápisy jdou po jednom a stav se čte až ve chvíli zápisu: když se jich sejde
+ * víc najednou (změna spojení + minutový interval), poslední v databázi je
+ * vždycky ten nejčerstvější — starší zápis ho nemůže přepsat.
+ *
  * @param {object} supabase klient se service_role klíčem
  * @param {() => {pripojeno: boolean, poznamka?: string}} ctiStav
  * @param {object} logger
  */
 export function spustTep(supabase, ctiStav, logger, verze = '') {
-  const zapis = async () => {
+  const jedenZapis = async () => {
     try {
       const s = ctiStav();
-      await supabase.from('whatsapp_most_stav').upsert({
+      // Klient Supabase chybu nevyhazuje, vrací ji — bez téhle kontroly by
+      // neúspěšný zápis tepu nenechal v logu ani stopu.
+      const { error } = await supabase.from('whatsapp_most_stav').upsert({
         id: 'most',
         naposledy: new Date().toISOString(),
         pripojeno: !!s.pripojeno,
@@ -39,14 +56,41 @@ export function spustTep(supabase, ctiStav, logger, verze = '') {
         // a spící instanci pak dokáže probudit obyčejným pingem.
         url: process.env.RENDER_EXTERNAL_URL || process.env.BRIDGE_PUBLIC_URL || null,
       });
+      if (error) throw error;
     } catch (e) {
       // Tep je diagnostika — když se nezapíše, most musí běžet dál.
       logger?.warn?.({ err: e }, '[tep] zápis selhal');
     }
   };
+
+  let bezi = null; // právě běžící zápis (nebo řada zápisů)
+  let znovu = false; // během zápisu se stav změnil → zapsat ještě jednou
+  const zapis = () => {
+    if (bezi) {
+      znovu = true;
+      return bezi;
+    }
+    bezi = (async () => {
+      try {
+        do {
+          znovu = false;
+          await jedenZapis();
+        } while (znovu);
+      } finally {
+        // Ve stejném kroku jako poslední kontrola `znovu` — jinak by se žádost,
+        // která přijde mezi koncem smyčky a uklizením, tiše ztratila.
+        bezi = null;
+      }
+    })();
+    return bezi;
+  };
+
   zapis();
   const t = setInterval(zapis, TEP_MS);
-  return () => clearInterval(t);
+  // Jako ostatní časovače mostu: proces drží naživu HTTP server a spojení
+  // s WhatsAppem, ne tep. (A test, který spadne, se kvůli němu nezasekne.)
+  t.unref?.();
+  return { zapis, zastav: () => clearInterval(t) };
 }
 
 /**
