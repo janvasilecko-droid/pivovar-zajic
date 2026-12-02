@@ -29,6 +29,8 @@ type Props = {
   zapisy: ZapisProdejny[];
   /** Limonády z téže tabulky — jen součet zvlášť, do čísel výš nejdou. */
   limonady?: ZapisProdejny[];
+  /** V zápisech jsou i starší data z tabulky na Disku (do 30. 6. 2026, lib/archivStatistiky.ts). */
+  sArchivem?: boolean;
   obaly: Obal[];
   piva: { id: string; name: string }[];
   dnes: string;
@@ -44,7 +46,7 @@ const kratkyDen = (iso: string, dnes: string) => {
 };
 const slovoDnu = (n: number) => (n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní');
 
-export default function StatistikaProdejny({ zapisy, limonady = [], obaly, piva, dnes }: Props) {
+export default function StatistikaProdejny({ zapisy, limonady = [], obaly, piva, dnes, sArchivem = false }: Props) {
   const barvy = barvyGrafu();
   const INK = barvaZMotivu('--ink-neutral-900', '#0f172a');
   const legenda = {
@@ -120,7 +122,9 @@ export default function StatistikaProdejny({ zapisy, limonady = [], obaly, piva,
       <section className="card p-3.5 sm:p-5" data-testid="prodejna-souhrn">
         <Nadpis
           text="Prodejna — fasování do obchodu"
-          popis={`Zápisy z Fasování → Prodejna, v appce ${odMesice(p.prvni.slice(0, 7))}. Litry = kusy × objem obalu.`}
+          popis={sArchivem
+            ? 'Do 30. 6. 2026 z tabulky Fasování prodejna na Disku, od 1. 7. 2026 zápisy z Fasování → Prodejna. Litry = kusy × objem obalu.'
+            : `Zápisy z Fasování → Prodejna, v appce ${odMesice(p.prvni.slice(0, 7))}. Litry = kusy × objem obalu.`}
         />
         <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
           <div>
@@ -339,7 +343,9 @@ export default function StatistikaProdejny({ zapisy, limonady = [], obaly, piva,
       </section>
 
       <p className="text-udaj font-semibold text-neutral-500 px-1" data-testid="prodejna-poznamka">
-        Data jsou v appce {odMesice(p.prvni.slice(0, 7))}. Starší fasování (do června) z tabulky na Disku přibude zvlášť.
+        {sArchivem
+          ? 'Do 30. 6. 2026 data z tabulky na Disku (Excel → Import → Starší data do statistik), od 1. 7. 2026 z appky.'
+          : <>Data jsou v appce {odMesice(p.prvni.slice(0, 7))}. Starší fasování (do června) nahraje správce v Excel → Import → Starší data do statistik.</>}
       </p>
     </div>
   );

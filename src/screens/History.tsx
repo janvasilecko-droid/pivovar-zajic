@@ -23,6 +23,8 @@ import { usePosledniNacteni } from '../lib/nacitani';
 import { useChovaniDialogu } from '../lib/zavriNaZpet';
 import { businessDateISO } from '../lib/businessDate';
 import { nactiSdilenouTabulku } from '../lib/sdilenaData';
+// 📚 Starší data z tabulek na Disku (do 30. 6. 2026) — jen do statistik (2. 12. 2026).
+import { archivProStatistiky, nactiArchivStatistik, pivaSArchivem, PRAZDNY_ARCHIV, type ArchivProStatistiky } from '../lib/archivStatistiky';
 
 type MonthData = {
   month: string;
@@ -125,6 +127,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
   const [prodejnaStat, setProdejnaStat] = useState<ZapisProdejny[]>([]);
   const [prodejnaLimonady, setProdejnaLimonady] = useState<ZapisProdejny[]>([]);
   const [vsechnaPivaStat, setVsechnaPivaStat] = useState<{ id: string; name: string }[]>([]);
+  const [archiv, setArchiv] = useState<ArchivProStatistiky>(PRAZDNY_ARCHIV);
   const [odpisyStat, setOdpisyStat] = useState<VyrobniRadek[]>([]);
   const [objednavkyStat, setObjednavkyStat] = useState<any[]>([]);
   const [polozkyStat, setPolozkyStat] = useState<any[]>([]);
@@ -149,6 +152,8 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
   async function load(tiche = false) {
     const smiZapsat = zacniNacteni();
     if (!tiche) setLoading(true);
+    // 📚 Archiv starých tabulek souběžně s ostatním: bez migrace nebo bez signálu prázdný, nic nespadne.
+    const archivSlib = nactiArchivStatistik();
     const [{ data: bt }, { data: kg }, { data: fa }, { data: wo }, { data: ak }, { data: oi }, { data: ord }, { data: b }, { data: vsechnaPiva }, { data: pk }, { data: cen }, vyskrtnuteDotaz, { data: fp }] = await Promise.all([
       nactiSdilenouTabulku('bottling'),
       nactiSdilenouTabulku('kegging'),
@@ -169,6 +174,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
       // 🛒 Fasování do prodejny — Statistika → Prodejna (2. 12. 2026).
       nactiSdilenouTabulku('fasovani_private'),
     ]);
+    const archivRadky = await archivSlib;
     // Mezitím mohlo začít novější načtení, nebo už obrazovka není vidět.
     if (!smiZapsat()) return;
     const beerList = (b as Beer[]) ?? [];
@@ -191,6 +197,10 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
     setVyskrtnuteSudy(vyskrtnuteDotaz.error ? null : ((vyskrtnuteDotaz.data as VyskrtnutyZaznam[]) ?? []));
     setPolozkyStat((oi as any[]) ?? []);
     setPackages((pk as Package[]) ?? []);
+    setArchiv(archivProStatistiky(archivRadky, {
+      piva: (vsechnaPiva as { id: string; name: string }[]) ?? [],
+      obaly: ((pk as Package[]) ?? []) as unknown as { id: string; label: string; kind: string; volume_l: number | string | null }[],
+    }));
     setCenik((cen as CenaPolozky[]) ?? []);
 
     const agg = (rows: FilterableEntry[]) => {
@@ -408,6 +418,25 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
   // Výstav počítá jen pivo: objednané limonády by se jinak porovnávaly s očištěným stočeným
   // (rozpočet sudů, objednáno × stočeno). Tržby a malé sudy dostávají všechny položky.
   const polozkyVystav = useMemo(() => bezLimonad(polozkyStat, limonadyId), [polozkyStat, limonadyId]);
+
+  // 📚 Starší data z tabulek (do 30. 6. 2026) k datům appky — Výstav, Po pivech
+  // a Prodejna. Doby se nepřekrývají (lib/archivStatistiky.ts), nic se nezdvojí.
+  const maArchiv = archiv.sudy.length + archiv.lahve.length + archiv.objednavky.length + archiv.prodejna.length + archiv.prodejnaLimonady.length > 0;
+  const obalyStat = useMemo(() => (archiv.obalyNavic.length ? [...packages, ...archiv.obalyNavic] : packages), [packages, archiv]);
+  const pivaStat = useMemo(() => pivaSArchivem(beers as { id: string; name: string }[], vsechnaPivaStat, archiv), [beers, vsechnaPivaStat, archiv]);
+  const archivVystav = useMemo(() => {
+    if (!archiv.sudy.length && !archiv.lahve.length && !archiv.objednavky.length) return undefined;
+    const objednavkyDo = archiv.objednavky.reduce<string | null>((m, o) => (m === null || o.order_date > m ? o.order_date : m), null);
+    return { sudy: archiv.sudy, lahve: archiv.lahve, orders: archiv.objednavky, orderItems: archiv.polozkyObjednavek, objednavkyDo };
+  }, [archiv]);
+  const sudySArchivem = useMemo(() => (archiv.sudy.length ? [...archiv.sudy, ...vyrobaSudy] : vyrobaSudy), [archiv, vyrobaSudy]);
+  const lahveSArchivem = useMemo(() => (archiv.lahve.length ? [...archiv.lahve, ...vyrobaLahve] : vyrobaLahve), [archiv, vyrobaLahve]);
+  const prodejnaSArchivem = useMemo(() => (archiv.prodejna.length ? [...archiv.prodejna, ...prodejnaStat] : prodejnaStat), [archiv, prodejnaStat]);
+  const prodejnaLimonadySArchivem = useMemo(
+    () => (archiv.prodejnaLimonady.length ? [...archiv.prodejnaLimonady, ...prodejnaLimonady] : prodejnaLimonady),
+    [archiv, prodejnaLimonady],
+  );
+  const pivaProdejny = useMemo(() => (archiv.pivaNavicProdejna.length ? [...vsechnaPivaStat, ...archiv.pivaNavicProdejna] : vsechnaPivaStat), [vsechnaPivaStat, archiv]);
   // Limonády zvlášť (2. 11. 2026: „do inventury a výstavu nikdy nepočítej limonády, počítej je zvlášť").
   const obalPodleId = useMemo(() => new Map(packages.map((p) => [p.id, p as { kind?: string | null; volume_l?: number | string | null }])), [packages]);
   const radkyLimonad = useMemo(() => [...limonadySudy, ...limonadyLahve], [limonadySudy, limonadyLahve]);
@@ -472,8 +501,9 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
           keggingRows={vyrobaSudy}
           fasovaniRows={fasovaniStat}
           writeoffRows={odpisyStat}
-          obaly={packages as any}
-          piva={beers as any}
+          obaly={obalyStat as any}
+          piva={pivaStat}
+          archiv={archivVystav}
           orders={objednavkyStat}
           orderItems={polozkyVystav}
           dnes={todayISO()}
@@ -489,6 +519,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
           <h3 className="font-display font-black text-base text-neutral-900">Letos v kusech ({currentYear})</h3>
           <p className="text-udaj font-semibold text-neutral-500 mt-0.5 mb-3">
             Všechny obaly dohromady, v kusech. Výstav výš počítá jen sudy v hektolitrech — proto se čísla liší.
+            {maArchiv && ' Tady jen zápisy v appce (od 1. 7. 2026); starší tabulky z Disku jsou ve Výstavu výš.'}
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
             {([
@@ -522,7 +553,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
       {/* TAB 4: TOP ŽEBRÍČKY & STATISTIKY */}
       {/* 🍺 Po pivech — sudy a lahve jednoho piva po obdobích. */}
       {activeTab === 'piva' && (
-        <StatistikaPoPivech sudy={vyrobaSudy} lahve={vyrobaLahve} obaly={packages as any} piva={beers as any} dnes={todayISO()} />
+        <StatistikaPoPivech sudy={sudySArchivem} lahve={lahveSArchivem} obaly={obalyStat as any} piva={pivaStat} dnes={todayISO()} />
       )}
 
       {/* 🏠 Jeden odběratel podrobně (components/StatistikaOdberatelu.tsx, 2. 12. 2026). */}
@@ -532,7 +563,10 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
 
       {/* 🛒 Prodejna: kolik, kdy a co se fasovalo do obchodu (components/StatistikaProdejny.tsx, 2. 12. 2026). */}
       {activeTab === 'prodejna' && (
-        <StatistikaProdejny zapisy={prodejnaStat} limonady={prodejnaLimonady} obaly={packages as any} piva={vsechnaPivaStat} dnes={todayISO()} />
+        <StatistikaProdejny
+          zapisy={prodejnaSArchivem} limonady={prodejnaLimonadySArchivem} obaly={obalyStat as any} piva={pivaProdejny} dnes={todayISO()}
+          sArchivem={archiv.prodejna.length + archiv.prodejnaLimonady.length > 0}
+        />
       )}
 
       {/* 🛢️ Statistika tanků (components/StatistikaTanku.tsx). */}

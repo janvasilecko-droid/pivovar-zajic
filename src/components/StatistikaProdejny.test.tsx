@@ -107,7 +107,13 @@ describe('StatistikaProdejny', () => {
   it('měsíc bez fasování se ukáže; poznámka o starších datech z Disku', () => {
     vykresli(ZAPISY.filter((x) => x.entry_date !== '2026-09-04'));
     expect(screen.getByTestId('prodejna-bez').textContent).toBe('Bez fasování: 1 měsíc');
-    expect(screen.getByTestId('prodejna-poznamka').textContent).toContain('Starší fasování (do června) z tabulky na Disku přibude');
+    expect(screen.getByTestId('prodejna-poznamka').textContent).toContain('Starší fasování (do června) nahraje správce v Excel → Import → Starší data do statistik.');
+  });
+
+  it('se staršími daty z tabulky to řekne nahoře i dole', () => {
+    render(<StatistikaProdejny zapisy={ZAPISY} obaly={OBALY} piva={PIVA} dnes={DNES} sArchivem />);
+    expect(screen.getByTestId('prodejna-souhrn').textContent).toContain('Do 30. 6. 2026 z tabulky Fasování prodejna na Disku, od 1. 7. 2026 zápisy z Fasování → Prodejna.');
+    expect(screen.getByTestId('prodejna-poznamka').textContent).toBe('Do 30. 6. 2026 data z tabulky na Disku (Excel → Import → Starší data do statistik), od 1. 7. 2026 z appky.');
   });
 
   it('bez zápisů jen řekne, že se nic nefasovalo', () => {

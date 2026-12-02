@@ -158,6 +158,20 @@ type Props = {
   dnes: string;
   obdobi: Obdobi;
   onObdobi: (o: Obdobi) => void;
+  /**
+   * Starší data z tabulek na Disku (do 30. 6. 2026, lib/archivStatistiky.ts).
+   * Jdou do grafů, součtů a srovnání stočeno × objednáno. Do rozpočtu sudů
+   * a žebříčku odběratelů ne: u tabulek chybí fasování personálu a odpisy
+   * a jména odběratelů ještě nejsou přiřazená k odběratelům v appce.
+   */
+  archiv?: {
+    sudy: VyrobniRadek[];
+    lahve: VyrobniRadek[];
+    orders: Props['orders'];
+    orderItems: Props['orderItems'];
+    /** Poslední den v archivu objednávek (pro poznámku u odběratelů). */
+    objednavkyDo?: string | null;
+  };
 };
 
 const POPIS_OBDOBI: Record<Obdobi, string> = {
@@ -421,7 +435,7 @@ export function indexyPopisku(hodnoty: number[], pocitane: boolean[], bezi: numb
 
 export default function StatistikaVystav({
   bottlingRows, keggingRows, fasovaniRows, writeoffRows, obaly, piva, orders, orderItems,
-  dnes, obdobi, onObdobi,
+  dnes, obdobi, onObdobi, archiv,
 }: Props) {
   // Barvy grafu podle motivu. Přepočítají se při každém vykreslení, takže
   // přepnutí světlý/tmavý v Nastavení se projeví bez znovunačtení stránky.
@@ -454,12 +468,16 @@ export default function StatistikaVystav({
 
   const mapaObalu = useMemo(() => new Map(obaly.map((o) => [o.id, o])), [obaly]);
   // Výstav = stočené SUDY. Lahvování se sleduje zvlášť (viz komentář nahoře).
-  const vyroba = keggingRows;
-  const lahvovani = bottlingRows;
+  // Starší data z tabulek (do 30. 6. 2026) se přidají k datům appky — doby se
+  // nepřekrývají, nic se nezdvojí (viz lib/archivStatistiky.ts).
+  const vyroba = useMemo(() => (archiv?.sudy.length ? [...archiv.sudy, ...keggingRows] : keggingRows), [archiv, keggingRows]);
+  const lahvovani = useMemo(() => (archiv?.lahve.length ? [...archiv.lahve, ...bottlingRows] : bottlingRows), [archiv, bottlingRows]);
+  const objednavkySrovnani = useMemo(() => (archiv?.orders.length ? [...archiv.orders, ...orders] : orders), [archiv, orders]);
+  const polozkySrovnani = useMemo(() => (archiv?.orderItems.length ? [...archiv.orderItems, ...orderItems] : orderItems), [archiv, orderItems]);
   const [posunSrovnani, setPosunSrovnani] = useState(0);
   const staceniVsObjednavky = useMemo(
-    () => staceniAObjednavkyPoMesicich(vyroba, orders, orderItems, mapaObalu, posunMesicu(dnes.slice(0, 7), posunSrovnani), 6),
-    [vyroba, orders, orderItems, mapaObalu, dnes, posunSrovnani],
+    () => staceniAObjednavkyPoMesicich(vyroba, objednavkySrovnani, polozkySrovnani, mapaObalu, posunMesicu(dnes.slice(0, 7), posunSrovnani), 6),
+    [vyroba, objednavkySrovnani, polozkySrovnani, mapaObalu, dnes, posunSrovnani],
   );
 
   // O kolik období zpět se zrovna kouká (0 = to, ve kterém jsme teď).
@@ -672,9 +690,10 @@ export default function StatistikaVystav({
   // a odepsalo. Dřív to bylo v měsíčních přehledech jako „Ztráty KEG",
   // ale jen souhrnem za měsíc; tady je to za zvolené období a po
   // konkrétních velikostech, protože sudy se neztrácejí rovnoměrně.
+  // Jen z appky — u starších tabulek chybí fasování personálu a odpisy, rozpočet by lhal.
   const rozpocet = useMemo(
-    () => rozpocetSudu(vyroba, fasovaniRows, writeoffRows, orders, orderItems, mapaObalu, od, doKdy),
-    [vyroba, fasovaniRows, writeoffRows, orders, orderItems, mapaObalu, od, doKdy],
+    () => rozpocetSudu(keggingRows, fasovaniRows, writeoffRows, orders, orderItems, mapaObalu, od, doKdy),
+    [keggingRows, fasovaniRows, writeoffRows, orders, orderItems, mapaObalu, od, doKdy],
   );
 
   // Barva podle pořadí v katalogu, ne v žebříčku — pivo si barvu drží,
@@ -1126,6 +1145,11 @@ export default function StatistikaVystav({
               )}
             </div>
           </div>
+          {archiv?.objednavkyDo && rozsahOdberatelu.od <= archiv.objednavkyDo && (
+            <p className="text-udaj font-semibold text-neutral-500 mb-2" data-testid="odberatele-archiv">
+              Objednávky ze starých tabulek (do {Number(archiv.objednavkyDo.slice(8, 10))}. {Number(archiv.objednavkyDo.slice(5, 7))}. {archiv.objednavkyDo.slice(0, 4)}) tu zatím nejsou — jména odběratelů z tabulek ještě nejsou přiřazená k odběratelům v appce.
+            </p>
+          )}
           {odberatele.length === 0 ? (
             <EmptyState text="V tomhle období není žádná objednávka." icon={Store} />
           ) : (
