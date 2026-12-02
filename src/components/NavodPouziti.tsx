@@ -554,7 +554,7 @@ const ODDILY: Oddil[] = [
       },
       {
         co: 'Statistika → Prodejna',
-        jak: 'Kolik, kdy a co se fasovalo do prodejny (Fasování → Prodejna): nahoře souhrn za 12 měsíců (litry, kusy, ve kolika dnech, průměr týdně, naposledy, jak často), graf po měsících nebo týdnech v litrech nebo kusech s trendem, nejvíc a nejmíň měsíc a dny v týdnu, piva, obaly, tabulka pivo × obal v kusech a měsíce podrobně (od nejnovějšího, s nejčastějším pivem). Data jsou v appce od července 2026; starší z tabulky na Disku přibudou, až bude nasdílená.',
+        jak: 'Kolik, kdy a co se fasovalo do prodejny (Fasování → Prodejna): nahoře souhrn za 12 měsíců (litry, kusy, ve kolika dnech, průměr týdně, naposledy, jak často), graf po měsících nebo týdnech v litrech nebo kusech s trendem, nejvíc a nejmíň měsíc a dny v týdnu, piva, obaly, tabulka pivo × obal v kusech a měsíce podrobně (od nejnovějšího, s nejčastějším pivem). Od 1. 7. 2026 jsou to zápisy v appce; starší (do 30. 6. 2026) z tabulky Fasování prodejna na Disku, když ji správce nahraje (Excel → Import → Starší data do statistik). Limonády jsou zvlášť pod souhrnem, v číslech nejsou.',
       },
       {
         co: 'Statistika → Odběratelé',
@@ -567,6 +567,10 @@ const ODDILY: Oddil[] = [
       {
         co: 'Odeslat e-mailem (účetní a sobě)',
         jak: 'Pod „Stáhnout sešit“ je „Odeslat e-mailem“: pošle tentýž sešit (stejné období, stejné zaškrtnuté listy) rovnou e-mailem, nic se neukládá do telefonu. Pod tlačítkem je napsané, kam půjde; před odesláním se appka zeptá. Poprvé to nastaví správce tlačítkem „Nastavit e-mail“: svou schránku (odesílatele), heslo pro aplikace (u Gmailu zapni dvoufázové ověření a vytvoř ho na myaccount.google.com/apppasswords — běžné heslo ke schránce nefunguje), Komu (účetní) a Kopii (sobě). Server se doplní sám podle schránky (Gmail, Seznam). „Poslat zkoušku mně“ pošle krátký e-mail jen tobě — tím se ověří přihlášení. Heslo se uloží na server a do appky se už nikdy neukáže. Ze schránek Outlook / Hotmail / iCloud se poslat nedá (jejich server umí jen port, který je zavřený).',
+      },
+      {
+        co: 'Starší data do statistik (do 30. 6. 2026)',
+        jak: 'Jen správce, v Excel → Import: tabulky z Disku (Stáčení KEG, Řezání, Stáčení lahví, Fasování prodejna, Výdej objednávek) stáhni jako Excel (Soubor → Stáhnout → Microsoft Excel) a nahraj je tlačítkem „Nahrát tabulky“ — klidně všech pět najednou. Appka sama pozná, která tabulka to je (když ne, vybereš ji), a před uložením ukáže, kolik řádků a hektolitrů v ní je, po měsících a po pivech, a sporná místa s číslem řádku v Excelu (datum napsané jako text, datum o rok vedle, dlouhá mezera v datech, chybějící pivo, víc lahví než piva ze sudů…). Tabulky se berou, jak jsou: sporné místo oprav v tabulce na Disku a nahraj ji znovu — nové nahrání tabulky nahradí to předchozí. Data jdou jen do Statistiky (Výstav, Po pivech, Prodejna), do stáčení, objednávek, skladu ani fasování se nic nezapíše; řádky po 30. 6. 2026 se vynechají, ty jsou v appce. Výstav = Stáčení KEG + Řezání, lahve zvlášť jako přestočené ze sudů, limonády nikdy. Objednávky z tabulek jsou zatím jen ve srovnání „stočeno × objednáno“ — jména odběratelů z tabulek ještě nejsou přiřazená k odběratelům v appce.',
       },
       {
         co: 'Načíst z Excelu',
