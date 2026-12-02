@@ -1044,6 +1044,8 @@ html.density-xl .table thead th {
   --ink-rose-600: 225 29 72; --ink-rose-700: 190 18 60; --ink-rose-800: 159 18 57; --ink-rose-900: 136 19 55; --ink-rose-950: 76 5 25;
   --ink-sky-600: 2 132 199; --ink-sky-700: 3 105 161; --ink-sky-800: 7 89 133; --ink-sky-900: 12 74 110; --ink-sky-950: 8 47 73;
   --ink-violet-600: 124 58 237; --ink-violet-700: 109 40 217; --ink-violet-800: 91 33 182; --ink-violet-900: 76 29 149; --ink-violet-950: 46 16 101;
+  /* grafy — kategorická řada (pořadí a hodnoty: src/lib/barvyGrafu.ts, hlídá test) */
+  --graf-1: 37 125 224; --graf-2: 244 114 48; --graf-3: 0 184 148; --graf-4: 242 166 0; --graf-5: 238 127 172; --graf-6: 0 138 23; --graf-7: 106 76 226; --graf-8: 236 70 71;
 }
 
 :root.dark {
@@ -1072,6 +1074,8 @@ html.density-xl .table thead th {
   --ink-rose-600: 251 113 133; --ink-rose-700: 253 164 175; --ink-rose-800: 253 164 175; --ink-rose-900: 254 205 211; --ink-rose-950: 255 228 230;
   --ink-sky-600: 56 189 248; --ink-sky-700: 125 211 252; --ink-sky-800: 125 211 252; --ink-sky-900: 186 230 253; --ink-sky-950: 224 242 254;
   --ink-violet-600: 167 139 250; --ink-violet-700: 196 181 253; --ink-violet-800: 196 181 253; --ink-violet-900: 216 180 254; --ink-violet-950: 237 233 254;
+  /* grafy — tytéž odstíny o krok jinde, ověřené proti tmavému podkladu karty */
+  --graf-1: 51 140 237; --graf-2: 231 102 36; --graf-3: 0 168 136; --graf-4: 210 142 5; --graf-5: 226 77 139; --graf-6: 10 172 35; --graf-7: 152 135 239; --graf-8: 235 98 99;
 }
 
 /* Pozadí stránky. Teplé nádechy z světlého režimu se v tmavém nehodí —

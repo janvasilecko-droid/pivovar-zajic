@@ -10,13 +10,19 @@
 //
 // K barvám: řada barev je pevná a přiřazuje se podle POŘADÍ položky, ne podle
 // aktuálního umístění v žebříčku — když se změní filtr, pivo si nechá svoji
-// barvu. Paleta prošla kontrolou na barvosleposti (nejhorší sousední dvojice
-// ΔE 13,3 pro deuteranopii), takže se sousední výseče dají rozlišit i bez
-// plného vnímání barev. Vedle barvy je vždycky i popisek — barva sama nikdy
-// nenese informaci.
+// barvu. Řada je ověřená výpočtem pro světlý i tmavý režim a pro
+// barvoslepost (lib/barvyGrafu.ts; 2. 12. 2026 nahradila tlumenou řadu
+// s hnědou, která splývala s tlačítky). Vedle barvy je vždycky i popisek —
+// barva sama nikdy nenese informaci.
+//
+// K trendu (2. 12. 2026: „ať to ukazuje trend, jestli to roste nebo klesá"):
+// sloupce po měsících a týdnech mají přímku trendu a nad sebou větu „roste /
+// klesá / drží se" (lib/trendRady.ts). Období, které ještě běží, je světlejší
+// a do trendu se nepočítá; dlaždice nahoře ho srovnávají se STEJNOU ČÁSTÍ
+// předchozího období, ne s celým.
 import { useMemo, useState } from 'react';
 import {
-  Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart,
+  Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Legend, Line, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import { TrendingDown, TrendingUp, Minus, Store, ChevronDown } from 'lucide-react';
@@ -27,11 +33,16 @@ export { SipkyObdobi };
 import {
   formatHl, hl, litryPoMesicich, litryPoTydnech, litryPoObdobiAObalech, litryVRozsahu,
   obalyVCislech, obalyVDatech, pivaVCislech,
-  podleOdberatelu, pondeliTydne, posunDnu, predchoziRozsah,
+  podleOdberatelu, pondeliTydne, posunDnu,
   prumernaPotrebaKegu, popisRozsahu, denObdobi, rozpocetSudu, rozsahObdobi, zmenaProcent, podilSudyLahve, odberatelPoMesicich,
-  posunMesicu, staceniAObjednavkyPoMesicich,
+  posunMesicu, staceniAObjednavkyPoMesicich, predchoziKeSrovnani, predchoziStejnaCast,
   type CisloRadek, type Obal, type Obdobi, type Pivo, type VyrobniRadek,
 } from '../lib/statistika';
+import { RADA_SVETLA } from '../lib/barvyGrafu';
+import {
+  OKNO_TRENDU_MESICE, SLOVA_MESICE, SLOVA_TYDNY, popisTrendu, radaProTrend, trendRady,
+  type SlovaObdobi, type TrendRady,
+} from '../lib/trendRady';
 
 // Pořadí je záměrné — sousední dvojice musí být rozlišitelné i při barvosleposti.
 /**
@@ -56,8 +67,16 @@ export function barvaZMotivu(promenna: string, zaloha: string): string {
   return hodnota ? `rgb(${hodnota.split(/\s+/).join(' ')})` : zaloha;
 }
 
-export const RADA_BAREV = ['#b3730a', '#0369a1', '#15803d', '#7e22ce', '#c85f1e', '#0891b2', '#65a30d', '#be123c'];
-export const BARVA_LETOS = '#b3730a';
+/**
+ * Kategorická řada grafů podle motivu — osm barev v ověřeném pořadí
+ * (lib/barvyGrafu.ts). První je hlavní barva jednořadých grafů.
+ */
+export function radaBarev(): string[] {
+  return RADA_SVETLA.map((zaloha, i) => barvaZMotivu(`--graf-${i + 1}`, zaloha));
+}
+
+/** Sloupce širší než 24 px působí jako bloky, ne jako data — strop pro všechny grafy. */
+export const MAX_SLOUPEC = 24;
 
 /** Popisek v bublině grafu KEG vs lahve: hektolitry a podíl v tom sloupci. */
 function popisSudyLahve(v: any, n: any, polozka: any): [string, string] {
@@ -68,13 +87,15 @@ function popisSudyLahve(v: any, n: any, polozka: any): [string, string] {
 }
 
 /** Sloupcový graf „jak odběratel objednával" — hl po měsících. */
-function GrafOdberatele({ data, zvyraznitOd, zvyraznitDo, stylTooltipu, mrizka, inkTlumena, barvaOstatni }: {
+function GrafOdberatele({ data, zvyraznitOd, zvyraznitDo, stylTooltipu, mrizka, inkTlumena, barvaOstatni, barvaHlavni }: {
   data: { mesic: string; litry: number; kusy: number }[];
   zvyraznitOd: string;
   zvyraznitDo: string;
   stylTooltipu: any;
   mrizka: string;
   inkTlumena: string;
+  /** Barva vybraného období (hlavní barva grafů). */
+  barvaHlavni: string;
   /** Barva měsíců mimo vybrané období (z motivu, viz BARVA_LONI). */
   barvaOstatni: string;
 }) {
@@ -100,7 +121,7 @@ function GrafOdberatele({ data, zvyraznitOd, zvyraznitDo, stylTooltipu, mrizka, 
         <div className="h-[140px] -ml-3 mt-1">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={body} margin={{ top: 4, right: 4, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke={mrizka} strokeDasharray="3 3" vertical={false} />
+              <CartesianGrid stroke={mrizka} vertical={false} />
               <XAxis dataKey="popis" tick={{ fontSize: 10, fill: inkTlumena, fontWeight: 700 }} axisLine={false} tickLine={false} interval={0} />
               <YAxis tick={{ fontSize: 10, fill: inkTlumena }} axisLine={false} tickLine={false} width={30} />
               <Tooltip
@@ -112,7 +133,7 @@ function GrafOdberatele({ data, zvyraznitOd, zvyraznitDo, stylTooltipu, mrizka, 
                 }}
               />
               <Bar dataKey="hl" radius={[3, 3, 0, 0]} maxBarSize={22}>
-                {body.map((b) => <Cell key={b.mesic} fill={b.vybrano ? BARVA_LETOS : barvaOstatni} />)}
+                {body.map((b) => <Cell key={b.mesic} fill={b.vybrano ? barvaHlavni : barvaOstatni} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -255,7 +276,7 @@ function SkupinaObalu({ nazev, radky, barvy, maZmenu }: {
         <tr key={r.id} className="border-b border-neutral-100">
           <td className="py-2.5">
             <span className="inline-flex items-center gap-2">
-              <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: barvy.get(r.id) ?? RADA_BAREV[1] }} />
+              <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: barvy.get(r.id) ?? RADA_SVETLA[1] }} />
               <span className="font-bold text-neutral-900">{r.nazev}</span>
             </span>
           </td>
@@ -283,9 +304,13 @@ function SkupinaObalu({ nazev, radky, barvy, maZmenu }: {
 export function barvyGrafu() {
   const MRIZKA = barvaZMotivu('--bd-neutral-200', '#e2e8f0');
   const OBTAZENI = barvaZMotivu('--bg-white', '#ffffff');
+  const RADA = radaBarev();
   return {
     INK_TLUMENA: barvaZMotivu('--ink-neutral-500', '#64748b'),
     MRIZKA,
+    /** Celá kategorická řada a její první (hlavní) barva. */
+    RADA,
+    HLAVNI: RADA[0],
     BARVA_LONI: barvaZMotivu('--ink-neutral-400', '#94a3b8'),
     stylTooltipu: {
       contentStyle: {
@@ -297,6 +322,101 @@ export function barvyGrafu() {
       labelStyle: { ...stylTooltipuZaklad.labelStyle, color: barvaZMotivu('--ink-neutral-900', '#0f172a') },
     },
   };
+}
+
+/**
+ * 📈 Věta k trendu nad grafem: šipka, slovo „roste / klesá / drží se" a o kolik.
+ * Barva a šipka jsou navíc — co se děje, říká text (lib/trendRady.ts).
+ */
+export function TrendVeta({ trend, slova, jednotka = 'hl' }: { trend: TrendRady | null; slova: SlovaObdobi; jednotka?: string }) {
+  const { slovo, veta } = popisTrendu(trend, slova, jednotka);
+  const smer = trend?.smer;
+  const Ikona = smer === 'roste' ? TrendingUp : smer === 'klesa' ? TrendingDown : Minus;
+  const barva = smer === 'roste' ? 'text-emerald-700' : smer === 'klesa' ? 'text-rose-700' : 'text-neutral-700';
+  return (
+    <p className="flex items-start gap-1.5 text-xs font-semibold text-neutral-600 mb-2" data-testid="trend-veta" data-smer={smer ?? 'neurcen'}>
+      <Ikona className={`w-4 h-4 shrink-0 mt-px ${barva}`} aria-hidden="true" />
+      <span>
+        <span className={`font-black ${barva}`}>{trend ? `Trend: ${slovo.toLowerCase()}` : slovo}</span>
+        {trend ? ' — ' : '. '}{veta}
+      </span>
+    </p>
+  );
+}
+
+export type RadekObdobi = { popis: string; hodnota: number; bezi: boolean };
+
+/**
+ * 🔢 Čísla pod grafem — totéž co sloupce, k přečtení bez míření prstem na
+ * sloupec, a u každého období změna proti předchozímu. Běžící období změnu
+ * nemá (srovnávala by se část s celkem).
+ */
+export function TabulkaObdobi({ nadpis, sloupec, radky, jednotka = 'hl' }: {
+  nadpis: string; sloupec: string; radky: RadekObdobi[]; jednotka?: string;
+}) {
+  if (radky.length === 0) return null;
+  return (
+    <details className="mt-2 rounded-xl border border-neutral-200" data-testid="tabulka-obdobi">
+      <summary className="cursor-pointer select-none px-3 py-3 text-xs font-black text-neutral-700">{nadpis}</summary>
+      <div className="px-3 pb-2 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-udaj font-black uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
+              <th scope="col" className="text-left py-2">{sloupec}</th>
+              <th scope="col" className="text-right py-2">{jednotka}</th>
+              <th scope="col" className="text-right py-2">Proti předchozímu</th>
+            </tr>
+          </thead>
+          <tbody>
+            {radky.map((r, i) => (
+              <tr key={r.popis} className="border-b border-neutral-100 last:border-0">
+                <td className="py-2 font-bold text-neutral-900">{r.popis}</td>
+                <td className="text-right tabular-nums font-black text-neutral-900">{r.hodnota.toLocaleString('cs-CZ', { maximumFractionDigits: 1 })}</td>
+                <td className="text-right">
+                  {r.bezi
+                    ? <span className="text-udaj font-black text-neutral-500">ještě běží</span>
+                    : i > 0 ? <Trend zmena={zmenaProcent(r.hodnota, radky[i - 1].hodnota)} /> : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  );
+}
+
+/**
+ * Popisek hodnoty jen u vybraných sloupců (nejvyšší, poslední ukončený,
+ * běžící) — číslo nad každým sloupcem by se na telefonu slilo a nikdo by
+ * ho nečetl. Ostatní hodnoty jsou v bublině a v tabulce pod grafem.
+ */
+export function popisekSloupcu(indexy: Set<number>, ink: string) {
+  return function Popisek(props: any) {
+    const { x, y, width, value, index } = props;
+    if (!indexy.has(index) || !(Number(value) > 0)) return null;
+    return (
+      <text x={Number(x) + Number(width) / 2} y={Number(y) - 5} textAnchor="middle" fontSize={10} fontWeight={800} fill={ink}>
+        {Number(value).toLocaleString('cs-CZ', { maximumFractionDigits: Number(value) >= 100 ? 0 : 1 })}
+      </text>
+    );
+  };
+}
+
+/** Které sloupce dostanou popisek: nejvyšší ukončený, poslední ukončený a běžící. */
+export function indexyPopisku(hodnoty: number[], pocitane: boolean[], bezi: number): Set<number> {
+  const out = new Set<number>();
+  let nejvyssi = -1;
+  let posledni = -1;
+  hodnoty.forEach((v, i) => {
+    if (!pocitane[i] || i === bezi) return;
+    if (nejvyssi < 0 || v > hodnoty[nejvyssi]) nejvyssi = i;
+    posledni = i;
+  });
+  if (nejvyssi >= 0) out.add(nejvyssi);
+  if (posledni >= 0) out.add(posledni);
+  if (bezi >= 0 && bezi < hodnoty.length) out.add(bezi);
+  return out;
 }
 
 export default function StatistikaVystav({
@@ -311,6 +431,17 @@ export default function StatistikaVystav({
   // Obtažení výsečí koláče musí být barva PODKLADU, ne bílá — v tmavém
   // režimu z bílé vznikly svítící linky přes celý graf.
   const OBTAZENI = barvaZMotivu('--bg-white', '#ffffff');
+  // Kategorická řada podle motivu; první barva je hlavní (výstav, sudy).
+  const RADA_BAREV = radaBarev();
+  const BARVA_LETOS = RADA_BAREV[0];
+  // Čára trendu a popisky sloupců — barva písma, ne barva řady.
+  const INK = barvaZMotivu('--ink-neutral-900', '#0f172a');
+  // Text legendy má barvu písma; kterou řadu znamená, říká barevná značka vedle
+  // něj (světlá žlutá nebo tyrkysová by jako písmo na bílé nešla přečíst).
+  const legenda = {
+    wrapperStyle: { fontSize: 12, fontWeight: 700 },
+    formatter: (text: any) => <span style={{ color: barvaZMotivu('--ink-neutral-700', '#334155') }}>{text}</span>,
+  };
   const stylTooltipu = {
     contentStyle: {
       ...stylTooltipuZaklad.contentStyle,
@@ -352,12 +483,17 @@ export default function StatistikaVystav({
   const { od, do: doKdy } = rozsahObdobi(obdobi, denProObdobi);
   // Nová identita objektu při každém renderu by shazovala každé `useMemo`,
   // které ho má v závislostech — proto se drží stabilní přes useMemo.
-  const predchozi = useMemo(() => predchoziRozsah(obdobi, denProObdobi), [obdobi, denProObdobi]);
+  // Běžící období se srovnává se STEJNOU ČÁSTÍ předchozího (2. 12. 2026), ukončené
+  // (po listování šipkou) s celým předchozím — viz predchoziKeSrovnani.
+  const predchozi = useMemo(() => predchoziKeSrovnani(obdobi, denProObdobi, dnes), [obdobi, denProObdobi, dnes]);
+  const srovnavaCast = obdobi !== 'vse' && posun === 0;
 
   const soucty = useMemo(() => {
     const zaObdobi = (o: Obdobi) => {
       const r = rozsahObdobi(o, dnes);
-      const p = predchoziRozsah(o, dnes);
+      // Stejná část předchozího období, ne celé: druhého v měsíci by jinak
+      // dlaždice hlásila −90 % jen proto, že měsíc teprve začal.
+      const p = predchoziStejnaCast(o, dnes);
       const ted = litryVRozsahu(vyroba, mapaObalu, r.od, r.do);
       const drive = p ? litryVRozsahu(vyroba, mapaObalu, p.od, p.do) : 0;
       return { ted, zmena: p ? zmenaProcent(ted, drive) : null };
@@ -365,36 +501,73 @@ export default function StatistikaVystav({
     return { tyden: zaObdobi('tyden'), mesic: zaObdobi('mesic'), rok: zaObdobi('rok'), vse: zaObdobi('vse') };
   }, [vyroba, mapaObalu, dnes]);
 
+  // První den, ze kterého existuje zápis výstavu. Období před ním nejsou nula,
+  // jen ještě nemají data — do trendu ani do tabulky pod grafem nepatří.
+  const prvniZaznam = useMemo(() => {
+    let min = '';
+    for (const r of vyroba) if (r.entry_date && (min === '' || r.entry_date < min)) min = r.entry_date;
+    return min;
+  }, [vyroba]);
+
   // ── Porovnání měsíců: letos vs. loni, měsíc po měsíci ────────────────────
-  const dataMesice = useMemo(() => {
+  const mesice = useMemo(() => {
     const podleMesice = litryPoMesicich(vyroba, mapaObalu);
     const letos = dnes.slice(0, 4);
     const loni = String(Number(letos) - 1);
-    return MESICE_ZKR.map((zkr, i) => {
+    const tento = dnes.slice(0, 7);
+    const zaklad = MESICE_ZKR.map((zkr, i) => {
       const mm = String(i + 1).padStart(2, '0');
+      const klic = `${letos}-${mm}`;
       return {
         mesic: zkr,
-        letos: hl(podleMesice.get(`${letos}-${mm}`) ?? 0),
+        klic,
+        letos: hl(podleMesice.get(klic) ?? 0),
         loni: hl(podleMesice.get(`${loni}-${mm}`) ?? 0),
+        bezi: klic === tento,
+        // Měsíc od prvního zápisu do dneška; budoucí měsíce roku data mít nemůžou.
+        maData: prvniZaznam !== '' && klic >= prvniZaznam.slice(0, 7) && klic <= tento,
       };
     });
-  }, [vyroba, mapaObalu, dnes]);
+    const bezi = zaklad.findIndex((r) => r.bezi);
+    // Jen posledních pár ukončených měsíců: přímka přes celý rok by měřila sezónu
+    // (od ledna do listopadu „roste" skoro vždy), ne to, co se děje teď.
+    const trend = trendRady(radaProTrend(zaklad.map((r) => r.letos), zaklad.map((r) => r.maData), bezi, OKNO_TRENDU_MESICE));
+    return {
+      radky: zaklad.map((r, i) => ({ ...r, trend: trend ? trend.primka[i] : null })),
+      trend,
+      bezi,
+      popisky: indexyPopisku(zaklad.map((r) => r.letos), zaklad.map((r) => r.maData), bezi),
+    };
+  }, [vyroba, mapaObalu, dnes, prvniZaznam]);
+  const dataMesice = mesice.radky;
 
   const maLonskaData = useMemo(() => dataMesice.some((d) => d.loni > 0), [dataMesice]);
 
   // ── Posledních 12 týdnů ────────────────────────────────────────────────
-  const dataTydny = useMemo(() => {
+  const tydny = useMemo(() => {
     const podleTydne = litryPoTydnech(vyroba, mapaObalu);
-    const out: { tyden: string; hl: number }[] = [];
+    const zaklad: { tyden: string; hl: number; bezi: boolean; maData: boolean }[] = [];
     for (let i = 11; i >= 0; i--) {
-      const pondeli = posunDnu(dnes, -7 * i);
-      const d = new Date(pondeli + 'T00:00:00Z');
-      d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-      const klic = d.toISOString().slice(0, 10);
-      out.push({ tyden: `${d.getUTCDate()}.${d.getUTCMonth() + 1}.`, hl: hl(podleTydne.get(klic) ?? 0) });
+      const klic = pondeliTydne(posunDnu(dnes, -7 * i));
+      zaklad.push({
+        tyden: `${Number(klic.slice(8, 10))}.${Number(klic.slice(5, 7))}.`,
+        hl: hl(podleTydne.get(klic) ?? 0),
+        // Poslední sloupec je týden, ve kterém jsme — ještě běží.
+        bezi: i === 0,
+        // Týden, který skončil dřív, než vznikl první zápis, nemá data (ne nulu).
+        maData: prvniZaznam !== '' && posunDnu(klic, 6) >= prvniZaznam,
+      });
     }
-    return out;
-  }, [vyroba, mapaObalu, dnes]);
+    const bezi = zaklad.length - 1;
+    const trend = trendRady(radaProTrend(zaklad.map((r) => r.hl), zaklad.map((r) => r.maData), bezi));
+    return {
+      radky: zaklad.map((r, i) => ({ ...r, trend: trend ? trend.primka[i] : null })),
+      trend,
+      bezi,
+      popisky: indexyPopisku(zaklad.map((r) => r.hl), zaklad.map((r) => r.maData), bezi),
+    };
+  }, [vyroba, mapaObalu, dnes, prvniZaznam]);
+  const dataTydny = tydny.radky;
 
   // Srovnání s předchozím obdobím se počítá rovnou u rozpadu — dřív se
   // dopočítávalo uvnitř `.map()` tabulky, tedy celý průchod daty na každý
@@ -505,17 +678,10 @@ export default function StatistikaVystav({
   );
 
   // Barva podle pořadí v katalogu, ne v žebříčku — pivo si barvu drží,
-  // i když se filtrem změní pořadí.
-  const barvaPiva = useMemo(() => {
-    const m = new Map<string, string>();
-    piva.forEach((p, i) => m.set(p.id, RADA_BAREV[i % RADA_BAREV.length]));
-    return m;
-  }, [piva]);
-  const barvaObalu = useMemo(() => {
-    const m = new Map<string, string>();
-    obaly.forEach((o, i) => m.set(o.id, RADA_BAREV[i % RADA_BAREV.length]));
-    return m;
-  }, [obaly]);
+  // i když se filtrem změní pořadí. Bez useMemo schválně: barvy se berou
+  // z motivu (světlý/tmavý) při každém vykreslení a mapa má pár položek.
+  const barvaPiva = new Map(piva.map((p, i) => [p.id, RADA_BAREV[i % RADA_BAREV.length]] as const));
+  const barvaObalu = new Map(obaly.map((o, i) => [o.id, RADA_BAREV[i % RADA_BAREV.length]] as const));
 
   const litryObdobi = litryVRozsahu(vyroba, mapaObalu, od, doKdy);
   const sudyVsLahve = podilSudyLahve(litryObdobi, litryDoLahvi);
@@ -525,9 +691,12 @@ export default function StatistikaVystav({
     <div className="space-y-4">
       {/* Souhrn — čtyři čísla, na která se ptá každý */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <Dlazdice popis="Tento týden" litry={soucty.tyden.ted} zmena={soucty.tyden.zmena} protiCemu="minulému týdnu" />
-        <Dlazdice popis="Tento měsíc" litry={soucty.mesic.ted} zmena={soucty.mesic.zmena} protiCemu="minulému měsíci" />
-        <Dlazdice popis="Letos" litry={soucty.rok.ted} zmena={soucty.rok.zmena} protiCemu="loňsku" />
+        {/* Srovnává se se STEJNOU ČÁSTÍ předchozího období (pondělí–dnešek proti
+            pondělí–témuž dni minulého týdne…), ne s celým — jinak by začátek
+            týdne i měsíce vždycky vypadal jako propad. */}
+        <Dlazdice popis="Tento týden" litry={soucty.tyden.ted} zmena={soucty.tyden.zmena} protiCemu="stejné části minulého týdne" />
+        <Dlazdice popis="Tento měsíc" litry={soucty.mesic.ted} zmena={soucty.mesic.zmena} protiCemu="stejné části minulého měsíce" />
+        <Dlazdice popis="Letos" litry={soucty.rok.ted} zmena={soucty.rok.zmena} protiCemu="loňsku ke stejnému dni" />
         <Dlazdice popis="Výstav celkem" litry={soucty.vse.ted} zmena={null} />
       </div>
 
@@ -611,45 +780,63 @@ export default function StatistikaVystav({
                 : `Hektolitry za rok ${dnes.slice(0, 4)}`
           }
         />
+        <TrendVeta trend={mesice.trend} slova={SLOVA_MESICE} />
         <div className="h-[240px] sm:h-[300px] -ml-3">
           <ResponsiveContainer width="100%" height="100%">
             {rezimGrafu === 'sudyLahve' ? (
               <BarChart data={dataMesiceSudyLahve} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke={MRIZKA} strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid stroke={MRIZKA} vertical={false} />
                 <XAxis dataKey="mesic" tick={{ fontSize: 11, fill: INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: INK_TLUMENA }} axisLine={false} tickLine={false} width={38} />
                 <Tooltip {...stylTooltipu} formatter={popisSudyLahve} />
-                <Legend wrapperStyle={{ fontSize: 12, fontWeight: 700 }} />
-                <Bar dataKey="sudy" name="V sudech (KEG)" stackId="sl" fill={RADA_BAREV[0]} maxBarSize={22} />
-                <Bar dataKey="lahve" name="V lahvích" stackId="sl" fill={RADA_BAREV[1]} maxBarSize={22} />
+                <Legend {...legenda} />
+                <Bar dataKey="sudy" name="V sudech (KEG)" stackId="sl" fill={RADA_BAREV[0]} stroke={OBTAZENI} strokeWidth={2} maxBarSize={22} />
+                <Bar dataKey="lahve" name="V lahvích" stackId="sl" fill={RADA_BAREV[1]} stroke={OBTAZENI} strokeWidth={2} maxBarSize={22} />
               </BarChart>
             ) : rezimGrafu === 'obaly' ? (
               <BarChart data={dataMesiceObaly} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke={MRIZKA} strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid stroke={MRIZKA} vertical={false} />
                 <XAxis dataKey="mesic" tick={{ fontSize: 11, fill: INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: INK_TLUMENA }} axisLine={false} tickLine={false} width={38} />
                 <Tooltip {...stylTooltipu} formatter={(v: any, n: any) => [`${Number(v).toFixed(1)} hl`, n]} />
-                <Legend wrapperStyle={{ fontSize: 12, fontWeight: 700 }} />
+                <Legend {...legenda} />
                 {radyObalu.map((o) => (
-                  <Bar key={o.id} dataKey={o.id} name={o.nazev} stackId="obaly" fill={barvaObalu.get(o.id) ?? RADA_BAREV[1]} maxBarSize={22} />
+                  <Bar key={o.id} dataKey={o.id} name={o.nazev} stackId="obaly" fill={barvaObalu.get(o.id) ?? RADA_BAREV[1]} stroke={OBTAZENI} strokeWidth={2} maxBarSize={22} />
                 ))}
               </BarChart>
             ) : (
-              <BarChart data={dataMesice} barGap={2} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke={MRIZKA} strokeDasharray="3 3" vertical={false} />
+              <ComposedChart data={dataMesice} barGap={2} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
+                <CartesianGrid stroke={MRIZKA} vertical={false} />
                 <XAxis dataKey="mesic" tick={{ fontSize: 11, fill: INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: INK_TLUMENA }} axisLine={false} tickLine={false} width={38} />
-                <Tooltip {...stylTooltipu} formatter={(v: any, n: any) => [`${Number(v).toFixed(1)} hl`, n === 'letos' ? dnes.slice(0, 4) : String(Number(dnes.slice(0, 4)) - 1)]} />
-                {maLonskaData && <Legend wrapperStyle={{ fontSize: 12, fontWeight: 700 }} formatter={(v) => (v === 'letos' ? dnes.slice(0, 4) : String(Number(dnes.slice(0, 4)) - 1))} />}
-                {maLonskaData && <Bar dataKey="loni" fill={BARVA_LONI} radius={[4, 4, 0, 0]} maxBarSize={18} />}
-                <Bar dataKey="letos" fill={BARVA_LETOS} radius={[4, 4, 0, 0]} maxBarSize={18} />
-              </BarChart>
+                <Tooltip {...stylTooltipu} formatter={(v: any, n: any) => [`${Number(v).toFixed(1)} hl`, n]} />
+                {(maLonskaData || mesice.trend) && <Legend {...legenda} />}
+                {maLonskaData && <Bar dataKey="loni" name={String(Number(dnes.slice(0, 4)) - 1)} fill={BARVA_LONI} radius={[4, 4, 0, 0]} maxBarSize={18} />}
+                <Bar dataKey="letos" name={dnes.slice(0, 4)} fill={BARVA_LETOS} radius={[4, 4, 0, 0]} maxBarSize={18}>
+                  {/* Měsíc, který ještě běží, je světlejší — není to propad, jen není celý. */}
+                  {dataMesice.map((d) => <Cell key={d.klic} fillOpacity={d.bezi ? 0.45 : 1} />)}
+                  <LabelList dataKey="letos" content={popisekSloupcu(mesice.popisky, INK)} />
+                </Bar>
+                {mesice.trend && (
+                  <Line type="linear" dataKey="trend" name="Trend" stroke={INK} strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} connectNulls={false} isAnimationActive={false} legendType="plainline" />
+                )}
+              </ComposedChart>
             )}
           </ResponsiveContainer>
         </div>
+        {rezimGrafu === 'celkem' && mesice.bezi >= 0 && (
+          <p className="text-udaj font-semibold text-neutral-500 mt-1">
+            Světlejší sloupec je měsíc, který ještě běží — do trendu se nepočítá.{mesice.trend ? ' Čárkovaná čára je trend.' : ''}
+          </p>
+        )}
+        <TabulkaObdobi
+          nadpis={`Čísla po měsících ${dnes.slice(0, 4)}`}
+          sloupec="Měsíc"
+          radky={dataMesice.filter((d) => d.maData).map((d) => ({ popis: d.mesic, hodnota: d.letos, bezi: d.bezi }))}
+        />
       </section>
 
-      {/* Týdny — jedna řada, takže bez legendy; název grafu ji pojmenuje. */}
+      {/* Týdny — výstav a přímka trendu; běžící týden je světlejší. */}
       <section className="card p-3.5 sm:p-5">
         <Nadpis
           text="Posledních 12 týdnů"
@@ -659,40 +846,58 @@ export default function StatistikaVystav({
                 : 'Hektolitry stočené v jednotlivých týdnech'
           }
         />
+        <TrendVeta trend={tydny.trend} slova={SLOVA_TYDNY} />
         <div className="h-[200px] sm:h-[240px] -ml-3">
           <ResponsiveContainer width="100%" height="100%">
             {rezimGrafu === 'sudyLahve' ? (
-              <BarChart data={dataTydnySudyLahve} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke={MRIZKA} strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="tyden" tick={{ fontSize: 10, fill: INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} interval={0} />
+              <BarChart data={dataTydnySudyLahve} barCategoryGap="22%" margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+                <CartesianGrid stroke={MRIZKA} vertical={false} />
+                <XAxis dataKey="tyden" tick={{ fontSize: 10, fill: INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={6} />
                 <YAxis tick={{ fontSize: 11, fill: INK_TLUMENA }} axisLine={false} tickLine={false} width={38} />
                 <Tooltip {...stylTooltipu} formatter={popisSudyLahve} labelFormatter={(l) => `Týden od ${l}`} />
-                <Legend wrapperStyle={{ fontSize: 12, fontWeight: 700 }} />
-                <Bar dataKey="sudy" name="V sudech (KEG)" stackId="sl" fill={RADA_BAREV[0]} maxBarSize={30} />
-                <Bar dataKey="lahve" name="V lahvích" stackId="sl" fill={RADA_BAREV[1]} maxBarSize={30} />
+                <Legend {...legenda} />
+                <Bar dataKey="sudy" name="V sudech (KEG)" stackId="sl" fill={RADA_BAREV[0]} stroke={OBTAZENI} strokeWidth={2} maxBarSize={MAX_SLOUPEC} />
+                <Bar dataKey="lahve" name="V lahvích" stackId="sl" fill={RADA_BAREV[1]} stroke={OBTAZENI} strokeWidth={2} maxBarSize={MAX_SLOUPEC} />
               </BarChart>
             ) : rezimGrafu === 'obaly' ? (
-              <BarChart data={dataTydnyObaly} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke={MRIZKA} strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="tyden" tick={{ fontSize: 10, fill: INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} interval={0} />
+              <BarChart data={dataTydnyObaly} barCategoryGap="22%" margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+                <CartesianGrid stroke={MRIZKA} vertical={false} />
+                <XAxis dataKey="tyden" tick={{ fontSize: 10, fill: INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={6} />
                 <YAxis tick={{ fontSize: 11, fill: INK_TLUMENA }} axisLine={false} tickLine={false} width={38} />
                 <Tooltip {...stylTooltipu} formatter={(v: any, n: any) => [`${Number(v).toFixed(1)} hl`, n]} labelFormatter={(l) => `Týden od ${l}`} />
-                <Legend wrapperStyle={{ fontSize: 12, fontWeight: 700 }} />
+                <Legend {...legenda} />
                 {radyObalu.map((o) => (
-                  <Bar key={o.id} dataKey={o.id} name={o.nazev} stackId="obaly" fill={barvaObalu.get(o.id) ?? RADA_BAREV[1]} maxBarSize={30} />
+                  <Bar key={o.id} dataKey={o.id} name={o.nazev} stackId="obaly" fill={barvaObalu.get(o.id) ?? RADA_BAREV[1]} stroke={OBTAZENI} strokeWidth={2} maxBarSize={MAX_SLOUPEC} />
                 ))}
               </BarChart>
             ) : (
-              <BarChart data={dataTydny} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-                <CartesianGrid stroke={MRIZKA} strokeDasharray="3 3" vertical={false} />
-                <XAxis dataKey="tyden" tick={{ fontSize: 10, fill: INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} interval={0} />
+              <ComposedChart data={dataTydny} barCategoryGap="22%" margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
+                <CartesianGrid stroke={MRIZKA} vertical={false} />
+                <XAxis dataKey="tyden" tick={{ fontSize: 10, fill: INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={6} />
                 <YAxis tick={{ fontSize: 11, fill: INK_TLUMENA }} axisLine={false} tickLine={false} width={38} />
-                <Tooltip {...stylTooltipu} formatter={(v: any) => [`${Number(v).toFixed(1)} hl`, 'Výstav']} labelFormatter={(l) => `Týden od ${l}`} />
-                <Bar dataKey="hl" fill={BARVA_LETOS} radius={[4, 4, 0, 0]} maxBarSize={26} />
-              </BarChart>
+                <Tooltip {...stylTooltipu} formatter={(v: any, n: any) => [`${Number(v).toFixed(1)} hl`, n]} labelFormatter={(l) => `Týden od ${l}`} />
+                {tydny.trend && <Legend {...legenda} />}
+                <Bar dataKey="hl" name="Výstav" fill={BARVA_LETOS} radius={[4, 4, 0, 0]} maxBarSize={MAX_SLOUPEC}>
+                  {dataTydny.map((d) => <Cell key={d.tyden} fillOpacity={d.bezi ? 0.45 : 1} />)}
+                  <LabelList dataKey="hl" content={popisekSloupcu(tydny.popisky, INK)} />
+                </Bar>
+                {tydny.trend && (
+                  <Line type="linear" dataKey="trend" name="Trend" stroke={INK} strokeWidth={2} strokeDasharray="6 4" dot={false} activeDot={false} connectNulls={false} isAnimationActive={false} legendType="plainline" />
+                )}
+              </ComposedChart>
             )}
           </ResponsiveContainer>
         </div>
+        {rezimGrafu === 'celkem' && (
+          <p className="text-udaj font-semibold text-neutral-500 mt-1">
+            Světlejší sloupec je týden, který ještě běží — do trendu se nepočítá.{tydny.trend ? ' Čárkovaná čára je trend.' : ''}
+          </p>
+        )}
+        <TabulkaObdobi
+          nadpis="Čísla po týdnech"
+          sloupec="Týden od"
+          radky={dataTydny.filter((d) => d.maData).map((d) => ({ popis: d.tyden, hodnota: d.hl, bezi: d.bezi }))}
+        />
       </section>
 
       {/* Přepínač období pro rozpady pod ním + posouvání šipkami.
@@ -759,12 +964,13 @@ export default function StatistikaVystav({
         ) : (
           <>
             <div
-              className="flex h-4 rounded-full overflow-hidden bg-neutral-100"
+              className="flex h-4 gap-[2px] rounded-full overflow-hidden"
               role="img"
               aria-label={`Sudy ${(sudyVsLahve.podilSudy * 100).toFixed(0)} %, lahve ${(sudyVsLahve.podilLahve * 100).toFixed(0)} %`}
             >
-              <div style={{ width: `${sudyVsLahve.podilSudy * 100}%`, backgroundColor: RADA_BAREV[0] }} />
-              <div style={{ width: `${sudyVsLahve.podilLahve * 100}%`, backgroundColor: RADA_BAREV[1] }} />
+              {/* Díl s nulou se nekreslí — po mezeře by z něj zbyl proužek, který nic neznamená. */}
+              {sudyVsLahve.podilSudy > 0 && <div style={{ flexGrow: sudyVsLahve.podilSudy, flexBasis: 0, backgroundColor: RADA_BAREV[0] }} />}
+              {sudyVsLahve.podilLahve > 0 && <div style={{ flexGrow: sudyVsLahve.podilLahve, flexBasis: 0, backgroundColor: RADA_BAREV[1] }} />}
             </div>
             <div className="grid grid-cols-2 gap-3 mt-3">
               <div>
@@ -808,7 +1014,7 @@ export default function StatistikaVystav({
         <section className="card p-3.5 sm:p-5">
           <Nadpis
             text="Obaly v číslech"
-            popis={`${popisVybraneho}${predchozi ? ` · změna proti období ${POPIS_PREDCHOZI[obdobi]}` : ''}`}
+            popis={`${popisVybraneho}${predchozi ? ` · změna proti období ${POPIS_PREDCHOZI[obdobi]}${srovnavaCast ? ' (jeho stejná část)' : ''}` : ''}`}
           />
           <div className="overflow-x-auto -mx-1 px-1">
             <table className="table-drzi-prvni-sloupec w-full text-sm">
@@ -992,6 +1198,7 @@ export default function StatistikaVystav({
                           mrizka={MRIZKA}
                           inkTlumena={INK_TLUMENA}
                           barvaOstatni={BARVA_LONI}
+                          barvaHlavni={BARVA_LETOS}
                         />
                       </div>
                     )}

@@ -524,6 +524,10 @@ const ODDILY: Oddil[] = [
     body: [
       { co: 'Statistika', jak: 'Výstav po pivech a obalech, grafy za zvolené období.' },
       {
+        co: 'Trend v grafech — roste, nebo klesá?',
+        jak: 'Nad grafem „Výstav po měsících“ i „Posledních 12 týdnů“ je věta „Trend: roste / klesá / drží se“ a o kolik hektolitrů za měsíc nebo týden; v grafu je to čárkovaná čára. Počítá se jen z ukončených období (u měsíců z posledních šesti) — sloupec období, které ještě běží, je světlejší a do trendu se nebere. Dlaždice nahoře srovnávají se stejnou částí předchozího období (pondělí až dnešek proti pondělí až témuž dni minulého týdne, 1.–2. v měsíci proti 1.–2. minulého měsíce, letošek proti loňsku ke stejnému dni), takže začátek týdne ani měsíce nevypadá jako propad. Pod grafem jde rozbalit „Čísla po měsících / po týdnech“ — hodnoty a změna proti předchozímu období.',
+      },
+      {
         co: 'Export do Excelu',
         jak: 'U každého listu je zaškrtávátko — dá se stáhnout jen KEG nebo jen Lahve. Záporné řádky (ruční opravy přepočtu) se ve výchozím stavu vynechávají.',
       },

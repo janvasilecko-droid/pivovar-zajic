@@ -3,7 +3,7 @@
 // Výpočty v lib/statistikaObchod.ts.
 import { useMemo } from 'react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BARVA_LETOS, MESICE_ZKR, Nadpis, Trend, barvyGrafu } from './StatistikaVystav';
+import { MESICE_ZKR, Nadpis, Trend, barvyGrafu } from './StatistikaVystav';
 import { kdoBrzyObjedna, mezirocniPodlePiv, odpisyPoMesicich } from '../lib/statistikaObchod';
 import { formatHl, hl, type Obal, type Pivo, type VyrobniRadek } from '../lib/statistika';
 
@@ -113,7 +113,7 @@ export default function StatistikaTrendy({ sudy, odpisy, obaly, piva, orders, dn
         <div className="h-[200px] -ml-3">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={grafOdpisu} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke={barvy.MRIZKA} strokeDasharray="3 3" vertical={false} />
+              <CartesianGrid stroke={barvy.MRIZKA} vertical={false} />
               <XAxis dataKey="popis" tick={{ fontSize: 10, fill: barvy.INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} interval={0} />
               <YAxis
                 tick={{ fontSize: 10, fill: barvy.INK_TLUMENA }} axisLine={false} tickLine={false} width={40}
@@ -131,7 +131,7 @@ export default function StatistikaTrendy({ sudy, odpisy, obaly, piva, orders, dn
                   return m ? `${MESICE_ZKR[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}` : '';
                 }}
               />
-              <Bar dataKey="hl" fill={BARVA_LETOS} radius={[3, 3, 0, 0]} maxBarSize={22} />
+              <Bar dataKey="hl" fill={barvy.HLAVNI} radius={[3, 3, 0, 0]} maxBarSize={22} />
             </BarChart>
           </ResponsiveContainer>
         </div>
