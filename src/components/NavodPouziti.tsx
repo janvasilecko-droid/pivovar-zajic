@@ -553,6 +553,10 @@ const ODDILY: Oddil[] = [
         jak: 'Nahoře graf „Vývoj piv“: hektolitry každého piva po měsících nebo týdnech (posledních 12), zvlášť sudy a zvlášť lahve. Klepnutím na piva vybereš až 4 a porovnáš je mezi sebou — barva u piva v tlačítku je jeho čára. U jednoho piva je i čárkovaná čára trendu a věta, jestli roste nebo klesá; pod grafem je tabulka všech piv s trendem.',
       },
       {
+        co: 'Statistika → Prodejna',
+        jak: 'Kolik, kdy a co se fasovalo do prodejny (Fasování → Prodejna): nahoře souhrn za 12 měsíců (litry, kusy, ve kolika dnech, průměr týdně, naposledy, jak často), graf po měsících nebo týdnech v litrech nebo kusech s trendem, nejvíc a nejmíň měsíc a dny v týdnu, piva, obaly, tabulka pivo × obal v kusech a měsíce podrobně (od nejnovějšího, s nejčastějším pivem). Data jsou v appce od července 2026; starší z tabulky na Disku přibudou, až bude nasdílená.',
+      },
+      {
         co: 'Statistika → Odběratelé',
         jak: 'Jeden odběratel podrobně: vybereš ho ze seznamu (seřazený podle odběru za 12 měsíců, hledá se i bez háčků). Ukáže kolik bral za 12 měsíců, průměr na objednávku, kdy naposledy a jak často bere, graf po měsících nebo týdnech s trendem (roste / klesá), ve kterém měsíci bral nejvíc a nejmíň, v které dny se mu nejčastěji vozí, v jakých sudech a lahvích bere a jaká piva. Počítá se den závozu, zrušené objednávky a limonády ne.',
       },

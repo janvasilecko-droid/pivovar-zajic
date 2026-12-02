@@ -21,6 +21,7 @@ import type { OpravaObjemu } from '../src/lib/opravaObjemu';
 import { StaceniBezTanku } from '../src/components/StaceniBezTanku';
 import StatistikaOdberatelu from '../src/components/StatistikaOdberatelu';
 import StatistikaPoPivech from '../src/components/StatistikaPoPivech';
+import StatistikaProdejny from '../src/components/StatistikaProdejny';
 import { KrokoveZadavani, PrepinacDne } from '../src/components/KrokoveZadavani';
 import { businessDateISO } from '../src/lib/businessDate';
 import CoStocitOkno from '../src/components/CoStocitOkno';
@@ -155,6 +156,8 @@ const OBRAZOVKY = {
   // Grafy výstavu nad bohatšími daty (rok a půl stáčení) — na pár řádcích
   // běžného náhledu není vidět trend ani to, jak se sloupce vejdou na telefon.
   vystavGrafy: { popis: 'Statistika → Výstav (grafy, rok a půl dat)', vykresli: () => <VystavGrafy /> },
+  // Statistika → Prodejna: kolik, kdy a co se fasovalo do obchodu (2. 12. 2026). Vymyšlené zápisy od července.
+  prodejnaStat: { popis: 'Statistika → Prodejna (fasování do obchodu)', vykresli: () => <NahledProdejny /> },
   // Po pivech s grafem vývoje piv v čase a mezi sebou (2. 12. 2026).
   poPivech: { popis: 'Statistika → Po pivech (graf vývoje piv)', vykresli: () => <PoPivechGrafy /> },
   importStaceni: {
@@ -191,6 +194,30 @@ function falesnyPosliExport() {
     if (telo.akce === 'zkouska') return odpoved({ ok: true, prijemci: [stav.odesilatel] });
     return odpoved(stav);
   };
+}
+
+function NahledProdejny() {
+  // Vymyšlené zápisy: od července dvakrát týdně (út a pá), kolem Vánoc víc.
+  const dnes = new Date();
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const zapisy: { entry_date: string; beer_id: string; package_id: string; quantity: number }[] = [];
+  const piva = ['b-12sv', 'b-11sv', 'b-10de', 'b-12tm'];
+  const obaly = ['p-lah1', 'p-lah15', 'p-lah05'];
+  const start = new Date(Date.UTC(dnes.getUTCFullYear(), 6, 1));
+  for (let d = new Date(start), i = 0; d <= dnes; d.setUTCDate(d.getUTCDate() + 1)) {
+    const den = d.getUTCDay();
+    if (den !== 2 && den !== 5) continue;
+    i += 1;
+    zapisy.push({ entry_date: iso(d), beer_id: piva[i % piva.length], package_id: obaly[i % obaly.length], quantity: 6 + (i % 5) * 2 + (d.getUTCMonth() >= 10 ? 4 : 0) });
+  }
+  const obalyNahled = [
+    { id: 'p-lah1', label: '1l', kind: 'bottle', volume_l: 1 },
+    { id: 'p-lah15', label: '1.5l', kind: 'bottle', volume_l: 1.5 },
+    { id: 'p-lah05', label: '0.5l', kind: 'bottle', volume_l: 0.5 },
+  ];
+  // Limonády jdou zvlášť (jen součet pod souhrnem).
+  const limonady = [{ entry_date: iso(new Date(Date.UTC(dnes.getUTCFullYear(), dnes.getUTCMonth(), 1))), beer_id: null, beer_name: 'Citron', package_id: 'p-lah05', quantity: 20 }];
+  return <div style={{ maxWidth: 760 }}><StatistikaProdejny zapisy={zapisy} limonady={limonady} obaly={obalyNahled} piva={data.beers as any} dnes={businessDateISO()} /></div>;
 }
 
 function PoPivechGrafy() {

@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Beer, fetchAllRows, Package, supabase, useRealtime } from '../lib/supabase';
 import { Kostra } from '../components/ui';
 
-import { Banknote, Beer as BeerIcon, Printer, Store, TrendingUp, Trophy, X } from 'lucide-react';
+import { Banknote, Beer as BeerIcon, Printer, ShoppingBag, Store, TrendingUp, Trophy, X } from 'lucide-react';
 import StatistikaTrzby from '../components/StatistikaTrzby';
 import StatistikaPoPivech from '../components/StatistikaPoPivech';
 import StatistikaOdberatelu from '../components/StatistikaOdberatelu';
+import StatistikaProdejny from '../components/StatistikaProdejny';
+import type { ZapisProdejny } from '../lib/statistikaProdejny';
 import StatistikaTanku from '../components/StatistikaTanku';
 import StatistikaMalychSudu from '../components/StatistikaMalychSudu';
 import type { StoceniStat, VyskrtnutyZaznam } from '../lib/poptavkaMalychSudu';
@@ -73,13 +75,14 @@ const POPIS_OBDOBI_ZEBRICEK: Record<Obdobi, string> = {
 // „Trasy" (historie a přehled tras, ZavozHistory) — přesunuto 27. 9. 2026
 // do Auto → Historie tras (screens/VehiclesTabbed.tsx): trasovky patří
 // k vozovému parku, ne k výrobním číslům.
-type Zalozka = 'vystav' | 'piva' | 'odberatele' | 'tanky' | 'sudy' | 'trzby' | 'stats';
-const ZALOZKY: Zalozka[] = ['vystav', 'piva', 'odberatele', 'tanky', 'sudy', 'trzby', 'stats'];
+type Zalozka = 'vystav' | 'piva' | 'odberatele' | 'prodejna' | 'tanky' | 'sudy' | 'trzby' | 'stats';
+const ZALOZKY: Zalozka[] = ['vystav', 'piva', 'odberatele', 'prodejna', 'tanky', 'sudy', 'trzby', 'stats'];
 
 const LISTA_ZALOZEK: (TabBarItem & { id: Zalozka })[] = [
   { id: 'vystav', label: 'Výstav', icon: TrendingUp, color: '#f59f00' },
   { id: 'piva', label: 'Po pivech', icon: BeerIcon, color: '#fab005' },
   { id: 'odberatele', label: 'Odběratelé', icon: Store, color: '#f783ac' },
+  { id: 'prodejna', label: 'Prodejna', icon: ShoppingBag, color: '#9775fa' },
   { id: 'tanky', label: 'Tanky', icon: IkonaSud, color: '#4dabf7' },
   { id: 'sudy', label: 'Malé sudy', icon: IkonaSud, color: '#ffa94d' },
   { id: 'trzby', label: 'Tržby', icon: Banknote, color: '#40c057' },
@@ -118,6 +121,10 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
   const [vyrobaLahve, setVyrobaLahve] = useState<VyrobniRadek[]>([]);
   const [vyrobaSudy, setVyrobaSudy] = useState<VyrobniRadek[]>([]);
   const [fasovaniStat, setFasovaniStat] = useState<VyrobniRadek[]>([]);
+  // 🛒 Fasování do prodejny (fasovani_private) a všechna piva i neaktivní — pro Statistika → Prodejna.
+  const [prodejnaStat, setProdejnaStat] = useState<ZapisProdejny[]>([]);
+  const [prodejnaLimonady, setProdejnaLimonady] = useState<ZapisProdejny[]>([]);
+  const [vsechnaPivaStat, setVsechnaPivaStat] = useState<{ id: string; name: string }[]>([]);
   const [odpisyStat, setOdpisyStat] = useState<VyrobniRadek[]>([]);
   const [objednavkyStat, setObjednavkyStat] = useState<any[]>([]);
   const [polozkyStat, setPolozkyStat] = useState<any[]>([]);
@@ -142,7 +149,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
   async function load(tiche = false) {
     const smiZapsat = zacniNacteni();
     if (!tiche) setLoading(true);
-    const [{ data: bt }, { data: kg }, { data: fa }, { data: wo }, { data: ak }, { data: oi }, { data: ord }, { data: b }, { data: vsechnaPiva }, { data: pk }, { data: cen }, vyskrtnuteDotaz] = await Promise.all([
+    const [{ data: bt }, { data: kg }, { data: fa }, { data: wo }, { data: ak }, { data: oi }, { data: ord }, { data: b }, { data: vsechnaPiva }, { data: pk }, { data: cen }, vyskrtnuteDotaz, { data: fp }] = await Promise.all([
       nactiSdilenouTabulku('bottling'),
       nactiSdilenouTabulku('kegging'),
       nactiSdilenouTabulku('fasovani'),
@@ -159,6 +166,8 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
       // 🛢️ Vyškrtnuté malé sudy (tlačítko „Vyškrtnout", 2. 12. 2026). Chyba =
       // tabulka ještě není (migrace neběžela) → statistika to řekne, nic nespadne.
       supabase.from('male_sudy_vyskrtnute').select('den,package_id,objem_l,kusu,place_name,beer_name'),
+      // 🛒 Fasování do prodejny — Statistika → Prodejna (2. 12. 2026).
+      nactiSdilenouTabulku('fasovani_private'),
     ]);
     // Mezitím mohlo začít novější načtení, nebo už obrazovka není vidět.
     if (!smiZapsat()) return;
@@ -171,6 +180,10 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
     setVyrobaLahve(bezLimonad((bt as VyrobniRadek[]) ?? [], idL));
     setVyrobaSudy(bezLimonad((kg as VyrobniRadek[]) ?? [], idL));
     setFasovaniStat(bezLimonad((fa as VyrobniRadek[]) ?? [], idL));
+    // Prodejna: limonády stejně zvlášť (do litrů piva nejdou, jen součet bokem).
+    setProdejnaStat(bezLimonad((fp as ZapisProdejny[]) ?? [], idL));
+    setProdejnaLimonady(jenLimonady((fp as ZapisProdejny[]) ?? [], idL));
+    setVsechnaPivaStat((vsechnaPiva as { id: string; name: string }[]) ?? []);
     setOdpisyStat(bezLimonad((wo as VyrobniRadek[]) ?? [], idL));
     setLimonadyLahve(jenLimonady((bt as VyrobniRadek[]) ?? [], idL));
     setLimonadySudy(jenLimonady((kg as VyrobniRadek[]) ?? [], idL));
@@ -346,7 +359,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
   // „když kliknu odečíst, vrací mě to vždycky nahoru." Vlastní zápis stránku
   // srovná kotvou (lib/drzPozici.ts), jenže 400 ms po něm dorazí realtime
   // událost o tomtéž zápisu a celou práci zahodí.
-  useRealtime(['bottling', 'kegging', 'fasovani', 'writeoffs', 'orders', 'order_items', 'akce', 'akce_items', 'beers', 'packages', 'price_list'], () => load(true));
+  useRealtime(['bottling', 'kegging', 'fasovani', 'fasovani_private', 'writeoffs', 'orders', 'order_items', 'akce', 'akce_items', 'beers', 'packages', 'price_list'], () => load(true));
 
   function toggleMonth(m: string) {
     setSelectedMonths((s) => s.includes(m) ? s.filter((x) => x !== m) : [...s, m].sort().reverse());
@@ -515,6 +528,11 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
       {/* 🏠 Jeden odběratel podrobně (components/StatistikaOdberatelu.tsx, 2. 12. 2026). */}
       {activeTab === 'odberatele' && (
         <StatistikaOdberatelu orders={objednavkyStat} orderItems={polozkyVystav} obaly={packages as any} piva={beers as any} dnes={todayISO()} />
+      )}
+
+      {/* 🛒 Prodejna: kolik, kdy a co se fasovalo do obchodu (components/StatistikaProdejny.tsx, 2. 12. 2026). */}
+      {activeTab === 'prodejna' && (
+        <StatistikaProdejny zapisy={prodejnaStat} limonady={prodejnaLimonady} obaly={packages as any} piva={vsechnaPivaStat} dnes={todayISO()} />
       )}
 
       {/* 🛢️ Statistika tanků (components/StatistikaTanku.tsx). */}
