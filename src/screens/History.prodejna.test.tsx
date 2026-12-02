@@ -12,7 +12,12 @@ vi.mock('../lib/sdilenaData', () => ({
 }));
 vi.mock('../lib/supabase', () => {
   const dotaz = (data: unknown[]) => {
-    const api: any = { eq: () => api, order: () => api, then: (ok: (v: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok) };
+    // eq filtruje doopravdy: aktivní piva (eq is_active) ≠ celý katalog.
+    const api: any = {
+      eq: (k: string, v: unknown) => dotaz(data.filter((r) => (r as Record<string, unknown>)[k] === v)),
+      order: () => api,
+      then: (ok: (v: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok),
+    };
     return api;
   };
   return {

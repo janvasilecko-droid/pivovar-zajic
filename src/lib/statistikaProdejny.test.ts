@@ -96,6 +96,10 @@ describe('prehledProdejny', () => {
     expect(p.mesice.every((m) => m.maData)).toBe(true);
     expect(p.mesicuBez).toBe(7); // leden–červen + září
     expect(p.litry12).toBe(82); // starý zápis je mimo 12 měsíců
+    // …ani do dní, piv a obalů za 12 měsíců.
+    expect(p.dnu12).toBe(7);
+    expect(p.piva[0]).toMatchObject({ nazev: '12° Světlá', kusu: 51 });
+    expect(p.obaly[0]).toMatchObject({ nazev: '1l', kusu: 33 });
     expect(p.roky).toEqual([{ rok: '2026', litry: 82, kusu: 60 }, { rok: '2025', litry: 1, kusu: 1 }]);
   });
 
