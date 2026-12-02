@@ -45,6 +45,7 @@ import { TapReservationModal } from '../components/TapReservationModal';
 import { createReminder, getLocalReminders } from '../lib/reminders';
 import { type AkceRow } from '../lib/inventoryHelper';
 import { chyba, oznam, potvrd, uspech } from '../lib/toast';
+import { popisVyskrtnuti, vyskrtniMaleSudy } from '../lib/vyskrtnuteSudy';
 
 import { IkonaVycep } from '../components/ikony';
 import { kartaOdberatele } from '../lib/kartaOdberatele';
@@ -1004,6 +1005,31 @@ export default function Orders({
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpenShareImport]);
+
+  // 🛢️ Vyškrtnutí malých sudů nad počet (2. 12. 2026, lib/vyskrtnuteSudy.ts):
+  // „Tlačítko Vyškrtnout od teď" — sníží objednávku a zapíše do statistiky,
+  // kolik sudů chybělo, protože nebyl prázdný obal.
+  async function vyskrtniNadPocet(o: Order, it: OrderItem, kusu: number) {
+    const obal = packages.find((p) => p.id === it.package_id);
+    const objemL = Number(obal?.volume_l ?? 0);
+    const naRadku = Number(it.quantity);
+    const den = o.delivery_date || o.order_date;
+    const kdy = den ? new Date(`${String(den).slice(0, 10)}T00:00:00`).toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' }) : '';
+    // Název piva z řádku, jinak z katalogu (do otázky i do statistiky).
+    const vstup = { order: o, item: { ...it, beer_name: it.beer_name ?? beers.find((b) => b.id === it.beer_id)?.name ?? null }, objemL, kusu };
+    if (!(await potvrd(
+      `Vyškrtnout ${popisVyskrtnuti(vstup)} z objednávky ${o.place_name ?? '?'}${kdy ? ` (${kdy})` : ''}?\n\n`
+      + 'Není prázdný sud. '
+      + (naRadku > kusu ? `Řádek se sníží z ${naRadku} na ${naRadku - kusu} ks` : 'Řádek se z objednávky smaže')
+      + ' a ve Statistice → Malé sudy se to započítá jako vyškrtnuté (kolik sudů chybělo).',
+      { titulek: 'Vyškrtnout — není prázdný sud', potvrdit: `Vyškrtnout ${kusu}×` },
+    ))) return;
+    const vysledek = await vyskrtniMaleSudy(vstup);
+    if (!vysledek.ok) { chyba(vysledek.chyba, { trvani: 15000 }); return; }
+    uspech(`Vyškrtnuto ${popisVyskrtnuti(vstup)} — ${o.place_name ?? ''}${vysledek.zbyva > 0 ? `, zbývá ${vysledek.zbyva} ks` : ', řádek smazán'}.`);
+    if (vysledek.varovani) oznam(vysledek.varovani);
+    void load(true);
+  }
 
   async function load(silent = false) {
     if (!silent && !orders.length) setLoading(true);
@@ -3175,21 +3201,39 @@ export default function Orders({
                 </div>
                 {/* Které objednávky ty sudy berou (30. 9. 2026: „to je blbost,
                     malé sudy byly přesně…") — ať je vidět, odkud číslo je. */}
-                <div className="text-xs">
+                {/* U objednávky, které sud chybí, je „Vyškrtnout" (2. 12. 2026). */}
+                <ul className="text-xs mt-0.5 space-y-1" data-testid="male-sudy-nad-pocet">
                   {orders
                     .flatMap((o) => (items[o.id] ?? [])
                       .filter((it) => it.package_id === x.package_id && maleSudy.poPolozce.has(it.id))
                       // Jen kusy, které berou prázdný sud — co pokryly
                       // započítané plné sudy skladem, se nevypisuje.
-                      .map((it) => ({ o, it, kusu: Number(it.quantity) - (maleSudy.poPolozce.get(it.id)?.zeSkladu ?? 0) }))
+                      .map((it) => ({ o, it, kusu: Number(it.quantity) - (maleSudy.poPolozce.get(it.id)?.zeSkladu ?? 0), nad: maleSudy.nadPoPolozce.get(it.id) ?? 0 }))
                       .filter((r) => r.kusu > 0))
-                    .map(({ o, kusu }) => `${o.place_name ?? '?'} ${new Date((o.delivery_date || o.order_date) + 'T00:00:00').toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })} ${kusu}×`)
-                    .join(' · ')}
-                </div>
+                    .map(({ o, it, kusu, nad }) => (
+                      <li key={it.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span>
+                          {o.place_name ?? '?'} {new Date((o.delivery_date || o.order_date) + 'T00:00:00').toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })}{' '}
+                          <span className="font-bold">{it.beer_name ?? beers.find((b) => b.id === it.beer_id)?.name ?? ''}</span> {kusu}×
+                          {nad > 0 && <span className="font-black"> — sud chybí pro {nad}</span>}
+                        </span>
+                        {nad > 0 && (
+                          <button
+                            type="button"
+                            className="btn-danger !min-h-[44px] !py-1 !px-2.5 !text-xs"
+                            title="Není prázdný sud: sníží objednávku a započítá se do Statistiky → Malé sudy jako vyškrtnuté"
+                            onClick={() => void vyskrtniNadPocet(o, it, nad)}
+                          >
+                            Vyškrtnout {nad}×
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                </ul>
               </div>
             );
           })}
-          <div className="text-xs">Položky nad počet jsou u objednávek označené červeně (nejdřív se sudy přidělí nejbližším dovozům).</div>
+          <div className="text-xs">Položky nad počet jsou u objednávek označené červeně (nejdřív se sudy přidělí nejbližším dovozům). Když prázdný sud opravdu není, klepni na „Vyškrtnout" — objednávka se sníží a ve statistice bude vidět, kolik sudů chybělo.</div>
         </div>
       )}
 

@@ -25,6 +25,8 @@ import StatistikaVystav from '../src/components/StatistikaVystav';
 import { bohatyVystav } from './mock/vystav';
 import ExportExcelScreen from '../src/screens/ExportExcelScreen';
 import InventoryScreen from '../src/screens/InventoryScreen';
+import Orders from '../src/screens/Orders';
+import { nastavTabulku } from './mock/supabase';
 import ImportStaceniLahviExcel from '../src/components/ImportStaceniLahviExcel';
 import ImportExcelScreen from '../src/screens/ImportExcelScreen';
 import * as data from './mock/data';
@@ -53,6 +55,11 @@ const OBRAZOVKY = {
   importExcel: { popis: 'Načíst z Excelu (rozcestník)', vykresli: () => <ImportExcelScreen /> },
   // Export s tlačítkem „Odeslat e-mailem" — edge funkce posli-export je tu
   // vymyšlená (viz falesnyPosliExport), nic se doopravdy neodesílá.
+  maleSudyNadPocet: {
+    popis: 'Objednávky — malé sudy nad počet a „Vyškrtnout"',
+    // Naklikané jsou jen 4 dvacítky, otevřené objednávky jich chtějí víc → červený rámeček s „Vyškrtnout".
+    vykresli: () => { nastavTabulku('male_sudy', [{ package_id: 'p-keg20', pocet: 4, updated_at: new Date().toISOString(), zapocitat_plne: false }]); return <Orders />; },
+  },
   inventura: { popis: 'Inventura (měsíc) — počítání v poli 58+17×12+2', vykresli: () => <InventoryScreen setPage={() => {}} /> },
   exportExcel: { popis: 'Export do Excelu (+ e-mailem)', vykresli: () => { falesnyPosliExport(); return <ExportExcelScreen />; } },
 } as const;

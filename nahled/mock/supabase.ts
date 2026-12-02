@@ -66,6 +66,14 @@ function beerJeTmave(beer: { beer_color?: string | null } | null | undefined): b
 export function beerText(beer: { beer_color?: string | null } | null | undefined): string {
   return beerJeTmave(beer) ? 'text-white' : 'text-[#451f10]';
 }
+/** Barva obalu (Objednávky) — v náhledu zjednodušeně podle velikosti sudu. */
+export function pkgBg(pkg: { volume_l?: number | null; kind?: string | null } | null | undefined): string {
+  if (!pkg) return '#F3F4F6';
+  const v = Number(pkg.volume_l ?? 0);
+  if (pkg.kind !== 'keg') return '#F3F4F6';
+  return v >= 45 ? '#1E3A8A' : v >= 28 ? '#D97706' : v >= 18 ? '#0D9488' : v >= 14 ? '#7C3AED' : '#E11D48';
+}
+
 export function beerInk(beer: { beer_color?: string | null } | null | undefined): string {
   return beerJeTmave(beer) ? '#ffffff' : '#0f172a';
 }
@@ -99,6 +107,11 @@ function ohlasZmenu(tabulka: string) {
 /** Co se v náhledu zapsalo — vypisuje se v pravém panelu stránky. */
 export type Zapis = { kdy: string; tabulka: string; operace: string; radku: number; popis: string };
 export const zapisy: Zapis[] = [];
+
+/** Data jen pro jednu obrazovku náhledu (např. počty malých sudů pro Objednávky). */
+export function nastavTabulku(tabulka: string, radky: Radek[]) {
+  db[tabulka] = radky.map((r) => ({ ...r }));
+}
 const posluchaci = new Set<() => void>();
 
 export function sledujZapisy(fn: () => void): () => void {
@@ -248,7 +261,12 @@ export const supabase = {
         // is not a function` — a vypadalo to jako chyba appky, ne náhledu.
         const vysledek = { data: pole, error: null };
         const odpoved: any = Promise.resolve(vysledek);
-        odpoved.select = () => Promise.resolve(vysledek);
+        // `.select('id').single()` — vyškrtnutí malých sudů si bere id jednoho záznamu.
+        odpoved.select = () => {
+          const vybrano: any = Promise.resolve(vysledek);
+          vybrano.single = () => Promise.resolve({ data: pole[0] ?? null, error: null });
+          return vybrano;
+        };
         return odpoved;
       },
 
