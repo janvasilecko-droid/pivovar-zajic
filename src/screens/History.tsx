@@ -7,6 +7,7 @@ import StatistikaTrzby from '../components/StatistikaTrzby';
 import StatistikaPoPivech from '../components/StatistikaPoPivech';
 import StatistikaTanku from '../components/StatistikaTanku';
 import StatistikaMalychSudu from '../components/StatistikaMalychSudu';
+import type { StoceniStat, VyskrtnutyZaznam } from '../lib/poptavkaMalychSudu';
 import StatistikaTrendy from '../components/StatistikaTrendy';
 import type { CenaPolozky } from '../lib/hodnotaObjednavky';
 import { TabBar, type TabBarItem } from '../components/TabBar';
@@ -118,6 +119,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
   const [odpisyStat, setOdpisyStat] = useState<VyrobniRadek[]>([]);
   const [objednavkyStat, setObjednavkyStat] = useState<any[]>([]);
   const [polozkyStat, setPolozkyStat] = useState<any[]>([]);
+  const [vyskrtnuteSudy, setVyskrtnuteSudy] = useState<VyskrtnutyZaznam[] | null>(null);
   const [obdobiStat, setObdobiStat] = useState<Obdobi>('mesic');
   const [packages, setPackages] = useState<Package[]>([]);
   const [cenik, setCenik] = useState<CenaPolozky[]>([]);
@@ -138,7 +140,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
   async function load(tiche = false) {
     const smiZapsat = zacniNacteni();
     if (!tiche) setLoading(true);
-    const [{ data: bt }, { data: kg }, { data: fa }, { data: wo }, { data: ak }, { data: oi }, { data: ord }, { data: b }, { data: vsechnaPiva }, { data: pk }, { data: cen }] = await Promise.all([
+    const [{ data: bt }, { data: kg }, { data: fa }, { data: wo }, { data: ak }, { data: oi }, { data: ord }, { data: b }, { data: vsechnaPiva }, { data: pk }, { data: cen }, vyskrtnuteDotaz] = await Promise.all([
       nactiSdilenouTabulku('bottling'),
       nactiSdilenouTabulku('kegging'),
       nactiSdilenouTabulku('fasovani'),
@@ -152,6 +154,9 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
       supabase.from('packages').select('*').order('sort_order'),
       // Ceník pro záložku Tržby — stejný výběr jako v Objednávkách.
       fetchAllRows('price_list', 'beer_id,package_id,price_per_unit,currency,valid_from,valid_to'),
+      // 🛢️ Vyškrtnuté malé sudy (tlačítko „Vyškrtnout", 2. 12. 2026). Chyba =
+      // tabulka ještě není (migrace neběžela) → statistika to řekne, nic nespadne.
+      supabase.from('male_sudy_vyskrtnute').select('den,package_id,objem_l,kusu,place_name,beer_name'),
     ]);
     // Mezitím mohlo začít novější načtení, nebo už obrazovka není vidět.
     if (!smiZapsat()) return;
@@ -168,6 +173,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
     setLimonadyLahve(jenLimonady((bt as VyrobniRadek[]) ?? [], idL));
     setLimonadySudy(jenLimonady((kg as VyrobniRadek[]) ?? [], idL));
     setObjednavkyStat((ord as any[]) ?? []);
+    setVyskrtnuteSudy(vyskrtnuteDotaz.error ? null : ((vyskrtnuteDotaz.data as VyskrtnutyZaznam[]) ?? []));
     setPolozkyStat((oi as any[]) ?? []);
     setPackages((pk as Package[]) ?? []);
     setCenik((cen as CenaPolozky[]) ?? []);
@@ -509,7 +515,12 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
 
       {/* 🛢️ Malé sudy: kolik, s čím a pro koho (components/StatistikaMalychSudu.tsx). */}
       {activeTab === 'sudy' && (
-        <StatistikaMalychSudu orders={objednavkyStat} orderItems={polozkyStat} obaly={packages as any} piva={beers as any} dnes={todayISO()} />
+        <StatistikaMalychSudu
+          orders={objednavkyStat} orderItems={polozkyStat} obaly={packages as any} piva={beers as any} dnes={todayISO()}
+          // Stočeno: všechny malé sudy i s limonádou — obal je obal (2. 12. 2026).
+          stoceni={[...vyrobaSudy, ...limonadySudy] as StoceniStat[]}
+          vyskrtnute={vyskrtnuteSudy}
+        />
       )}
 
       {/* 💰 Tržby podle ceníku (components/StatistikaTrzby.tsx). */}

@@ -41,11 +41,12 @@ describe('Statistika malých sudů', () => {
     expect(screen.getByTestId('sudy-vlastni').textContent).toBe('vlastní sudy · 80 l');
     expect(screen.queryByText(/4 ks/)).toBeNull();                                // DaD není v počtu sudů
     expect(screen.getByTestId('sudy-vlastni-poznamka').textContent).toMatch(/jejich sudy ne/);
-    // Dlaždice nahoře: Sudů 3 a Zavezeno 3 (jen Radek), Litrů 140 (všechno).
+    // Dlaždice nahoře (od 2. 12. 2026 Objednáno / Stočeno / Odesláno): Objednáno 3 a Odesláno 3 (jen Radek),
+    // litry pod Objednáno 140 (všechno — i pivo v sudech DaD).
     const dlazdice = (popisek: string) => screen.getAllByText(popisek).find((e) => e.tagName === 'DIV')?.nextElementSibling?.textContent;
-    expect(dlazdice('Sudů')).toBe('3');
-    expect(dlazdice('Zavezeno')).toBe('3');
-    expect(dlazdice('Litrů')).toBe('140');
+    expect(dlazdice('Objednáno')).toBe('3');
+    expect(dlazdice('Odesláno')).toBe('3');
+    expect(screen.getByText('140 l')).toBeTruthy();
   });
   it('období jen s Duck and Dog: žádné „prázdné“ hlášení, ukáže litry', () => {
     render(

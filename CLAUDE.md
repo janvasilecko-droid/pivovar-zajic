@@ -137,6 +137,16 @@
 - Ostré odeslání přes Gmail se odsud ověřit nedá (bez přihlašovacích údajů); rozhovor je ověřený testy a 2. 12. naostro
   proti zkušebnímu SMTP serveru s TLS (příloha dorazila bajt po bajtu, název s háčky se přečetl správně).
 
+## Vyškrtnuté malé sudy (nebyl prázdný obal)
+- Majitel 2. 12. 2026 chtěl ve Statistice → Malé sudy vidět vyškrtnuté (nebyl prázdný sud, typicky Radek nebo Maneo)
+  a červeně zrušené — „kolik jich mohlo být objednaných, kdybychom měli malých obalů víc". Do té doby se vyškrtnutí
+  nikde neukládalo (prověřeno: audit_log prázdný, porovnání zpráva × objednávka mísí opravy čtení — nepočítat, hádání).
+  Na otázku „jak" odpověděl: „Tlačítko Vyškrtnout od teď".
+- Tlačítko je v Objednávkách v červeném rámečku malých sudů nad počet (`vyskrtniNadPocet` v `src/screens/Orders.tsx`,
+  `src/lib/vyskrtnuteSudy.ts`): nejdřív záznam do `male_sudy_vyskrtnute` (migrace 20261231510000), pak snížení řádku
+  stejnou cestou jako ruční úprava (UPDATE + `reconcile_zavoz_deduction_for_item`); když snížení selže, záznam se smaže.
+  Statistika: `src/lib/poptavkaMalychSudu.ts` (stočeno bez sudů odběratele, vyškrtnuto, zrušeno = storno).
+
 ## Počítání v poli inventury
 - Majitel 2. 12. 2026: „u 12 sv 1 l 58 a na druhým místě 17x12 plus 2… ať nemusím na kalkulačku". Pole „Napočítáno"
   / „Inventura" (Úprava skladu, měsíční Inventura, inventura obchodu) je `src/components/PoleSVypoctem.tsx`: číslo jako
