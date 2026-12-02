@@ -6,11 +6,15 @@
 // Nic se tu nedomýšlí: dokud appka tvar souboru nezná, karta řekne, co
 // pro import ještě potřebuje, místo aby tvářila funkčnost, která není.
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { FileSpreadsheet, type LucideIcon } from 'lucide-react';
+import { BarChart3, FileSpreadsheet, type LucideIcon } from 'lucide-react';
 import { Beer, Package, supabase } from '../lib/supabase';
 import { oznam } from '../lib/toast';
+import { useAuth } from '../lib/auth';
+import { isAdminEmail } from '../lib/config';
 
 const ImportStaceniLahviExcel = lazy(() => import('../components/ImportStaceniLahviExcel'));
+// 📚 Starší data z tabulek do statistik (do 30. 6. 2026) — jen správce (2. 12. 2026).
+const ArchivTabulekNahrani = lazy(() => import('../components/ArchivTabulekNahrani'));
 
 type SouborExcelu = {
   id: string;
@@ -61,6 +65,10 @@ function Karta({ ikona: Ikona, soubor, onOtevrit }: { ikona: LucideIcon; soubor:
 
 export default function ImportExcelScreen() {
   const [otevrenoStaceniLahvi, setOtevrenoStaceniLahvi] = useState(false);
+  const [otevrenArchiv, setOtevrenArchiv] = useState(false);
+  const { profile, user } = useAuth();
+  // Kartu vidí správce; databáze nahrání pustí stejně jen roli „admin".
+  const jeSpravce = profile?.role === 'admin' || isAdminEmail(user?.email);
   const [beers, setBeers] = useState<Beer[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
 
@@ -89,6 +97,24 @@ export default function ImportExcelScreen() {
         Excelové sešity, do kterých kolega zapisuje mimo appku — appka je umí nahrát a zapsat, každý svým vlastním importem.
       </p>
 
+      {jeSpravce && (
+        <section className="rounded-xl border-2 border-amber-300 bg-amber-50/40 p-3 sm:p-4 space-y-3" data-testid="karta-archiv">
+          <div className="flex items-start gap-2">
+            <BarChart3 className="w-5 h-5 mt-0.5 text-amber-700 shrink-0" aria-hidden />
+            <div className="min-w-0 flex-1">
+              <h2 className="font-bold text-neutral-900">Starší data do statistik (do 30. 6. 2026)</h2>
+              <p className="text-xs text-neutral-600">
+                Stáčení KEG, Řezání, Stáčení lahví, Fasování prodejna a Výdej objednávek z Disku — jen do statistik a grafů,
+                do provozních dat se nic nezapíše. Od července jsou data v appce.
+              </p>
+            </div>
+          </div>
+          <button type="button" onClick={() => setOtevrenArchiv(true)} className="btn-primary w-full min-h-[44px]">
+            Nahrát tabulky
+          </button>
+        </section>
+      )}
+
       <div className="grid gap-3 sm:grid-cols-2">
         {SOUBORY.map((s) => (
           <Karta key={s.id} ikona={FileSpreadsheet} soubor={s} onOtevrit={() => otevri(s)} />
@@ -96,6 +122,7 @@ export default function ImportExcelScreen() {
       </div>
 
       <Suspense fallback={null}>
+        {otevrenArchiv && <ArchivTabulekNahrani open={otevrenArchiv} onClose={() => setOtevrenArchiv(false)} />}
         {otevrenoStaceniLahvi && (
           <ImportStaceniLahviExcel
             open={otevrenoStaceniLahvi}
