@@ -9,14 +9,15 @@
 // z jiného důvodu (nebyl zahájený tank, doplněk z inventury „bez tanku").
 // Přiřazení zapíše tank k řádku stáčení a odečte litry z tanku.
 import { useMemo, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { Beer, CellarTank, Package } from '../lib/supabase';
 import { supabase } from '../lib/supabase';
 import { chyba, oznam, potvrd } from '../lib/toast';
-import { businessDateISO, posunDen } from '../lib/businessDate';
+import { businessDateISO } from '../lib/businessDate';
 import { EmptyState } from './ui';
 import { jeJantar, pivaJantaru, pivoZdrojovehoTanku, rozdelJantar } from '../lib/jantar';
 import { odectiTmavouJantaru } from '../lib/jantarZapis';
-import { cekaNaTank, tankRadku } from '../lib/tankUZapisu';
+import { cekaNaTank, obdobiBezTanku, tankRadku } from '../lib/tankUZapisu';
 import { SKLEP_OD } from '../lib/sklepOd';
 
 export type RadekStaceni = {
@@ -30,8 +31,7 @@ export type RadekStaceni = {
   cellar_tank_id: string | null;
 };
 
-/** Jak daleko do minulosti se nepřiřazené stáčení ukazuje. */
-const DNU_ZPET = 60;
+const datum = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('cs-CZ');
 
 export function StaceniBezTanku({ kegging, tanks, beers, packages, onZmena }: {
   kegging: RadekStaceni[];
@@ -42,11 +42,12 @@ export function StaceniBezTanku({ kegging, tanks, beers, packages, onZmena }: {
 }) {
   const [vybrano, setVybrano] = useState<Record<string, string>>({});
   const [uklada, setUklada] = useState<string | null>(null);
+  const [ukazStarsi, setUkazStarsi] = useState(false);
 
-  // Ne dřív než nový začátek sklepa (lib/sklepOd.ts): zářijové stáčení
-  // k vyprázdněným tankům přiřazovat nejde.
-  const odPred = posunDen(businessDateISO(), -DNU_ZPET);
-  const od = odPred > SKLEP_OD ? odPred : SKLEP_OD;
+  // Rovnou jen tento a minulý měsíc, starší pod „Starší" (2. 12. 2026,
+  // lib/tankUZapisu.ts obdobiBezTanku). Ne dřív než nový začátek sklepa
+  // (lib/sklepOd.ts): zářijové stáčení k vyprázdněným tankům přiřazovat nejde.
+  const { od, nedavneOd } = obdobiBezTanku(businessDateISO(), SKLEP_OD);
   // Limonády (Citron, Grep…) tank nemají (16. 10. 2026) — na přiřazení nečekají.
   const radky = useMemo(
     () => kegging
@@ -54,6 +55,8 @@ export function StaceniBezTanku({ kegging, tanks, beers, packages, onZmena }: {
       .sort((a, b) => b.entry_date.localeCompare(a.entry_date)),
     [kegging, od, beers],
   );
+  const nedavne = radky.filter((r) => r.entry_date >= nedavneOd);
+  const starsi = radky.filter((r) => r.entry_date < nedavneOd);
 
   const litry = (r: RadekStaceni) =>
     Number(r.quantity || 0) * Number(packages.find((p) => p.id === r.package_id)?.volume_l || 0);
@@ -113,50 +116,73 @@ export function StaceniBezTanku({ kegging, tanks, beers, packages, onZmena }: {
   }
 
   if (radky.length === 0) {
-    return <EmptyState text={`Žádné stáčení bez tanku za posledních ${DNU_ZPET} dní.`} />;
+    return <EmptyState text="Žádné stáčení nečeká na přiřazení k tanku." />;
+  }
+
+  function radek(r: RadekStaceni) {
+    const pivo = r.beer_name ?? beers.find((b) => b.id === r.beer_id)?.name ?? 'Pivo';
+    const tanky = moznosti(r);
+    return (
+      <div key={r.id} className="card p-3 flex flex-wrap items-center gap-2">
+        <div className="flex-1 min-w-[12rem]">
+          <div className="font-bold text-primary-900">{pivo} · {r.package_label ?? ''} × {r.quantity}</div>
+          <div className="text-xs text-primary-500">
+            {datum(r.entry_date)} · {Math.round(litry(r))} l
+          </div>
+        </div>
+        {tanks.length === 0 || tanky.length === 0 ? (
+          <span className="text-xs text-primary-500">Toto pivo teď není v žádném tanku.</span>
+        ) : (
+          <>
+            <select
+              className="input !w-auto"
+              aria-label="Tank, ze kterého se stáčelo"
+              value={vybrano[r.id] ?? tanky[0].id}
+              onChange={(e) => setVybrano((v) => ({ ...v, [r.id]: e.target.value }))}
+            >
+              {tanky.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.label} — {t.current_beer_name ?? 'bez piva'} ({Math.round(Number(t.current_volume_l))} l)
+                </option>
+              ))}
+            </select>
+            <button type="button" className="btn-primary !rounded" disabled={uklada === r.id} onClick={() => priradit(r)}>
+              {uklada === r.id ? 'Ukládám…' : 'Přiřadit'}
+            </button>
+          </>
+        )}
+      </div>
+    );
   }
 
   return (
     <div className="space-y-3">
       <p className="text-sm text-primary-600">
         Stáčení, u kterého se z žádného tanku neodečetlo — typicky proto, že by tank přečerpalo.
-        Vyber tank, ze kterého se opravdu stáčelo, a přiřaď. Ukazuje se posledních {DNU_ZPET} dní.
+        Vyber tank, ze kterého se opravdu stáčelo, a přiřaď. Ukazuje se tento a minulý měsíc (od {datum(nedavneOd)})
+        {starsi.length > 0 ? ', starší zápisy jsou pod tlačítkem Starší.' : '.'}
       </p>
-      {radky.map((r) => {
-        const pivo = r.beer_name ?? beers.find((b) => b.id === r.beer_id)?.name ?? 'Pivo';
-        const tanky = moznosti(r);
-        return (
-          <div key={r.id} className="card p-3 flex flex-wrap items-center gap-2">
-            <div className="flex-1 min-w-[12rem]">
-              <div className="font-bold text-primary-900">{pivo} · {r.package_label ?? ''} × {r.quantity}</div>
-              <div className="text-xs text-primary-500">
-                {new Date(r.entry_date + 'T00:00:00').toLocaleDateString('cs-CZ')} · {Math.round(litry(r))} l
-              </div>
-            </div>
-            {tanks.length === 0 || tanky.length === 0 ? (
-              <span className="text-xs text-primary-500">Toto pivo teď není v žádném tanku.</span>
-            ) : (
-              <>
-                <select
-                  className="input !w-auto"
-                  aria-label="Tank, ze kterého se stáčelo"
-                  value={vybrano[r.id] ?? tanky[0].id}
-                  onChange={(e) => setVybrano((v) => ({ ...v, [r.id]: e.target.value }))}
-                >
-                  {tanky.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.label} — {t.current_beer_name ?? 'bez piva'} ({Math.round(Number(t.current_volume_l))} l)
-                    </option>
-                  ))}
-                </select>
-                <button type="button" className="btn-primary !rounded" disabled={uklada === r.id} onClick={() => priradit(r)}>
-                  {uklada === r.id ? 'Ukládám…' : 'Přiřadit'}
-                </button>
-              </>
-            )}
-          </div>
-        );
-      })}
+      {nedavne.length === 0 && (
+        <p className="text-sm font-semibold text-primary-700" data-testid="bez-tanku-nedavne-nic">
+          Za tento a minulý měsíc nic nečeká.
+        </p>
+      )}
+      {nedavne.map(radek)}
+      {starsi.length > 0 && (
+        <>
+          <button
+            type="button"
+            className="btn-ghost"
+            aria-expanded={ukazStarsi}
+            onClick={() => setUkazStarsi((u) => !u)}
+            data-testid="bez-tanku-starsi"
+          >
+            {ukazStarsi ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            {ukazStarsi ? `Skrýt starší (${starsi.length})` : `Starší (${starsi.length})`}
+          </button>
+          {ukazStarsi && starsi.map(radek)}
+        </>
+      )}
     </div>
   );
 }

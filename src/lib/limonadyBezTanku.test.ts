@@ -16,6 +16,13 @@ describe('počet stáčení bez tanku ve Sklepě', () => {
     expect(pocet).not.toMatch(/!r\.cellar_tank_id/);
   });
 
+  // 2. 12. 2026: na záložce je rovnou jen tento a minulý měsíc, starší pod
+  // „Starší" — číslo na záložce počítá stejné období, ne celé od začátku sklepa.
+  it('počítá jen tento a minulý měsíc (stejné období jako seznam rovnou)', () => {
+    expect(pocet).toContain('obdobiBezTanku(businessDateISO(), SKLEP_OD)');
+    expect(pocet).toContain('cekaNaTank(r, nedavneOd,');
+  });
+
   it('jména piv z katalogu dává cekaNaTank k dispozici (zápis bez jména piva)', () => {
     expect(pocet).toMatch(/beers\.find\(\(b\) => b\.id === id\)\?\.name/);
     expect(pocet).toMatch(/\[kegging, beers\]/);
@@ -26,6 +33,7 @@ describe('seznam stáčení bez tanku', () => {
   it('řídí se stejnou funkcí jako číslo ve Sklepě', () => {
     const seznam = zdroj('../components/StaceniBezTanku.tsx');
     expect(seznam).toContain('cekaNaTank(r, od,');
+    expect(seznam).toContain('obdobiBezTanku(businessDateISO(), SKLEP_OD)');
     expect(seznam).not.toMatch(/!r\.cellar_tank_id && r\.beer_id/);
   });
 });

@@ -24,6 +24,7 @@ export type PopisDne = {
 };
 
 const DNY = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
+const DNY_KRATCE = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
 const DEN_MS = 86400000;
 
 /** Půlnoc dne v UTC — počítá se v UTC, ať rozdíl dnů nerozhodí změna času. */
@@ -57,6 +58,20 @@ export function popisDne(den: string | null | undefined, dnes: string): PopisDne
     text,
     kdy: kdyToBylo(dniZpet),
   };
+}
+
+/**
+ * Krátce na tlačítko: „út 1. 12." (rok jen tehdy, když je jiný než letošní).
+ * Tlačítko „Jiné" ve stáčení (2. 12. 2026) nemá místo na celé jméno dne.
+ * Neplatné datum vrací `null`.
+ */
+export function kratkyPopisDne(den: string | null | undefined, dnes: string): string | null {
+  const d = platnyDen(den);
+  const dnesek = platnyDen(dnes);
+  if (!d || !dnesek) return null;
+  const cas = new Date(`${d}T00:00:00Z`);
+  const rok = d.slice(0, 4);
+  return `${DNY_KRATCE[cas.getUTCDay()]} ${cas.getUTCDate()}. ${cas.getUTCMonth() + 1}.${rok !== dnesek.slice(0, 4) ? ` ${Number(rok)}` : ''}`;
 }
 
 /**

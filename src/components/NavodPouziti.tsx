@@ -222,6 +222,10 @@ const ODDILY: Oddil[] = [
         jak: 'Vyber pivo dlaždicí, obal a počet kusů. Uložit. Před prvním stáčením dne se prokliká Příprava (Checklist) — zapíše se do sanitačního deníku.',
       },
       {
+        co: 'Zápis na jiný den („Jiné“)',
+        jak: 'V okně s počtem sudů je nahoře řádek dní. Dny (Po, Út…) jen přepínají, pro který den závozu se ukazuje Objednáno / Chybí. Tlačítko „Jiné“ otevře kalendář a změní DATUM ZÁPISU — třeba když stáčení zapisuješ zpětně. Jiný den než dnešek svítí žlutě (zpětně) nebo červeně (dopředu) a tlačítko „Dnes“ ho vrátí. Stejně ve stáčení lahví.',
+      },
+      {
         co: 'Limonády (Citron, Grep…)',
         jak: 'Limonáda nemá tank. Stáčí se bez něj, do skladu se zapíše normálně a appka ji nikde nehlásí jako „Stáčení bez tanku“ (ani v Auditu, ani ve Sklepě).',
       },
@@ -279,6 +283,7 @@ const ODDILY: Oddil[] = [
         jak: 'Každý den má svůj pás („Pondělí 12. 10.“, vpravo kusy a litry za celý den) a pod ním tabulku jako v exportu do Excelu: řádek je jedno stáčení, sloupce jsou Z sudů (50, 30, 20, 15, 10 l) a Stočeno lahví (1,5, 1,0, 0,5, 0,33 l). Pod řádkem je vidět, kolik se stočilo z kolika litrů a jaká je výtrata — červená, když nevychází (záporná nebo moc vysoká). Číslo v buňce se přepíše: klepni, napiš, Enter. Prázdné políčko nebo nula záznam smaže (s „Vrátit zpět“). Číslo napsané do jiné velikosti sudu sudy do té velikosti přesune; druhý sud jiné velikosti je „Další sud“ v podrobnostech. Klepnutí na název piva otevře podrobnosti: záznamy (− / +, tužka, křížek), změnu dne a piva a smazání celého řádku. Na telefonu jsou vidět jen použité sloupce, ostatní po „Všechny sloupce“. Řádek, kde chybí velikost sudu, svítí červeně — velikost doplníš klepnutím do sloupce té správné. Filtry piva a obalu jsou na telefonu pod tlačítkem „Filtry“.',
       },
       { co: 'Plán po dnech', jak: 'Tatáž tabule „Co stočit na který den“ včetně rozpadu po obalech.' },
+      { co: 'Zápis na jiný den („Jiné“)', jak: 'Jako u sudů: „Jiné“ v řádku dní otevře kalendář a změní datum zápisu; dny vedle přepínají jen plán.' },
       {
         co: 'Sklo, etikety, podtácky',
         jak: 'Vlastní záložka na obalový materiál: nákupy a spotřeba. Korunky a PET víčka se odečítají zvlášť — jedna zavřená lahev = jedna závěrka.',
@@ -501,6 +506,10 @@ const ODDILY: Oddil[] = [
       {
         co: 'Sklep a tanky',
         jak: 'Kvasné tanky na spilce a ležácké tanky, průběh kvašení a varné listy. U tanku je vidět, na kolik sudů zbývající objem vyjde.',
+      },
+      {
+        co: 'Sklep → Stáčení bez tanku',
+        jak: 'Stáčení, u kterého se z žádného tanku neodečetlo (typicky by tank přečerpalo). Vybereš tank a „Přiřadit“. Rovnou je vidět jen tento a minulý měsíc a číslo na záložce počítá jen je; starší zápisy jsou pod tlačítkem „Starší (počet)“.',
       },
       {
         co: 'Inventura',
