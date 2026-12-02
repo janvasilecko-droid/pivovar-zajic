@@ -157,7 +157,8 @@ export default function StatistikaProdejny({ zapisy, limonady = [], obaly, piva,
             <Prepinac volby={[['litry', 'Litry'], ['kusy', 'Kusy']] as const} vybrano={miera} onZmena={setMiera} />
           </div>
         </div>
-        <TrendVeta trend={graf.trend} slova={pohled === 'mesice' ? SLOVA_MESICE : SLOVA_TYDNY} />
+        {/* Prodejna je v litrech (nebo kusech), ne v hl jako Výstav. */}
+        <TrendVeta trend={graf.trend} slova={pohled === 'mesice' ? SLOVA_MESICE : SLOVA_TYDNY} jednotka={jednotka} />
         <div className="h-[200px] sm:h-[240px] -ml-3">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={graf.radky} barCategoryGap="22%" margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
@@ -316,9 +317,9 @@ export default function StatistikaProdejny({ zapisy, limonady = [], obaly, piva,
             <thead>
               <tr className="text-udaj font-black uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
                 <th scope="col" className="text-left py-2">Měsíc</th>
-                <th scope="col" className="text-right py-2">Litrů</th>
-                <th scope="col" className="text-right py-2">Kusů</th>
-                <th scope="col" className="text-right py-2">Dní</th>
+                <th scope="col" className="text-right py-2 pl-2">Litrů</th>
+                <th scope="col" className="text-right py-2 pl-2">Kusů</th>
+                <th scope="col" className="text-right py-2 pl-2">Dní</th>
                 <th scope="col" className="text-left py-2 pl-3">Nejvíc</th>
               </tr>
             </thead>
@@ -326,9 +327,9 @@ export default function StatistikaProdejny({ zapisy, limonady = [], obaly, piva,
               {mesiceSDaty.map((m) => (
                 <tr key={m.klic} className="border-b border-neutral-100 last:border-0">
                   <td className="py-2 font-bold text-neutral-900 whitespace-nowrap">{popisMesice(m.klic)}{m.bezi ? ' (běží)' : ''}</td>
-                  <td className="text-right tabular-nums font-black text-neutral-900">{cz(m.litry, 1)}</td>
-                  <td className="text-right tabular-nums text-neutral-700">{cz(m.kusu)}</td>
-                  <td className="text-right tabular-nums text-neutral-700">{m.dnu}</td>
+                  <td className="text-right tabular-nums font-black text-neutral-900 pl-2">{cz(m.litry, 1)}</td>
+                  <td className="text-right tabular-nums text-neutral-700 pl-2">{cz(m.kusu)}</td>
+                  <td className="text-right tabular-nums text-neutral-700 pl-2">{m.dnu}</td>
                   <td className="py-2 pl-3 text-neutral-700 truncate max-w-[9rem]">{m.nejPivo ?? '—'}</td>
                 </tr>
               ))}

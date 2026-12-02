@@ -47,10 +47,13 @@ describe('StatistikaProdejny', () => {
     vykresli();
     const graf = screen.getByTestId('prodejna-graf');
     expect(within(graf).getByTestId('trend-veta').getAttribute('data-smer')).toBe('roste');
+    // Prodejna je v litrech, ne v hl jako Výstav (10, 20, 30, 40, 50 l → přibývá 10 l, průměr 30 l).
+    expect(within(graf).getByTestId('trend-veta').textContent).toContain('přibývá v průměru 10 l měsíčně (průměr je 30 l měsíčně)');
     const radky = () => within(within(graf).getByTestId('tabulka-obdobi')).getAllByRole('row').slice(1).map((r) => r.cells[0].textContent + ' ' + r.cells[1].textContent);
     expect(within(within(graf).getByTestId('tabulka-obdobi')).getByRole('columnheader', { name: 'l' })).toBeTruthy();
     expect(radky()).toEqual(['čvc 26 10', 'srp 26 20', 'zář 26 30', 'říj 26 40', 'lis 26 50', 'pro 26 4']);
     fireEvent.click(within(graf).getByRole('button', { name: 'Kusy' }));
+    expect(within(graf).getByTestId('trend-veta').textContent).toMatch(/ ks měsíčně/);
     expect(radky()).toEqual(['čvc 26 10', 'srp 26 20', 'zář 26 20', 'říj 26 80', 'lis 26 50', 'pro 26 4']);
     expect(within(within(graf).getByTestId('tabulka-obdobi')).getByRole('columnheader', { name: 'ks' })).toBeTruthy();
     fireEvent.click(within(graf).getByRole('button', { name: 'Týdny' }));

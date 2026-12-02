@@ -215,7 +215,9 @@ function NahledProdejny() {
     { id: 'p-lah15', label: '1.5l', kind: 'bottle', volume_l: 1.5 },
     { id: 'p-lah05', label: '0.5l', kind: 'bottle', volume_l: 0.5 },
   ];
-  return <div style={{ maxWidth: 760 }}><StatistikaProdejny zapisy={zapisy} obaly={obalyNahled} piva={data.beers as any} dnes={businessDateISO()} /></div>;
+  // Limonády jdou zvlášť (jen součet pod souhrnem).
+  const limonady = [{ entry_date: iso(new Date(Date.UTC(dnes.getUTCFullYear(), dnes.getUTCMonth(), 1))), beer_id: null, beer_name: 'Citron', package_id: 'p-lah05', quantity: 20 }];
+  return <div style={{ maxWidth: 760 }}><StatistikaProdejny zapisy={zapisy} limonady={limonady} obaly={obalyNahled} piva={data.beers as any} dnes={businessDateISO()} /></div>;
 }
 
 function PoPivechGrafy() {
