@@ -13,15 +13,15 @@ import { PivoVTanku } from '../components/PivoVTanku';
 import { chyba, oznam, potvrd } from '../lib/toast';
 import { usePosledniNacteni, prvniChyba } from '../lib/nacitani';
 import { IkonaSud } from '../components/ikony';
-import { businessDateISO, posunDen } from '../lib/businessDate';
+import { businessDateISO } from '../lib/businessDate';
 import { uloz } from '../lib/uloziste';
 import { objednavkyZTanku, popisChybi } from '../lib/objednavkyZTanku';
 import { usePlanStaceni } from '../lib/usePlanStaceni';
 import StaraDataPruh from '../components/StaraDataPruh';
 import { mergeWeekPlan } from '../lib/keggingPlan';
-import { vNovemSklepu } from '../lib/sklepOd';
+import { SKLEP_OD, vNovemSklepu } from '../lib/sklepOd';
 import { kapacitaTanku, plnostTanku } from '../lib/tankPlnost';
-import { cekaNaTank } from '../lib/tankUZapisu';
+import { cekaNaTank, obdobiBezTanku } from '../lib/tankUZapisu';
 import { cilSklepa, type ZalozkaSklepaId } from '../lib/cilTanku';
 
 const STATUS_LABELS: Record<CellarTank['status'], string> = {
@@ -528,13 +528,14 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
   }
 
 
-  // Počet stáčení bez tanku za posledních 60 dní — na záložce, ať je vidět,
-  // že tam něco čeká na přiřazení (components/StaceniBezTanku.tsx).
+  // Počet stáčení bez tanku za tento a minulý měsíc — na záložce, ať je vidět,
+  // že tam něco čeká na přiřazení (components/StaceniBezTanku.tsx). Starší
+  // jsou na záložce schované pod „Starší" a do čísla nepatří (2. 12. 2026).
   const pocetBezTanku = useMemo(() => {
-    const od = posunDen(businessDateISO(), -60);
+    const { nedavneOd } = obdobiBezTanku(businessDateISO(), SKLEP_OD);
     // Stejné pravidlo jako seznam na záložce — limonády (Citron…) se nepočítají.
     return (kegging as unknown as RadekStaceni[])
-      .filter((r) => cekaNaTank(r, od, (id) => beers.find((b) => b.id === id)?.name)).length;
+      .filter((r) => cekaNaTank(r, nedavneOd, (id) => beers.find((b) => b.id === id)?.name)).length;
   }, [kegging, beers]);
 
   const displayedTanks = useMemo(() => {

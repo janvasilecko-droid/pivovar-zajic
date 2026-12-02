@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cekaNaTank, nejvetsiTank, odpojPrecerpane, radkyBezTanku, tankRadku, tankyProPivo } from './tankUZapisu';
+import { cekaNaTank, nejvetsiTank, obdobiBezTanku, odpojPrecerpane, radkyBezTanku, tankRadku, tankyProPivo } from './tankUZapisu';
 
 const SVETLA = 'b-svetla';
 const TMAVA = 'b-tmava';
@@ -109,6 +109,34 @@ describe('cekaNaTank — co čeká na přiřazení k tanku', () => {
 
   it('množství může být i text z databáze', () => {
     expect(cekaNaTank(radek({ quantity: '3' }), OD)).toBe(true);
+  });
+});
+
+// Majitel 2. 12. 2026: „ukazuj jen aktuální měsíc nebo měsíc předchozí, starší
+// schovej pod políčko Starší".
+describe('obdobiBezTanku — co ze stáčení bez tanku ukázat rovnou', () => {
+  const SKLEP = '2026-10-01';
+
+  it('rovnou tento a minulý měsíc: od 1. dne předchozího měsíce; starší sahá k začátku sklepa', () => {
+    expect(obdobiBezTanku('2026-12-02', SKLEP)).toEqual({ od: SKLEP, nedavneOd: '2026-11-01' });
+  });
+
+  it('v lednu je předchozí měsíc prosinec minulého roku', () => {
+    expect(obdobiBezTanku('2027-01-15', SKLEP)).toEqual({ od: SKLEP, nedavneOd: '2026-12-01' });
+  });
+
+  it('poslední den 31denního měsíce neuřízne 1. den předchozího (60 dní zpět by ho uřízlo)', () => {
+    expect(obdobiBezTanku('2027-01-31', SKLEP).nedavneOd).toBe('2026-12-01');
+    expect(obdobiBezTanku('2026-12-31', SKLEP).nedavneOd).toBe('2026-11-01');
+  });
+
+  it('nikdy dřív než začátek sklepa — v říjnu ani v listopadu nic staršího není', () => {
+    expect(obdobiBezTanku('2026-10-28', SKLEP)).toEqual({ od: SKLEP, nedavneOd: SKLEP });
+    expect(obdobiBezTanku('2026-11-01', SKLEP)).toEqual({ od: SKLEP, nedavneOd: SKLEP });
+  });
+
+  it('bere i čas za datem (ISO)', () => {
+    expect(obdobiBezTanku('2026-12-02T08:15:00Z', SKLEP).nedavneOd).toBe('2026-11-01');
   });
 });
 

@@ -16,6 +16,7 @@ import '../src/index.css';
 import ToastHost from '../src/components/ToastHost';
 import { VarkySklep } from '../src/components/VarkySklep';
 import { ZtratyTankuPrehled } from '../src/components/ZtratyTankuPrehled';
+import { StaceniBezTanku } from '../src/components/StaceniBezTanku';
 import CoStocitOkno from '../src/components/CoStocitOkno';
 import RozborScreen from '../src/screens/RozborScreen';
 import ProdejnaScreen from '../src/screens/ProdejnaScreen';
@@ -34,6 +35,23 @@ import * as data from './mock/data';
 const OBRAZOVKY = {
   varky: { popis: 'Sklep → Várky & kvašení', vykresli: () => <VarkySklep beers={data.beers as any} tanks={data.cellar_tanks as any} /> },
   ztraty: { popis: 'Sklep → Ztráty při stáčení', vykresli: () => <ZtratyTankuPrehled cycles={data.cellar_tank_cycles as any} /> },
+  // Rovnou jen tento a minulý měsíc, starší pod „Starší (N)" (2. 12. 2026).
+  bezTanku: {
+    popis: 'Sklep → Stáčení bez tanku (tento a minulý měsíc, starší schované)',
+    vykresli: () => {
+      const dnes = new Date();
+      const den = (mesicu: number, d: number) => new Date(Date.UTC(dnes.getFullYear(), dnes.getMonth() - mesicu, d)).toISOString().slice(0, 10);
+      const radek = (id: string, entry_date: string, beer_id: string, beer_name: string, quantity: number) =>
+        ({ id, entry_date, beer_id, beer_name, package_id: 'p-keg50', package_label: 'KEG 50l', quantity, cellar_tank_id: null });
+      const kegging = [
+        radek('bt1', den(0, 1), 'b-12sv', '12° Světlý ležák', 6),
+        radek('bt2', den(1, 12), 'b-11sv', '11° Světlá', 4),
+        radek('bt3', den(2, 20), 'b-10de', '10° Desítka', 3),
+        radek('bt4', den(2, 6), 'b-12sv', '12° Světlý ležák', 8),
+      ];
+      return <div style={{ maxWidth: 640 }}><StaceniBezTanku kegging={kegging} tanks={data.cellar_tanks as any} beers={data.beers as any} packages={data.packages as any} onZmena={() => {}} /></div>;
+    },
+  },
   rozbor: { popis: 'Rozbor (týden / měsíc)', vykresli: () => <div style={{ maxWidth: 520 }}><RozborScreen setPage={() => {}} /></div> },
   costocit: { popis: 'Domů → Co stočit', vykresli: () => <div style={{ maxWidth: 420 }}><CoStocitOkno setPage={() => {}} sudy lahve /></div> },
   // Výdej ze skladu — tatáž komponenta se jen přepíná tabulkou, takže

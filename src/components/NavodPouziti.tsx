@@ -503,6 +503,10 @@ const ODDILY: Oddil[] = [
         jak: 'Kvasné tanky na spilce a ležácké tanky, průběh kvašení a varné listy. U tanku je vidět, na kolik sudů zbývající objem vyjde.',
       },
       {
+        co: 'Sklep → Stáčení bez tanku',
+        jak: 'Stáčení, u kterého se z žádného tanku neodečetlo (typicky by tank přečerpalo). Vybereš tank a „Přiřadit“. Rovnou je vidět jen tento a minulý měsíc a číslo na záložce počítá jen je; starší zápisy jsou pod tlačítkem „Starší (počet)“.',
+      },
+      {
         co: 'Inventura',
         jak: 'Zadává se na konci měsíce. „Spočítat z fotek“ přečte napsané počty z fotky papíru. „Schválit & převést“ stavy uzamkne a přenese do počátečního stavu dalšího měsíce — to je krok, který nejde vzít zpět.',
       },

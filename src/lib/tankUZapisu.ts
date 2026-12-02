@@ -62,6 +62,23 @@ export function tankRadku<T extends TankKOdectu>(
   return rucni ?? nejvetsiTank(moznosti);
 }
 
+/**
+ * Co ze stáčení bez tanku ukázat rovnou a co je „starší". Majitel 2. 12. 2026:
+ * „U sklepa, kde se ukazuje nezapsané stáčení z tanku, ukazuj jen aktuální
+ * měsíc nebo měsíc předchozí, starší schovej pod políčko Starší."
+ *
+ * `nedavneOd` = 1. den předchozího měsíce (podle `dnes`), `od` = začátek
+ * sklepa (lib/sklepOd.ts) — dřívější zápisy k tankům přiřadit nejde. Dřív se
+ * ukazovalo posledních 60 dní; to u 31denních měsíců uřízlo 1. den
+ * předchozího měsíce a starší zápisy tiše zmizely.
+ */
+export function obdobiBezTanku(dnes: string, sklepOd: string): { od: string; nedavneOd: string } {
+  const rok = Number(dnes.slice(0, 4));
+  const mesic = Number(dnes.slice(5, 7));
+  const predchozi = mesic === 1 ? `${rok - 1}-12-01` : `${rok}-${String(mesic - 1).padStart(2, '0')}-01`;
+  return { od: sklepOd, nedavneOd: predchozi > sklepOd ? predchozi : sklepOd };
+}
+
 /** Stáčení tak, jak ho nese záložka „Stáčení bez tanku" (Sklep). */
 export type RadekCekajiciNaTank = {
   entry_date: string;
