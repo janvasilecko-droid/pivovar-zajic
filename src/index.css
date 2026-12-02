@@ -302,6 +302,14 @@ html, body { overscroll-behavior-y: contain; }
   .btn-zalozka-aktivni {
     @apply bg-amber-500 text-neutral-950 border-amber-500 shadow-md hover:bg-amber-500;
   }
+  /* „Jiné: út 1. 12." ve stáčení — zapisuje se na jiný den než dnešek (2. 12. 2026).
+     Nahlas jako DenZapisu: zpětně žlutě, dopředu červeně. */
+  .btn-zalozka-zpetne {
+    @apply bg-amber-200 text-amber-950 border-amber-500 hover:bg-amber-200;
+  }
+  .btn-zalozka-dopredu {
+    @apply bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-100;
+  }
 
   /* Lišta akcí pod nadpisem: hlavní akce vidět, zbytek pod „⋯".
      Nahrazuje tmavý panel se čtyřmi pruhy, který sežral celou první

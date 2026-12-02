@@ -822,6 +822,8 @@ export default function BottlingScreen({
         zmen={setTileDay}
         chybi={missingByBeerDay[tileBeer.id] ?? {}}
         bezTerminu={BEZ_TERMINU}
+        // „Jiné“ = zápis na jiný den (majitel 2. 12. 2026), jako pole Datum pod dlaždicemi.
+        datum={{ den: date, dnes: businessDateISO(), zmen: setDate, uzamceno: jeMesicUzamcen(inventoryRows, date) }}
       />
     ),
     pod: (id, rozepsano, nastavCislo) => {

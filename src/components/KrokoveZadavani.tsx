@@ -15,12 +15,13 @@
 // (lib/rozepsanyZapis.ts, 15. 10. 2026). Zavření NIC nezahazuje: rozepsané
 // jde do zápisu pod dlaždicemi, jako vždycky.
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
-import { Check, Pencil, Plus, X } from 'lucide-react';
+import { CalendarDays, Check, Pencil, Plus, X } from 'lucide-react';
 import { Beer, beerBg, beerName, beerText } from '../lib/supabase';
 import { kusy } from '../lib/krokoveZadavani';
 import type { DnesPolozka } from '../lib/dnesUlozeno';
 import { useViditelnaOblast } from '../lib/useViditelnaOblast';
 import { DenZapisu } from './DenZapisu';
+import { kratkyPopisDne, popisDne } from '../lib/denZapisu';
 
 export type KrokVolba = {
   id: string;
@@ -483,6 +484,12 @@ export function DnesUlozeno({ nadpis, polozky, beers, onUpravit }: {
 /**
  * Přepínač dne nad otázkou: „Týden" a dny, na které je něco objednáno.
  * Přepočítá Objednáno/Chybí pod polem na vybraný den místo celého týdne.
+ *
+ * S `datum` je první tlačítko „Jiné" místo „Týden" — majitel 2. 12. 2026:
+ * „Když zadávám stáčení… a je tam výběr dne, tak tam dej místo Týden Jiné —
+ * při kliknutí se objeví kalendář a můžu zadat jiný datum." „Jiné" mění DATUM
+ * ZÁPISU (jako pole Datum ve formuláři pod dlaždicemi), dny vedle dál jen
+ * přepínají, pro který den závozu se ukazuje Objednáno/Chybí.
  */
 export function PrepinacDne({
   dny,
@@ -491,6 +498,7 @@ export function PrepinacDne({
   chybi,
   popisBezTerminu = 'Bez dne',
   bezTerminu,
+  datum,
 }: {
   dny: { day: string; label: string; date?: string | null }[];
   vybrany: string;
@@ -500,26 +508,81 @@ export function PrepinacDne({
   popisBezTerminu?: string;
   /** Klíč dne „bez termínu" (BEZ_TERMINU z keggingPlan). */
   bezTerminu: string;
+  /** Datum zápisu: den, dnešek, změna a jestli je měsíc toho dne napočítaný. */
+  datum?: { den: string; dnes: string; zmen: (den: string) => void; uzamceno?: boolean };
 }) {
+  const [otevreno, setOtevreno] = useState(false);
+  const [zadostOKalendar, setZadostOKalendar] = useState(0);
+  const poleRef = useRef<HTMLDivElement>(null);
+  const popis = datum ? popisDne(datum.den, datum.dnes) : null;
+  const vztah = popis?.vztah ?? 'dnes';
+  // Jiný den než dnešek je vidět vždycky (zůstává i po uložení — další zápis by
+  // jinak nenápadně skončil na starém dni), dnešek jen po klepnutí na „Jiné".
+  const ukazPole = !!datum && (otevreno || vztah !== 'dnes');
+
+  // Kalendář rovnou: Chrome 99+ a počítač umí showPicker(). Starší Android ho
+  // nemá (podlaha Chrome 66, docs/starsi-telefony.md) — tam se ukáže pole
+  // s datem a kalendář telefonu otevře klepnutí do něj.
+  useEffect(() => {
+    if (zadostOKalendar === 0) return;
+    const pole = poleRef.current?.querySelector('input[type="date"]') as (HTMLInputElement & { showPicker?: () => void }) | null;
+    if (!pole) return;
+    if (typeof pole.showPicker === 'function') {
+      try { pole.showPicker(); return; } catch { /* bez klepnutí to prohlížeč nedovolí — zůstane pole */ }
+    }
+    pole.focus();
+  }, [zadostOKalendar]);
+
+  // Nový den zápisu: ukáže se plán téhož dne, je-li v týdnu plánu; jinak celý týden.
+  const zmenDatum = (den: string) => {
+    if (!datum) return;
+    datum.zmen(den);
+    const vPlanu = dny.find((p) => p.day !== bezTerminu && p.date === den);
+    zmen(vPlanu ? vPlanu.day : 'tyden');
+  };
+
+  const kratce = datum ? kratkyPopisDne(datum.den, datum.dnes) : null;
   return (
-    <div className="flex items-center gap-1 overflow-x-auto scrollbar-none -mx-1 px-1 pb-1.5 border-b border-neutral-200 dark:border-neutral-700">
-      <button type="button" onClick={() => zmen('tyden')} className={`btn-zalozka ${vybrany === 'tyden' ? 'btn-zalozka-aktivni' : ''}`}>Týden</button>
-      {dny.map((p) => {
-        const m = chybi[p.day] ?? 0;
-        const vyb = vybrany === p.day;
-        return (
+    <div>
+      <div className="flex items-center gap-1 overflow-x-auto scrollbar-none -mx-1 px-1 pb-1.5 border-b border-neutral-200 dark:border-neutral-700">
+        {datum ? (
           <button
-            key={p.day}
             type="button"
-            onClick={() => zmen(p.day)}
-            className={`btn-zalozka ${vyb ? 'btn-zalozka-aktivni' : ''}`}
-            title={p.day === bezTerminu ? 'Bez uvedeného dne dovozu' : `${p.label} ${p.date ? new Date(p.date + 'T00:00:00Z').toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', timeZone: 'UTC' }) : ''}`}
+            onClick={() => { setOtevreno(true); setZadostOKalendar((n) => n + 1); }}
+            className={`btn-zalozka ${vztah === 'zpetne' ? 'btn-zalozka-zpetne' : vztah === 'dopredu' ? 'btn-zalozka-dopredu' : ''}`}
+            aria-expanded={ukazPole}
+            aria-controls={ukazPole ? 'den-zapisu-staceni' : undefined}
+            title="Zapsat na jiný den — otevře kalendář"
+            data-testid="den-jine"
           >
-            {p.day === bezTerminu ? popisBezTerminu : p.label}
-            {m > 0 && <span className="px-1 min-w-[16px] rounded-full text-[11px] leading-4 bg-neutral-950 text-amber-300">{m}</span>}
+            <CalendarDays size={14} aria-hidden="true" />
+            {vztah !== 'dnes' && kratce ? `Jiné: ${kratce}` : 'Jiné'}
           </button>
-        );
-      })}
+        ) : (
+          <button type="button" onClick={() => zmen('tyden')} className={`btn-zalozka ${vybrany === 'tyden' ? 'btn-zalozka-aktivni' : ''}`}>Týden</button>
+        )}
+        {dny.map((p) => {
+          const m = chybi[p.day] ?? 0;
+          const vyb = vybrany === p.day;
+          return (
+            <button
+              key={p.day}
+              type="button"
+              onClick={() => zmen(p.day)}
+              className={`btn-zalozka ${vyb ? 'btn-zalozka-aktivni' : ''}`}
+              title={p.day === bezTerminu ? 'Bez uvedeného dne dovozu' : `${p.label} ${p.date ? new Date(p.date + 'T00:00:00Z').toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', timeZone: 'UTC' }) : ''}`}
+            >
+              {p.day === bezTerminu ? popisBezTerminu : p.label}
+              {m > 0 && <span className="px-1 min-w-[16px] rounded-full text-[11px] leading-4 bg-neutral-950 text-amber-300">{m}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {ukazPole && datum && (
+        <div ref={poleRef} className="mt-2">
+          <DenZapisu id="den-zapisu-staceni" vOkne den={datum.den} dnes={datum.dnes} zmen={zmenDatum} uzamceno={datum.uzamceno} />
+        </div>
+      )}
     </div>
   );
 }

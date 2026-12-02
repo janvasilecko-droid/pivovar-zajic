@@ -2,7 +2,7 @@
 // fasování napsat zpětně") — jak se o dni mluví vůči dnešku a kdy se appka
 // před uložením zeptá.
 import { describe, expect, it } from 'vitest';
-import { dnyDopredu, dovetekDne, dovetekDnu, otazkaDnuDopredu, popisDne } from './denZapisu';
+import { dnyDopredu, dovetekDne, dovetekDnu, kratkyPopisDne, otazkaDnuDopredu, popisDne } from './denZapisu';
 
 const DNES = '2026-12-02'; // středa
 
@@ -112,5 +112,24 @@ describe('otazkaDnuDopredu', () => {
   it('víc dnů (řádky z fotky): vyjmenuje všechny', () => {
     const otazka = otazkaDnuDopredu(['2026-12-03', '2027-01-01'], DNES);
     expect(otazka).toContain('Tyhle dny teprve budou: čtvrtek 3. 12. (zítra), pátek 1. 1. 2027 (za 30 dní).');
+  });
+});
+
+// Tlačítko „Jiné" ve stáčení (2. 12. 2026) — na celé jméno dne tam není místo.
+describe('kratkyPopisDne — den krátce na tlačítko', () => {
+  it('zkratka dne a datum bez roku, když je letošní', () => {
+    expect(kratkyPopisDne('2026-12-01', '2026-12-02')).toBe('út 1. 12.');
+    expect(kratkyPopisDne('2026-11-29', '2026-12-02')).toBe('ne 29. 11.');
+    expect(kratkyPopisDne('2026-12-05', '2026-12-02')).toBe('so 5. 12.');
+  });
+
+  it('jiný rok i s rokem', () => {
+    expect(kratkyPopisDne('2025-12-31', '2026-01-02')).toBe('st 31. 12. 2025');
+  });
+
+  it('neplatné datum nic nehádá', () => {
+    expect(kratkyPopisDne('', '2026-12-02')).toBeNull();
+    expect(kratkyPopisDne('2026-02-31', '2026-12-02')).toBeNull();
+    expect(kratkyPopisDne('2026-12-01', '')).toBeNull();
   });
 });

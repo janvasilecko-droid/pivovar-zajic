@@ -17,6 +17,8 @@ import ToastHost from '../src/components/ToastHost';
 import { VarkySklep } from '../src/components/VarkySklep';
 import { ZtratyTankuPrehled } from '../src/components/ZtratyTankuPrehled';
 import { StaceniBezTanku } from '../src/components/StaceniBezTanku';
+import { KrokoveZadavani, PrepinacDne } from '../src/components/KrokoveZadavani';
+import { businessDateISO } from '../src/lib/businessDate';
 import CoStocitOkno from '../src/components/CoStocitOkno';
 import RozborScreen from '../src/screens/RozborScreen';
 import ProdejnaScreen from '../src/screens/ProdejnaScreen';
@@ -32,9 +34,52 @@ import ImportStaceniLahviExcel from '../src/components/ImportStaceniLahviExcel';
 import ImportExcelScreen from '../src/screens/ImportExcelScreen';
 import * as data from './mock/data';
 
+/** Okno stáčení se skutečným přepínačem dne — plán je vymyšlený, datum zápisu drží stav. */
+function OknoStaceniJine() {
+  const dnes = businessDateISO();
+  const [datum, setDatum] = useState(dnes);
+  const [den, setDen] = useState('tyden');
+  const [pocty, setPocty] = useState<Record<string, number>>({});
+  const pondeli = (() => { const d = new Date(dnes + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d; })();
+  const dnyPlanu = [['po', 'Po', 0], ['st', 'St', 2], ['pa', 'Pá', 4]].map(([day, label, o]) => {
+    const d = new Date(pondeli); d.setUTCDate(d.getUTCDate() + (o as number));
+    return { day: day as string, label: label as string, date: d.toISOString().slice(0, 10) };
+  });
+  return (
+    <KrokoveZadavani
+      beer={data.beers[0] as any}
+      podtitul="Stáčení KEG"
+      onZavrit={() => {}}
+      den={datum === dnes ? 'dnes' : datum}
+      kroky={[{
+        stitek: 'Kolik sudů',
+        otazka: 'Kolik sudů?',
+        obaly: [{ id: 'p-keg50', label: '50 l' }, { id: 'p-keg30', label: '30 l' }, { id: 'p-keg20', label: '20 l' }],
+        jednotka: (o) => `sudů ${o.label}`,
+        mnozstvi: (id) => pocty[id] ?? 0,
+        nastav: (id, n) => setPocty((p) => ({ ...p, [id]: n })),
+        rychle: () => [2, 4, 6],
+        dalsiText: '+ další velikost',
+        nahore: (
+          <PrepinacDne
+            dny={dnyPlanu}
+            vybrany={den}
+            zmen={setDen}
+            chybi={{ st: 3 }}
+            bezTerminu="__bez__"
+            datum={{ den: datum, dnes, zmen: setDatum }}
+          />
+        ),
+      }]}
+    />
+  );
+}
+
 const OBRAZOVKY = {
   varky: { popis: 'Sklep → Várky & kvašení', vykresli: () => <VarkySklep beers={data.beers as any} tanks={data.cellar_tanks as any} /> },
   ztraty: { popis: 'Sklep → Ztráty při stáčení', vykresli: () => <ZtratyTankuPrehled cycles={data.cellar_tank_cycles as any} /> },
+  // Okno stáčení KEG s výběrem dne: „Jiné" místo „Týden" otevře kalendář (2. 12. 2026).
+  staceniJine: { popis: 'Stáčení KEG — okno s výběrem dne („Jiné" = kalendář)', vykresli: () => <OknoStaceniJine /> },
   // Rovnou jen tento a minulý měsíc, starší pod „Starší (N)" (2. 12. 2026).
   bezTanku: {
     popis: 'Sklep → Stáčení bez tanku (tento a minulý měsíc, starší schované)',
