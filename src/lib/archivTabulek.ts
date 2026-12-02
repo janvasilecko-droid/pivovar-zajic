@@ -339,7 +339,9 @@ export function prectiTabulku(
 
   const radky: RadekArchivu[] = [];
   const sporne: Spor[] = [];
-  const psana: { radek: number; iso: string }[] = [];
+  // Napsaná data (číslem i textem „D.M"), jak jdou v tabulce. Text se nebere jako překlep v roce
+  // (rok má podle data výš), ale do mezer patří: řádky pod ním jsou jeho a je to „další datum".
+  const psana: { radek: number; iso: string; zTextu?: boolean }[] = [];
   const radkySKusyPod = new Map<number, number>(); // index psaného data → řádků s kusy pod ním
   let poMezi = 0;
   let datum: string | null = null;
@@ -369,6 +371,7 @@ export function prectiTabulku(
         });
         datum = iso;
         noveDatum = true;
+        psana.push({ radek: cislo, iso, zTextu: true });
       } else if (dm) {
         sporne.push({ radek: cislo, druh: 'datum_text', text: `„${text}" bez data nad ním — nejde určit rok` });
       } else {
@@ -464,6 +467,7 @@ export function prectiTabulku(
   const preklepy = new Set<number>();
   const posledni: number[] = [];
   for (const p of psana) {
+    if (p.zTextu) continue;
     const t = casIso(p.iso);
     if (posledni.length >= 3) {
       const serazene = [...posledni].sort((a, b) => a - b);

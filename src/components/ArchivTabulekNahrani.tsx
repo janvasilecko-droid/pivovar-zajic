@@ -53,7 +53,7 @@ function KartaSouboru({ s, duplicita, onZdroj, onOdebrat, zamceno }: {
       <div className="flex items-start gap-2">
         <FileSpreadsheet className="w-5 h-5 mt-0.5 text-neutral-400 shrink-0" aria-hidden />
         <div className="min-w-0 flex-1">
-          <p className="font-bold text-sm text-neutral-900 break-all">{s.nazev}</p>
+          <p className="font-bold text-sm text-neutral-900 break-words">{s.nazev}</p>
           <label htmlFor={idVyberu} className="text-udaj font-black uppercase tracking-wider text-neutral-500">Která tabulka</label>
           <select
             id={idVyberu}

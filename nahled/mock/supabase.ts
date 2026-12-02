@@ -313,6 +313,24 @@ export const supabase = {
       }
       return Promise.resolve({ data: null, error: null });
     }
+    // 📚 Archiv starých tabulek (okno „Starší data do statistik") — nahrání jako v databázi.
+    if (nazev === 'archiv_tabulek_zacni') {
+      const id = `nahrani-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      db.archiv_tabulek_nahrani = [...(db.archiv_tabulek_nahrani ?? []).filter((x) => !(x.zdroj === args.p_zdroj && x.stav === 'priprava')), {
+        id, zdroj: args.p_zdroj, soubor: args.p_soubor, stav: 'priprava', radku_ocekavano: args.p_radku,
+        souhrn: args.p_souhrn, nahral_jmeno: 'Náhled', aktivovano_at: null,
+      }];
+      return Promise.resolve({ data: id, error: null });
+    }
+    if (nazev === 'archiv_tabulek_pridej') return Promise.resolve({ data: (args.p_radky ?? []).length, error: null });
+    if (nazev === 'archiv_tabulek_dokonci') {
+      const n = (db.archiv_tabulek_nahrani ?? []).find((x) => x.id === args.p_nahrani);
+      if (!n) return Promise.resolve({ data: null, error: { message: 'Nahrani neexistuje (zacni znovu)' } });
+      db.archiv_tabulek_nahrani = db.archiv_tabulek_nahrani.filter((x) => x.zdroj !== n.zdroj || x.id === n.id);
+      n.stav = 'aktivni';
+      n.aktivovano_at = new Date().toISOString();
+      return Promise.resolve({ data: { stav: 'dokonceno', radku: n.radku_ocekavano, litry: n.souhrn?.litry ?? 0 }, error: null });
+    }
     return Promise.resolve({ data: null, error: null });
   },
 };

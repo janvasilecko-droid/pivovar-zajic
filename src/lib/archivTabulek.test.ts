@@ -220,6 +220,37 @@ describe('prectiTabulku — překlep v roce a dlouhé mezery', () => {
     expect(v.sporne.map((x) => [x.radek, x.druh, x.text])).toEqual([[17, 'mezera', 'pod datem 28. 4. 2026 jsou 3 řádky, další datum až 1. 6. 2026']]);
   });
 
+  it('datum napsané textem patří do sledu dat: řádky pod ním jsou jeho a je to „další datum"', () => {
+    const v = prectiTabulku([
+      ...hlavickaKeg(),
+      [s('2026-04-21'), 'Desítka', 1],
+      [s('2026-04-28'), 'Desítka', 1],
+      [null, 'Jantar', 1],
+      ['5.5', 'Desítka', 1], // týden po 28. 4. → u 28. 4. mezera není
+      [null, 'Jantar', 1],
+      ['10.6', 'Desítka', 1], // přes 3 týdny po 5. 5. → mezera u 5. 5., další datum je tohle
+      [s('2026-06-16'), 'Desítka', 1],
+    ]);
+    expect(v.sporne.map((x) => [x.radek, x.druh, x.text])).toEqual([
+      [19, 'datum_text', '„5.5" — počítám 5. 5. 2026'],
+      [19, 'mezera', 'pod datem 5. 5. 2026 jsou 2 řádky, další datum až 10. 6. 2026'],
+      [21, 'datum_text', '„10.6" — počítám 10. 6. 2026'],
+    ]);
+    expect(v.radky.map((r) => r.den)).toEqual(['2026-04-21', '2026-04-28', '2026-04-28', '2026-05-05', '2026-05-05', '2026-06-10', '2026-06-16']);
+  });
+
+  it('datum napsané textem není překlep v roce, ani když je daleko (rok má podle data výš)', () => {
+    const v = prectiTabulku([
+      ...hlavickaKeg(),
+      [s('2025-01-06'), 'Desítka', 1],
+      [s('2025-01-13'), 'Desítka', 1],
+      [s('2025-01-20'), 'Desítka', 1],
+      ['15.7', 'Desítka', 1], // půl roku po lednu — jen „datum jako text", ne „překlep v roce?"
+    ]);
+    expect(v.sporne.map((x) => [x.radek, x.druh])).toEqual([[19, 'datum_text']]);
+    expect(v.radky[3].den).toBe('2025-07-15');
+  });
+
   it('data na přeskáčku, jeden řádek pod datem nebo konec tabulky mezeru nehlásí', () => {
     const v = prectiTabulku([
       ...hlavickaKeg(),

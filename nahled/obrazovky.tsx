@@ -35,6 +35,7 @@ import ExportExcelScreen from '../src/screens/ExportExcelScreen';
 import InventoryScreen from '../src/screens/InventoryScreen';
 import Orders from '../src/screens/Orders';
 import { nastavTabulku } from './mock/supabase';
+import ArchivTabulekNahrani from '../src/components/ArchivTabulekNahrani';
 import ImportStaceniLahviExcel from '../src/components/ImportStaceniLahviExcel';
 import ImportExcelScreen from '../src/screens/ImportExcelScreen';
 import * as data from './mock/data';
@@ -158,6 +159,17 @@ const OBRAZOVKY = {
   vystavGrafy: { popis: 'Statistika → Výstav (grafy, rok a půl dat)', vykresli: () => <VystavGrafy /> },
   // Statistika → Prodejna: kolik, kdy a co se fasovalo do obchodu (2. 12. 2026). Vymyšlené zápisy od července.
   prodejnaStat: { popis: 'Statistika → Prodejna (fasování do obchodu)', vykresli: () => <NahledProdejny /> },
+  // Okno „Starší data do statistik" (Excel → Import, jen správce) — nahrání tabulek z Disku do 30. 6. 2026.
+  archivNahrani: {
+    popis: 'Excel → Import → Starší data do statistik (okno nahrání)',
+    vykresli: () => {
+      nastavTabulku('archiv_tabulek_nahrani', [{
+        id: 'n-keg', zdroj: 'keg', soubor: 'Stáčení KEG.xlsx', stav: 'aktivni', radku_ocekavano: 921, nahral_jmeno: 'Majitel',
+        aktivovano_at: '2026-12-02T19:00:00Z', souhrn: { litry: 248735, od: '2024-11-04', do: '2026-06-28' },
+      }]);
+      return <ArchivTabulekNahrani open onClose={() => {}} />;
+    },
+  },
   // Po pivech s grafem vývoje piv v čase a mezi sebou (2. 12. 2026).
   poPivech: { popis: 'Statistika → Po pivech (graf vývoje piv)', vykresli: () => <PoPivechGrafy /> },
   importStaceni: {
