@@ -508,6 +508,10 @@ const ODDILY: Oddil[] = [
         jak: 'Kvasné tanky na spilce a ležácké tanky, průběh kvašení a varné listy. U tanku je vidět, na kolik sudů zbývající objem vyjde.',
       },
       {
+        co: 'Sklep → Opravit objem (výtrata)',
+        jak: 'Když je v tanku jiný objem, než ukazuje appka (kvasnice, vzorky, odhad výstavu), klepni u tanku na „Opravit objem“ a napiš, kolik v něm skutečně je (jde i výpočet, třeba 3700-120). Appka ukáže výtratu („Výtrata 62 l (1,7 % výstavu)“) nebo kolik je navíc; po uložení nastaví zbytek na skutečný a rozdíl si zapíše i s tím, kdo a kdy. Na kartě tanku je pak „Výtrata z oprav“ za běžící cyklus (seznam oprav pod „Detail“) a v záložce Ztráty při stáčení součet a seznam všech oprav po pivech nebo po tancích. Bez signálu oprava nejde — počítá se od čísla v appce, a to musí platit. Funguje, až správce spustí migraci: Audit → Databázové migrace → „tank_opravy_objemu“ → Spustit.',
+      },
+      {
         co: 'Sklep → Stáčení bez tanku',
         jak: 'Stáčení, u kterého se z žádného tanku neodečetlo (typicky by tank přečerpalo). Vybereš tank a „Přiřadit“. Rovnou je vidět jen tento a minulý měsíc a číslo na záložce počítá jen je; starší zápisy jsou pod tlačítkem „Starší (počet)“.',
       },

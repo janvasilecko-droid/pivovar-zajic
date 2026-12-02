@@ -68,7 +68,7 @@ afterEach(() => {
 
 describe('seznam tabulek', () => {
   it('drží objednávky, závoz, stáčení a sklad — a nic citlivého navíc', () => {
-    for (const t of ['orders', 'order_items', 'zavoz_deductions', 'kegging', 'bottling', 'inventory', 'fasovani', 'writeoffs', 'beers', 'packages', 'places']) {
+    for (const t of ['orders', 'order_items', 'zavoz_deductions', 'kegging', 'bottling', 'inventory', 'fasovani', 'writeoffs', 'beers', 'packages', 'places', 'cellar_tanks', 'tank_opravy_objemu']) {
       expect(TABULKY_KOPIE, t).toContain(t);
     }
     for (const t of ['whatsapp_incoming', 'app_secrets', 'audit_log', 'push_subscriptions', 'chyby', 'user_app_versions']) {
@@ -202,6 +202,30 @@ describe('stahniKopii', () => {
     server(() => [{ id: 'x' }]);
     await stahniKopii(['vycepy']);
     expect(stavKopie().nestazene).toEqual([]);
+  });
+
+  it('tabulka, kterou migrace teprve založí (404 PGRST205), kopii neúplnou nedělá; jiná 404 ano', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    server((x) => (x.tabulka === 'tank_opravy_objemu'
+      ? { status: 404, telo: { code: 'PGRST205', message: "Could not find the table 'public.tank_opravy_objemu' in the schema cache" } }
+      : [{ id: 'x' }]));
+    const v = await stahniKopii();
+    expect(v.ok).toBe(true);
+    expect(v.nestazene).toEqual([]);
+    expect(v.stazene).not.toContain('tank_opravy_objemu');
+    expect(v.stazene).toHaveLength(TABULKY_KOPIE.length - 1);
+    expect(stavKopie()).toMatchObject({ uplneT: T0, nestazene: [], tabulek: TABULKY_KOPIE.length - 1 });
+    expect(await nactiKopii('tank_opravy_objemu')).toBeNull();
+    // Po spuštění migrace se stáhne jako každá jiná.
+    server(() => [{ id: 'o1' }]);
+    await stahniKopii(['tank_opravy_objemu']);
+    expect((await nactiKopii('tank_opravy_objemu'))?.rows).toEqual([{ id: 'o1' }]);
+    expect(stavKopie().tabulek).toBe(TABULKY_KOPIE.length);
+    // 404 s jiným kódem (nebo bez něj) je dál chyba — nehádá se, že tabulka „jen není".
+    server((x) => (x.tabulka === 'vycepy' ? { status: 404, telo: { code: 'PGRST116', message: 'x' } } : [{ id: 'x' }]));
+    const w = await stahniKopii();
+    expect(w.nestazene).toEqual([{ tabulka: 'vycepy', duvod: 'server odpověděl 404' }]);
   });
 
   it('po přihlášení jiného účtu se počty a „úplnost" staré kopie nepřenesou', async () => {
