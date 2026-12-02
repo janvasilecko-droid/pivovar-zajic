@@ -4,6 +4,8 @@ import { AlertTriangle, ArrowLeftRight, Beer as BeerIcon, CalendarDays, Check, C
 import { VarkySklep } from '../components/VarkySklep';
 import { StaceniBezTanku, type RadekStaceni } from '../components/StaceniBezTanku';
 import { ZtratyTankuPrehled } from '../components/ZtratyTankuPrehled';
+import OpravaObjemuTanku from '../components/OpravaObjemuTanku';
+import { kdyCesky, litryCesky, opravyCyklu, popisSouhrnuCyklu, souhrnOprav, vytrataOpravy, TABULKA_OPRAV, type OpravaObjemu } from '../lib/opravaObjemu';
 import { isoWeekKey, weekRange, shiftWeek } from '../components/WeeklyOrderSummaryCard';
 
 import { souhrnCyklu, cilPoPrecerpani, cyklusSPrecerpanim, STAVY_S_PIVEM } from '../lib/tankCyklus';
@@ -86,6 +88,10 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
   const [transferVolume, setTransferVolume] = useState('');
   const [showStart, setShowStart] = useState<CellarTank | null>(null);
   const [editTank, setEditTank] = useState<CellarTank | null>(null);
+  /** Ruční opravy objemu (lib/opravaObjemu.ts) — z nich výtrata u tanku a v Ztrátách. */
+  const [opravy, setOpravy] = useState<OpravaObjemu[]>([]);
+  /** Tank, u kterého je otevřené okno „Opravit objem". */
+  const [opravaTank, setOpravaTank] = useState<CellarTank | null>(null);
   /** Tanky s rozbaleným detailem (stočené sudy, poslední cykly). */
   const [detailTanky, setDetailTanky] = useState<Set<string>>(() => new Set(vychozi.tankId ? [vychozi.tankId] : []));
 
@@ -112,7 +118,7 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
   async function load(silent = false) {
     const smiZapsat = zacniNacteni();
     if (!silent && !tanks.length) setLoading(true);
-    const [t, tr, cy, kg, b, pkg] = await Promise.all([
+    const [t, tr, cy, kg, b, pkg, op] = await Promise.all([
       supabase.from('cellar_tanks').select('*').order('label'),
       // Přečerpávání se načítá CELÉ, ne posledních 50: souhrn cyklu tanku
       // a přepočet ztrát potřebují všechna přečerpání aktuálního cyklu.
@@ -124,6 +130,9 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
       fetchAllRows('kegging', 'id,entry_date,beer_id,beer_name,package_id,package_label,quantity,cellar_tank_id,source_volume_l,loss_l,tank_id,created_at').order('created_at', { ascending: false }),
       supabase.from('beers').select('*').eq('is_active', true).order('sort_order'),
       supabase.from('packages').select('*').order('sort_order'),
+      // Ruční opravy objemu. Do chyby načtení se nepočítají: dokud správce
+      // nespustí migraci (tabulka chybí), Sklep funguje jako dřív, jen bez výtrat z oprav.
+      supabase.from(TABULKA_OPRAV).select('*').order('created_at', { ascending: false }).limit(500),
     ]);
     // Mezitím mohlo začít novější načtení (realtime po cizím zápisu),
     // nebo už obrazovka není vidět. Výsledek se pak zahodí.
@@ -227,6 +236,7 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
     setKegging(((kg.data as EntryRow[]) ?? []).filter((x) => vNovemSklepu(x.entry_date)));
     setBeers((b.data as Beer[]) ?? []);
     setPackages((pkg.data as Package[]) ?? []);
+    if (!op.error) setOpravy(((op.data as OpravaObjemu[]) ?? []).filter((x) => vNovemSklepu(x.created_at)));
     setLoading(false);
   }
   useEffect(() => { load(); }, []);
@@ -325,8 +335,11 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
     const precerpanoText = c.precerpanoL !== 0
       ? `\nPřečerpáno: ${c.precerpanoL > 0 ? '+' : ''}${(c.precerpanoL / 100).toFixed(2)} hl`
       : '';
+    // Kolik z té ztráty člověk zapsal jako výtratu ručními opravami objemu.
+    const zOprav = souhrnOprav(opravyCyklu(opravy, t.id, t.started_at));
+    const opravyText = zOprav.pocet > 0 ? `\nz toho ruční opravy objemu: ${litryCesky(zOprav.cistaL)}` : '';
 
-    if (!(await potvrd(`Zavřít ${t.label}?\n\nStočeno: ${(c.stocenoL / 100).toFixed(2)} hl (${c.sudu} sudů)${precerpanoText}\nZtráta: ${c.ztrataL.toFixed(0)} l (${c.ztrataPct.toFixed(1)} %)\nDoba: ${durationHours != null ? fmtHours(durationHours) : '—'}\n\nTank přejde do sanitace (nejdřív oplach).`))) return;
+    if (!(await potvrd(`Zavřít ${t.label}?\n\nStočeno: ${(c.stocenoL / 100).toFixed(2)} hl (${c.sudu} sudů)${precerpanoText}\nZtráta: ${c.ztrataL.toFixed(0)} l (${c.ztrataPct.toFixed(1)} %)${opravyText}\nDoba: ${durationHours != null ? fmtHours(durationHours) : '—'}\n\nTank přejde do sanitace (nejdřív oplach).`))) return;
 
     const { error: errCyklus } = await supabase.from('cellar_tank_cycles').insert({
       tank_id: t.id,
@@ -627,7 +640,7 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
       ) : activeTab === 'varky' ? (
         <VarkySklep beers={beers} tanks={tanks} />
       ) : activeTab === 'ztraty' ? (
-        <ZtratyTankuPrehled cycles={cyklySPrecerpanim} />
+        <ZtratyTankuPrehled cycles={cyklySPrecerpanim} opravy={opravy} />
       ) : activeTab === 'bez_tanku' ? (
         <StaceniBezTanku
           kegging={kegging as unknown as RadekStaceni[]}
@@ -687,6 +700,10 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
               const pivoTanku = pivoId ? beers.find((b) => b.id === pivoId) ?? null : null;
               const objednavkyPiva = pivoId ? orderedHlByBeer.get(pivoId) : undefined;
               const recentCycles = (cyclesByTank.get(t.id) ?? []).slice(0, 3);
+              // Ruční opravy objemu v běžícím cyklu → výtrata (lib/opravaObjemu.ts).
+              const opravyTanku = opravyCyklu(opravy, t.id, t.started_at);
+              const vytrataZOprav = popisSouhrnuCyklu(souhrnOprav(opravyTanku, Number(t.initial_volume_l) || null));
+              const lzeOpravitObjem = !!t.current_beer_name && (STAVY_S_PIVEM as readonly string[]).includes(t.status);
 
               return (
                 <div key={t.id} className={`card border-2 p-4 flex flex-col ${isLow ? 'ring-2 ring-amber-400' : ''}`}
@@ -758,6 +775,11 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
                             {' · '}Zbývá: <span className={`font-semibold ${remaining <= 0 ? 'text-rose-600' : 'text-emerald-700'}`}>{(remaining / 100).toFixed(2)} hl</span>
                           </div>
                         )}
+                        {/* Výtrata z ručních oprav objemu v tomhle cyklu (2. 12. 2026:
+                            „dej možnost ručně opravit objem… z toho můžeš počítat výtraty"). */}
+                        {t.current_beer_name && vytrataZOprav && (
+                          <div className="text-udaj mt-0.5 font-semibold text-rose-700" data-testid="vytrata-oprav">{vytrataZOprav}</div>
+                        )}
                         {/* 🛢️ Na kolik sudů zbývající objem vyjde — ať se
                             nepočítá z hlavy, na co to ještě stačí. Ukazuje se
                             jen dokud v tanku něco je. */}
@@ -772,16 +794,24 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
                           </div>
                         )}
                       </div>
-                      <button
-                        className="text-udaj px-2 py-1 rounded bg-primary-100 text-primary-800 hover:bg-primary-200 font-bold shrink-0 tap"
-                        onClick={() => {
-                          setInlineEditId(t.id);
-                          setInlineBeerId(t.current_beer_id ?? '');
-                          setInlineVolume(String(t.initial_volume_l ?? t.capacity_l));
-                        }}
-                      >
-                        {t.current_beer_name ? 'Změnit pivo' : 'Nastavit pivo'}
-                      </button>
+                      <div className="flex flex-col items-end gap-1.5 shrink-0">
+                        <button
+                          className="text-udaj px-2 py-1 rounded bg-primary-100 text-primary-800 hover:bg-primary-200 font-bold shrink-0 tap"
+                          onClick={() => {
+                            setInlineEditId(t.id);
+                            setInlineBeerId(t.current_beer_id ?? '');
+                            setInlineVolume(String(t.initial_volume_l ?? t.capacity_l));
+                          }}
+                        >
+                          {t.current_beer_name ? 'Změnit pivo' : 'Nastavit pivo'}
+                        </button>
+                        {/* Skutečný zbytek v tanku; rozdíl proti zápisům = výtrata. */}
+                        {lzeOpravitObjem && (
+                          <button type="button" className="btn-secondary btn-sm tap" data-testid="opravit-objem" onClick={() => setOpravaTank(t)}>
+                            Opravit objem
+                          </button>
+                        )}
+                      </div>
                     </div>
                     </>
                   )}
@@ -976,6 +1006,27 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
                     );
                   })()}
 
+                  {/* Ruční opravy objemu v běžícím cyklu: kdy, appka → skutečně, výtrata, kdo. */}
+                  {detailTanky.has(t.id) && opravyTanku.length > 0 && (
+                    <div className="mt-3 pt-3 border-t border-primary-100" data-testid="opravy-tanku">
+                      <div className="text-udaj uppercase tracking-wider text-primary-400 mb-1">Opravy objemu v tomhle cyklu</div>
+                      <ul className="space-y-1">
+                        {opravyTanku.map((o) => {
+                          const v = vytrataOpravy(o);
+                          return (
+                            <li key={o.id} className="text-udaj text-primary-700">
+                              <span className="tabular-nums">{kdyCesky(o.created_at)}</span>
+                              {' · '}<span className="tabular-nums">{litryCesky(Number(o.objem_pred_l))} → {litryCesky(Number(o.objem_po_l))}</span>
+                              {' · '}<span className={`font-semibold ${v > 0 ? 'text-rose-700' : 'text-sky-800'}`}>{v > 0 ? `výtrata ${litryCesky(v)}` : `navíc ${litryCesky(-v)}`}</span>
+                              {o.provedl_jmeno ? ` · ${o.provedl_jmeno}` : ''}
+                              {o.poznamka ? <span className="text-primary-500"> · {o.poznamka}</span> : null}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  )}
+
                   {/* Mini historie posledních cyklů */}
                   {detailTanky.has(t.id) && recentCycles.length > 0 && (
                     <div className="mt-3 pt-3 border-t border-primary-100">
@@ -1166,6 +1217,15 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
       )}
       {showStart && <StartTankForm tank={showStart} beers={beers} onClose={() => setShowStart(null)} onSaved={() => { setShowStart(null); load(); }} />}
       {editTank && <TankForm tank={editTank} beers={beers} onClose={() => setEditTank(null)} onSaved={() => { setEditTank(null); load(); }} />}
+      {opravaTank && (
+        <OpravaObjemuTanku
+          tank={opravaTank}
+          kapacitaL={kapacitaTanku(opravaTank.label)}
+          opravyVCyklu={opravyCyklu(opravy, opravaTank.id, opravaTank.started_at)}
+          onClose={() => setOpravaTank(null)}
+          onUlozeno={(zprava) => { setOpravaTank(null); oznam(zprava); load(true); }}
+        />
+      )}
       {sanitationModalTank && (
         <Modal open onClose={() => setSanitationModalTank(null)} title={`Zapsat sanitaci — ${sanitationModalTank.label}`}>
           <div className="space-y-4">
@@ -1439,7 +1499,7 @@ function TankForm({ tank, beers, onClose, onSaved }: { tank: CellarTank; beers: 
           <Field label="Kapacita (l)"><input type="number" inputMode="decimal" onWheel={(e) => e.currentTarget.blur()} step="0.1" className="input" value={capacity} onChange={(e) => setCapacity(e.target.value)} /></Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Aktuální objem (l)"><input type="number" inputMode="decimal" onWheel={(e) => e.currentTarget.blur()} step="0.1" className="input" value={volume} onChange={(e) => setVolume(e.target.value)} /></Field>
+          <Field label="Aktuální objem (l)" hint="Přepíše číslo bez stopy. Skutečný zbytek s výtratou zapíše tlačítko „Opravit objem“ na kartě tanku."><input type="number" inputMode="decimal" onWheel={(e) => e.currentTarget.blur()} step="0.1" className="input" value={volume} onChange={(e) => setVolume(e.target.value)} /></Field>
           <Field label="Počáteční objem cyklu (l)"><input type="number" inputMode="decimal" onWheel={(e) => e.currentTarget.blur()} step="0.1" className="input" value={initialVolume} onChange={(e) => setInitialVolume(e.target.value)} /></Field>
         </div>
         <Field label="Stav">

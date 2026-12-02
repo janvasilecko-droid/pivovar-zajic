@@ -147,6 +147,19 @@
   stejnou cestou jako ruční úprava (UPDATE + `reconcile_zavoz_deduction_for_item`); když snížení selže, záznam se smaže.
   Statistika: `src/lib/poptavkaMalychSudu.ts` (stočeno bez sudů odběratele, vyškrtnuto, zrušeno = storno).
 
+## Ruční oprava objemu tanku (výtrata)
+- Majitel 2. 12. 2026: „U sklepa dej možnost ručně opravit objem. Ty pak z toho můžeš počítat výtraty." Ve Sklepě je
+  u tanku s pivem tlačítko „Opravit objem" (`src/components/OpravaObjemuTanku.tsx`, `src/lib/opravaObjemu.ts`): člověk
+  napíše skutečný objem, funkce `oprav_objem_tanku` (migrace 20261231520000, tabulka `tank_opravy_objemu`) v jednom kroku
+  zapíše „appka → skutečně" a nastaví `current_volume_l`. Výtrata = součet těchto rozdílů — na kartě tanku za běžící cyklus
+  (podle `cyklus_od` = `started_at`) a ve Sklep → Ztráty při stáčení (`OpravyObjemuPrehled.tsx`).
+- Výtrata se počítá **jen z oprav, které člověk zapsal** — nikdy z rozdílu „zápisy × stav tanku" (ten Sklep ukazovat
+  nemá, 28. 9. 2026: „ty nesrovnalosti… to vymaž"). Oprava se počítá od čísla, které člověk viděl: když se mezitím
+  stáčelo, databáze vrátí `zmeneno` a okno chce potvrdit znovu. Bez signálu a s čekajícím odečtem z tanku ve frontě
+  telefonu (`tankFronta.ts`) se oprava neukládá — pivo by se odečetlo dvakrát. Opakování se stejným klíčem nic nezdvojí.
+- Okno „Upravit" dál přepíše objem bez stopy (má u pole nápovědu); migraci spouští majitel (Audit → Databázové
+  migrace). Do té doby Sklep funguje jako dřív a tabulka se do kopie bez signálu jen přeskočí (`docs/offline.md`).
+
 ## Počítání v poli inventury
 - Majitel 2. 12. 2026: „u 12 sv 1 l 58 a na druhým místě 17x12 plus 2… ať nemusím na kalkulačku". Pole „Napočítáno"
   / „Inventura" (Úprava skladu, měsíční Inventura, inventura obchodu) je `src/components/PoleSVypoctem.tsx`: číslo jako

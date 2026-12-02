@@ -39,8 +39,8 @@ export const TABULKY_KOPIE: readonly string[] = [
   // sklad: výdeje, inventury, akce
   'fasovani', 'fasovani_private', 'writeoffs', 'inventory', 'inventory_adjustments', 'tydenni_inventura',
   'tydenni_uzaverky', 'closed_months', 'akce', 'akce_items', 'label_purchases', 'obal_nakupy',
-  // sklep
-  'cellar_tanks', 'cellar_transfers', 'cellar_tank_cycles', 'sanitation_logs',
+  // sklep (tank_opravy_objemu = ruční opravy objemu a výtraty z nich, migrace 20261231520000)
+  'cellar_tanks', 'cellar_transfers', 'cellar_tank_cycles', 'sanitation_logs', 'tank_opravy_objemu',
   // provoz kolem
   'sdilene_poznamky', 'reminders', 'checklisty_hotovo', 'whatsapp_senders',
   // prodejna (obchod)
@@ -75,6 +75,12 @@ export type VysledekStahovani = {
 
 class ChybaSite extends Error {}
 class ChybaPrihlaseni extends Error {}
+/**
+ * Tabulka v databázi ještě není — správce nespustil migraci, která ji zakládá (PostgREST odpoví 404
+ * s kódem PGRST205). Taková tabulka nemá žádné řádky, takže kopii „neúplnou" nedělá: jinak by appka
+ * do spuštění migrace hlásila „Data: zatím jen část" kvůli tabulce, ve které nic být nemůže.
+ */
+class ChybiTabulka extends Error {}
 
 const adresaServeru = (): string => String(import.meta.env.VITE_SUPABASE_URL ?? '').replace(/\/$/, '');
 const verejnyKlic = (): string => String(import.meta.env.VITE_SUPABASE_ANON_KEY ?? '');
@@ -102,6 +108,12 @@ export async function stahniTabulku(tabulka: string, token: string): Promise<Rad
   const nacti = async (razeni: boolean, offset: number): Promise<Radek[]> => {
     const res = await stranka(tabulka, token, razeni, offset);
     if (res.status === 401) throw new ChybaPrihlaseni(tabulka);
+    if (res.status === 404) {
+      let kod: unknown = null;
+      try { kod = ((await res.json()) as { code?: unknown } | null)?.code ?? null; } catch { /* odpověď bez JSON */ }
+      if (kod === 'PGRST205' || kod === '42P01') throw new ChybiTabulka(tabulka);
+      throw new Error('server odpověděl 404');
+    }
     if (!res.ok) throw new Error(razeni && res.status === 400 ? 'tabulka bez id má víc řádků, než se vejde do jednoho dotazu' : `server odpověděl ${res.status}`);
     let cast: unknown;
     try { cast = await res.json(); } catch { throw new ChybaSite(tabulka); }      // spojení spadlo uprostřed odpovědi
@@ -168,6 +180,8 @@ async function stahni(co: 'vse' | readonly string[]): Promise<VysledekStahovani>
         pocty[tabulka] = rows.length;
         stazene.push(tabulka);
       } catch (e) {
+        // Tabulka, kterou migrace teprve založí: není co stáhnout ani co hlásit (viz ChybiTabulka).
+        if (e instanceof ChybiTabulka) continue;
         if (e instanceof ChybaSite) konec = 'sit';
         else if (e instanceof ChybaPrihlaseni) konec = 'prihlaseni';
         nestazene.push({ tabulka, duvod: e instanceof ChybaSite ? 'bez spojení' : e instanceof ChybaPrihlaseni ? 'přihlášení vypršelo' : String((e as Error)?.message ?? e) });

@@ -16,6 +16,8 @@ import '../src/index.css';
 import ToastHost from '../src/components/ToastHost';
 import { VarkySklep } from '../src/components/VarkySklep';
 import { ZtratyTankuPrehled } from '../src/components/ZtratyTankuPrehled';
+import OpravaObjemuTanku from '../src/components/OpravaObjemuTanku';
+import type { OpravaObjemu } from '../src/lib/opravaObjemu';
 import { StaceniBezTanku } from '../src/components/StaceniBezTanku';
 import StatistikaOdberatelu from '../src/components/StatistikaOdberatelu';
 import StatistikaPoPivech from '../src/components/StatistikaPoPivech';
@@ -97,9 +99,29 @@ function OknoStaceniJine() {
   );
 }
 
+// Ruční opravy objemu tanku (2. 12. 2026) — vymyšlené, jen pro náhled.
+const OPRAVY_UKAZKA: OpravaObjemu[] = [
+  { id: 'op1', tank_id: 't8', tank_label: 'Tank 8', beer_id: 'b-12sv', beer_name: '12° Světlý ležák', cyklus_od: '2026-11-20T07:00:00Z', pocatek_l: 7000, objem_pred_l: 4262, objem_po_l: 4200, poznamka: 'změřeno stavoznakem', provedl_jmeno: 'Honza', created_at: '2026-12-02T13:05:00Z' },
+  { id: 'op2', tank_id: 't7', tank_label: 'Tank 7', beer_id: 'b-jan', beer_name: 'Jantar', cyklus_od: '2026-11-01T07:00:00Z', pocatek_l: 3700, objem_pred_l: 2000, objem_po_l: 1900, poznamka: 'kvasnice na dně', provedl_jmeno: 'Petr', created_at: '2026-11-28T09:40:00Z' },
+  { id: 'op3', tank_id: 't8', tank_label: 'Tank 8', beer_id: 'b-12sv', beer_name: '12° Světlý ležák', cyklus_od: '2026-10-05T07:00:00Z', pocatek_l: 7500, objem_pred_l: 300, objem_po_l: 320, poznamka: null, provedl_jmeno: 'Honza', created_at: '2026-11-12T16:20:00Z' },
+];
+
 const OBRAZOVKY = {
   varky: { popis: 'Sklep → Várky & kvašení', vykresli: () => <VarkySklep beers={data.beers as any} tanks={data.cellar_tanks as any} /> },
-  ztraty: { popis: 'Sklep → Ztráty při stáčení', vykresli: () => <ZtratyTankuPrehled cycles={data.cellar_tank_cycles as any} /> },
+  ztraty: { popis: 'Sklep → Ztráty při stáčení (i výtraty z ručních oprav objemu)', vykresli: () => <ZtratyTankuPrehled cycles={data.cellar_tank_cycles as any} opravy={OPRAVY_UKAZKA} /> },
+  // Okno „Opravit objem" u tanku (2. 12. 2026).
+  opravaObjemu: {
+    popis: 'Sklep → Opravit objem (okno)',
+    vykresli: () => (
+      <OpravaObjemuTanku
+        tank={{ id: 't8', label: 'Tank 8', current_volume_l: 4200, initial_volume_l: 7000, current_beer_name: '12° Světlý ležák' }}
+        kapacitaL={7500}
+        opravyVCyklu={OPRAVY_UKAZKA.slice(0, 1)}
+        onClose={() => {}}
+        onUlozeno={() => {}}
+      />
+    ),
+  },
   // Statistika → Odběratelé: jeden odběratel podrobně (2. 12. 2026). Vymyšlená historie od července.
   odberatele: { popis: 'Statistika → Odběratelé (jeden odběratel podrobně)', vykresli: () => <NahledOdberatelu /> },
   // Okno stáčení KEG s výběrem dne: „Jiné" místo „Týden" otevře kalendář (2. 12. 2026).
