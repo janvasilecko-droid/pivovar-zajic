@@ -14,14 +14,14 @@ rozdělané". Tenhle soubor říká, kde se skončilo. Až bude všechno hotové
 
 Majitel schválil způsob: „Tlačítko Vyškrtnout od teď" (vyškrtnutí se dřív nikde neukládalo; zpětně se nehádá).
 
-Hotovo v kódu (testy a mutační kontrola 20/20 prošly po jednom, celé `npx vitest run` ještě doběhnout):
+Hotovo v kódu (celé `npx vitest run` prošlo: 647 souborů, 8 609 testů; mutační kontrola 20/20):
 - migrace `supabase/migrations/20261231510000_male_sudy_vyskrtnute.sql` (nová tabulka, RLS),
 - `src/lib/vyskrtnuteSudy.ts` + tlačítko v `src/screens/Orders.tsx` (červený rámeček malých sudů nad počet),
 - `src/lib/poptavkaMalychSudu.ts` + `src/components/StatistikaMalychSudu.tsx` (objednáno / stočeno / odesláno,
   červeně vyškrtnuto a zrušeno, „Mohlo být objednáno"), načtení v `src/screens/History.tsx`,
 - náhled `nahled/obrazovky.html?c=maleSudyNadPocet`, Návod k použití, CLAUDE.md.
 
-Zbývá: celé `npx vitest run`, `npm run build` + `zkontroluj-css-podlaha` + `zkontroluj-velikost`,
+Zbývá: `npm run build` + `zkontroluj-css-podlaha` + `zkontroluj-velikost`,
 `node scripts/e2e.mjs` (náhled `npx vite --config vite.nahled.config.ts`, po úpravě mocku server restartovat),
 pak PR (ruční krok: majitel spustí migraci v appce Audit → Databázové migrace) a se souhlasem majitele sloučit.
 
