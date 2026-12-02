@@ -72,6 +72,7 @@ beforeEach(() => {
     r({ zdroj: 'lahve', druh_obalu: 'bottle', objem_l: 1, kusu: 30 }),
     r({ zdroj: 'prodejna', druh_obalu: 'bottle', objem_l: 1, kusu: 8 }),
     r({ zdroj: 'prodejna', pivo: 'Grep', beer_id: 'bgr', limonada: true, druh_obalu: 'bottle', objem_l: 1, kusu: 4 }),
+    r({ zdroj: 'objednavky', odberatel_text: 'Maneo', den: '2026-02-10' }),
     r({ zdroj: 'objednavky', odberatel_text: 'Lokálka', den: '2026-06-28' }),
   ];
 });
@@ -87,7 +88,8 @@ describe('Statistika: starší data z tabulek', () => {
       ['2026-03-03', 'b12', 2], ['2026-03-03', 'bsa', 1], ['2025-01-28', 'archiv:IPL', 2],
     ]);
     expect(p.archiv.lahve).toEqual([{ entry_date: '2026-03-03', beer_id: 'b12', package_id: 'l1', quantity: 30 }]);
-    expect(p.archiv.orders.map((o: any) => o.place_name)).toEqual(['Lokálka']);
+    expect(p.archiv.orders.map((o: any) => o.place_name)).toEqual(['Maneo', 'Lokálka']);
+    // Poslední den objednávek z tabulek (pro poznámku u odběratelů) — nejpozdější, ne první řádek.
     expect(p.archiv.objednavkyDo).toBe('2026-06-28');
     // Aktivní piva napřed, neaktivní Summer Ale (má data v tabulce) a IPL z tabulky za nimi; Grep (limonáda jen v prodejně) ne.
     expect(p.piva.map((b: any) => b.id)).toEqual(['b12', 'bsa', 'archiv:IPL']);
@@ -107,8 +109,23 @@ describe('Statistika: starší data z tabulek', () => {
     expect(props.prodejna!.sArchivem).toBe(true);
   });
 
+  it('jen lahve z tabulek (bez sudů a objednávek): Výstav archiv dostane taky', async () => {
+    archiv.radky = [r({ zdroj: 'lahve', druh_obalu: 'bottle', objem_l: 1, kusu: 30 })];
+    render(<History />);
+    await waitFor(() => expect(props.vystav?.archiv?.lahve?.length).toBe(1));
+    expect(props.vystav!.archiv.sudy).toEqual([]);
+    expect(props.vystav!.archiv.objednavkyDo).toBeNull();
+    expect(screen.getByText(/Tady jen zápisy v appce/)).toBeTruthy();
+  });
+
   it('bez archivu (migrace ještě neběžela) je všechno jako dřív', async () => {
     archiv.radky = [];
+    const { unmount } = render(<History />);
+    await waitFor(() => expect(props.vystav?.keggingRows?.length).toBe(1));
+    expect(props.vystav!.archiv).toBeUndefined();
+    expect(screen.getByText(/Letos v kusech/)).toBeTruthy();
+    expect(screen.queryByText(/Tady jen zápisy v appce/)).toBeNull();
+    unmount();
     render(<History initialSubTab="prodejna" />);
     await waitFor(() => expect(props.prodejna?.zapisy?.length).toBe(1));
     expect(props.prodejna!.sArchivem).toBe(false);

@@ -39,13 +39,20 @@ const hlavickaKeg = [
   [null, 'Druh piva', '50 l', '30 l ', '20 l ', '15 l ', '10 l '],
 ];
 
-function sesit(listy: { nazev: string; aoa: unknown[][]; origin?: string }[]): Uint8Array {
+function sesit(listy: { nazev: string; aoa: unknown[][]; origin?: string }[], volby: { system1904?: boolean } = {}): Uint8Array {
   const wb = XLSX.utils.book_new();
   for (const l of listy) {
     const ws = XLSX.utils.aoa_to_sheet([]);
     XLSX.utils.sheet_add_aoa(ws, l.aoa, { origin: l.origin ?? 'A1' });
+    // Jako skutečný soubor z Excelu: rozsah listu začíná první vyplněnou buňkou (např. B3), ne v A1.
+    if (l.origin) {
+      const zacatek = XLSX.utils.decode_cell(l.origin);
+      ws['!ref'] = XLSX.utils.encode_range({ s: zacatek, e: XLSX.utils.decode_range(ws['!ref'] as string).e });
+    }
     XLSX.utils.book_append_sheet(wb, ws, l.nazev);
   }
+  // Excel na Macu (starší sešity) počítá dny od 1. 1. 1904.
+  if (volby.system1904) wb.Workbook = { WBProps: { date1904: true } };
   return new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
 }
 
@@ -75,6 +82,13 @@ describe('prectiSesit', () => {
     const bajty = sesit([{ nazev: 'List1', origin: 'B3', aoa: [...hlavickaKeg, [serial('2025-05-05'), 'Jantar', 1]] }]);
     const { vysledek } = await prectiSesit(bajty);
     expect(vysledek.radky.map((r) => [r.radek, r.pivo])).toEqual([[5, 'Jantar']]);
+  });
+
+  it('sešit s kalendářem od 1904 (Excel na Macu): datum se neposune o 4 roky', async () => {
+    const den1904 = serial('2025-05-05') - 1462; // stejný den v systému 1904
+    const bajty = sesit([{ nazev: 'List1', aoa: [...hlavickaKeg, [den1904, 'Jantar', 1]] }], { system1904: true });
+    const { vysledek } = await prectiSesit(bajty);
+    expect(vysledek.radky.map((r) => r.den)).toEqual(['2025-05-05']);
   });
 
   it('ručně vybraný druh má přednost; soubor bez hlavičky řekne proč', async () => {
