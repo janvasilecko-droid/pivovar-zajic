@@ -82,7 +82,8 @@ beforeEach(() => {
     cellar_tanks: [
       ...[1, 2, 3].map((i) => tank(`Spilka ${i}`)),
       ...[1, 2, 3, 4, 5].map((i) => tank(`Tank ${i}`)),
-      tank('Tank 6', { status: 'sanitizing' }),
+      // Zavřený tank v sanitaci si jméno piva nechává (endTank ho nemaže) — opravovat se ale nemá.
+      tank('Tank 6', { status: 'sanitizing', current_beer_id: 'b-jan', current_beer_name: 'Jantar', current_volume_l: 0, initial_volume_l: 3500 }),
       tank('Tank 7', { status: 'emptying', current_beer_id: 'b-jan', current_beer_name: 'Jantar', current_volume_l: 1900, initial_volume_l: 3700, started_at: '2026-11-01T07:00:00+00:00' }),
       tank('Tank 8', { status: 'active', current_beer_id: 'b-12', current_beer_name: '12° Světlý ležák', current_volume_l: 4200, initial_volume_l: 7000, started_at: START_T8 }),
     ],
@@ -102,7 +103,7 @@ async function otevri() {
 }
 
 describe('Sklep — Opravit objem', () => {
-  it('tlačítko je jen u tanku s pivem (ne u prázdného a sanitovaného)', async () => {
+  it('tlačítko je jen u tanku s pivem v cyklu (ne u prázdného ani u zavřeného v sanitaci, i když jméno piva má)', async () => {
     await otevri();
     expect(within(kartaTanku('Tank 8')).getByTestId('opravit-objem')).toBeTruthy();
     expect(within(kartaTanku('Tank 7')).getByTestId('opravit-objem')).toBeTruthy();
