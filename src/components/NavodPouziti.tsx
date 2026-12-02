@@ -532,6 +532,10 @@ const ODDILY: Oddil[] = [
         jak: 'U každého listu je zaškrtávátko — dá se stáhnout jen KEG nebo jen Lahve. Záporné řádky (ruční opravy přepočtu) se ve výchozím stavu vynechávají.',
       },
       {
+        co: 'Odeslat e-mailem (účetní a sobě)',
+        jak: 'Pod „Stáhnout sešit“ je „Odeslat e-mailem“: pošle tentýž sešit (stejné období, stejné zaškrtnuté listy) rovnou e-mailem, nic se neukládá do telefonu. Pod tlačítkem je napsané, kam půjde; před odesláním se appka zeptá. Poprvé to nastaví správce tlačítkem „Nastavit e-mail“: svou schránku (odesílatele), heslo pro aplikace (u Gmailu zapni dvoufázové ověření a vytvoř ho na myaccount.google.com/apppasswords — běžné heslo ke schránce nefunguje), Komu (účetní) a Kopii (sobě). Server se doplní sám podle schránky (Gmail, Seznam). „Poslat zkoušku mně“ pošle krátký e-mail jen tobě — tím se ověří přihlášení. Heslo se uloží na server a do appky se už nikdy neukáže. Ze schránek Outlook / Hotmail / iCloud se poslat nedá (jejich server umí jen port, který je zavřený).',
+      },
+      {
         co: 'Načíst z Excelu',
         jak: 'Pro sešity, do kterých zapisuje kolega mimo appku (evidence mimo appku). „Načíst přímo z Disku" stáhne soubor automaticky (jednou nastavený servisní účet appky), nebo ho nahraj ručně. Nahoře v náhledu vybereš, které dny načíst (Včera — výchozí, Dnes, Tento týden, Tento měsíc, Od – do, Vše) — starší historie ze souboru se nezapíše. Appka ukáže, co jde zapsat rovnou a co potřebuje kontrolu, a zapíše teprve po potvrzení. Druhé nahrání/načtení stejného souboru přidá jen nové řádky.',
       },

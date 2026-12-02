@@ -207,6 +207,8 @@ function dotaz(tabulka: string) {
 }
 
 export const supabase = {
+  // Jen to, co čtou obrazovky v náhledu (EmailExportu si bere token pro edge funkci).
+  auth: { getSession: async () => ({ data: { session: { access_token: 'nahled' } } }) },
   from(tabulka: string) {
     return {
       select: (_cols?: string) => dotaz(tabulka),
