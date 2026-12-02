@@ -449,7 +449,11 @@ export default function Orders({
   const [itemFilterBeerId, setItemFilterBeerId] = useState<string | null>(null); // New state for item filter
   const [itemFilterPackageId, setItemFilterPackageId] = useState<string | null>(null); // New state for item filter
   useEffect(() => { loadAliasMap().then(setAliasMap).catch(() => {}); }, []);
-  useEffect(() => { loadPlaceAliasMap().then(setPlaceAliasMap).catch(() => {}); }, []);
+  // S načteným katalogem odběratelů znovu: loadPlaceAliasMap pak zároveň uklidí
+  // z paměti telefonu zkratky, které už v databázi nejsou a ukazují na cizího odběratele.
+  const mamOdberatele = places.length > 0;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { loadPlaceAliasMap(mamOdberatele ? places : null).then(setPlaceAliasMap).catch(() => {}); }, [mamOdberatele]);
 
   // Povolení odesílatelé WhatsApp (whitelist) — prázdný seznam = povoleno vše.
   // Realtime subscription čte z ref, aby nemusela měnit dependency.

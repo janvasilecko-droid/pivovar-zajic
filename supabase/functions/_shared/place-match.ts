@@ -34,7 +34,37 @@ export function wantsOwnOrder(text: string): boolean {
   // které `\b` po sobě NEVIDÍ jako hranici — celá skupina "mn[eě]\b" u "mně"
   // před mezerou/čárkou nikdy nesedla (z provozu 16. 9. 2026, chyceno až
   // testem: "posli mně 2x30" se nepoznalo jako "pro mě").
-  return /(?:^|\s)pro\s+(?:m[eě]|mne|mn[eě])(?![a-záčďéěíňóřšťúůýž])|(?:^|\s)(?:mi|mn[eě])(?![a-záčďéěíňóřšťúůýž])|pro\s+sebe/i.test(text);
+  return /(?:^|\s)pro\s+(?:m[eě]|mne|mn[eě])(?![a-záčďéěíňóřšťúůýž])|(?:^|\s)(?:mi|mn[eě])(?![a-záčďéěíňóřšťúůýž])|pro\s+sebe/i.test(bezMiUSdeleni(text));
+}
+
+// „Teď mi píše Míla z Lokálky, že by chtěl 7x50l 12sv" (2. 12. 2026): „mi" tu
+// patří ke slovesu SDĚLENÍ — někdo pisateli píše, volá, říká — a neznamená, že
+// je objednávka pro pisatele. Zpráva se četla jako objednávka pro Petra, který
+// ji jen předával; majitel: „Když je ta zpráva takhle, tak je odběratel Míla,
+// Lokálka."
+//
+// Záměrně úzké: jen tvary „(on/ona) píše, psal, napsal, odepsal, volá, volal,
+// zavolal, říká, říkal, řekl, hlásí, hlásil, ozval se". Rozkazy zůstávají
+// objednávkou pro pisatele — „připiš mi", „napiš mi 2x30", „pošli mi",
+// „zavolej mi" sem nepatří (za kmenem „píš/pis" musí být samohláska).
+const PISMENO = "a-záčďéěíňóřšťúůýž";
+const SLOVESO_SDELENI = [
+  `p[ií][sš][eaáiíuú][${PISMENO}]*`, // píše, pise, pisa, píšou
+  `(?:na|ode?)?psal[aiy]?`, // psal, napsala, odepsali
+  `(?:za)?vol[aá](?:l[aiy]?|j[ií])?`, // volá, volal, zavolala, volají
+  `[řr][ií]k[aá](?:l[aiy]?|j[ií])?`, // říká, říkal, říkají
+  `[řr]ekl[aiy]?`, // řekl, řekla
+  `hl[aá]s[ií](?:l[aiy]?)?`, // hlásí, hlásil
+  `ozval[aiy]?\\s+se`, // ozval se
+].join("|");
+const MI = `(?:mi|mn[eě])(?![${PISMENO}])`;
+// „mi píše", „mi teď píše" (nejvýš dvě slova mezi) a „píše mi", „ozval se mi".
+const MI_PRED_SLOVESEM = new RegExp(`(^|\\s)${MI}((?:\\s+[^\\s,.;:!?]+){0,2}?\\s+(?:${SLOVESO_SDELENI})(?![${PISMENO}]))`, "gi");
+const MI_ZA_SLOVESEM = new RegExp(`((?:^|[^${PISMENO}])(?:${SLOVESO_SDELENI}))\\s+${MI}`, "gi");
+
+/** Text bez „mi/mně", které patří ke slovesu sdělení („píše mi", „mi volal"). */
+function bezMiUSdeleni(text: string): string {
+  return text.replace(MI_PRED_SLOVESEM, "$1$2").replace(MI_ZA_SLOVESEM, "$1");
 }
 
 export function escapeRegExp(s: string): string {
@@ -68,6 +98,32 @@ export function placeSignificantWords(n: string): string[] {
   return n.split(/\s+/).filter((w) => w.length >= 3 && !PLACE_STOPWORDS.has(w));
 }
 
+// Druhy provozoven z PLACE_STOPWORDS, u kterých se pozná i jiný pád („z Lokálky",
+// „do hospody", „v restauraci"). Krátká slova (bar, klub, pub, sála) jen přesně.
+const DRUHY_PROVOZOVEN = [
+  'hospoda', 'restaurace', 'pivnice', 'vinarna', 'hostinec', 'kavarna', 'cukrarna',
+  'penzion', 'hotel', 'motel', 'lokalka', 'pivovar', 'minipivovar', 'stodola',
+];
+const SAMOHLASKA = /[aeiouy]$/;
+/** Pádové koncovky za kmenem. „Hospodář" ani „pivovarský" jimi nekončí. */
+const KONCOVKY = new Set(['a', 'e', 'i', 'o', 'u', 'y', 'ou', 'em']);
+
+/**
+ * Je `slovo` (bez diakritiky, malými) druh provozovny — i v jiném pádě?
+ * Vrací základní tvar („lokalky" → „lokalka"), jinak null. Kmen = slovo bez
+ * koncové samohlásky; za ním jen pádová koncovka („lokálkou", „hotelu").
+ */
+export function druhProvozovny(slovo: string): string | null {
+  for (const druh of DRUHY_PROVOZOVEN) {
+    if (slovo === druh) return druh;
+    const kmen = SAMOHLASKA.test(druh) ? druh.slice(0, -1) : druh;
+    if (slovo.startsWith(kmen) && KONCOVKY.has(slovo.slice(kmen.length))) return druh;
+    // „v Lokálce", „o hospůdce": -ka se v 3. a 6. pádě mění na -ce.
+    if (druh.endsWith('ka') && slovo === `${druh.slice(0, -2)}ce`) return druh;
+  }
+  return null;
+}
+
 // Ověří, že kandidát na odběratele je "ukotven" v textu zprávy. Jméno
 // odesílatele se k ukotvení NEPOUŽÍVÁ — odesílatel je jen posel/doručovatel,
 // odběratel musí být uvedený UVNITŘ textu zprávy. Brání tomu, aby AI vymyslelo
@@ -92,8 +148,48 @@ export function isPlaceGrounded(candidate: string, messageText: string): boolean
       const kmen = w.slice(0, -1);
       return m.startsWith(kmen) && m.length - kmen.length >= 1 && m.length - kmen.length <= 2;
     }))) return true;
+    return false;
+  }
+  // Jméno, ve kterém je JEN druh provozovny („Lokálka" — AI ho vrátí v 1. pádu,
+  // ve zprávě stojí „z Lokálky"): žádné podstatné slovo nemá, takže by nikdy
+  // ukotvené nebylo. Stačí, když ve zprávě stojí tentýž druh provozovny.
+  // Jestli to některého odběratele opravdu určuje, rozhodne až katalog
+  // (jedinySDruhemProvozovny) — musí ho mít v názvu právě jeden.
+  const druhy = c.split(' ').map(druhProvozovny).filter((d): d is string => d !== null);
+  if (druhy.length > 0) {
+    const veZprave = new Set(msg.split(' ').map(druhProvozovny));
+    return druhy.some((d) => veZprave.has(d));
   }
   return false;
+}
+
+/** Předložky, za kterými stojí provozovna, odkud někdo píše („Míla z Lokálky", „Honza od Labutě"). */
+const ODKUD = new Set(['z', 'ze', 'od']);
+
+/**
+ * Jediný odběratel, který má v názvu daný druh provozovny.
+ *
+ * „Lokálka", „hospoda", „pivnice" samy odběratele neurčují, proto jsou mezi
+ * PLACE_STOPWORDS. Když ale takové slovo má v názvu JEDINÝ odběratel v katalogu
+ * („Lokálka Říčany"), je jím určený jednoznačně — a dřív se nenašel vůbec:
+ * „Míla z Lokálky" skončilo jako neznámý odběratel (2. 12. 2026).
+ *
+ * Jen pro krátké jméno, které je celé druh provozovny („Lokálka"), nebo jím
+ * končí za předložkou („Míla z Lokálky"). „Restaurace U Dubu" sem nepatří —
+ * tam je jméno za druhem a jiná restaurace v katalogu s ním nemá nic společného.
+ * Dva odběratelé s tímtéž slovem = nejednoznačné = nic.
+ */
+function jedinySDruhemProvozovny(
+  c: string,
+  places: { id: string; name: string }[],
+): { id: string; name: string } | null {
+  const slova = c.split(' ').filter(Boolean);
+  if (slova.length === 0 || slova.length > 4) return null;
+  const posledni = druhProvozovny(slova[slova.length - 1]);
+  if (!posledni) return null;
+  if (slova.length > 1 && !ODKUD.has(slova[slova.length - 2])) return null;
+  const kandidati = places.filter((p) => normPlaceName(p.name).split(' ').includes(posledni));
+  return kandidati.length === 1 ? kandidati[0] : null;
 }
 
 // Bezpečné přiřazení odběratele Z KATALOGU: kandidát musí být ukotven v textu
@@ -179,6 +275,11 @@ export function matchAgainstCatalog(
     if (fuzzyBest && fuzzyBest.score >= 0.8) return { id: fuzzyBest.id, name: fuzzyBest.name };
   }
 
+  // 6) Až když nic z toho: druh provozovny, který má v názvu jediný odběratel
+  //    („Lokálka" / „Míla z Lokálky" → „Lokálka Říčany").
+  const jediny = jedinySDruhemProvozovny(c, places);
+  if (jediny) return { id: jediny.id, name: jediny.name };
+
   return { id: null, name: null };
 }
 
@@ -188,8 +289,32 @@ export function matchPlaceSafely(
   places: { id: string; name: string }[],
   placeAliases: { wrong_name: string; correct_name: string }[]
 ): { id: string | null; name: string | null } {
-  if (!isPlaceGrounded(candidate, messageText)) return { id: null, name: null };
+  if (!isPlaceGrounded(candidate, messageText)) return celyNazevPodleDruhu(candidate, messageText, places) ?? { id: null, name: null };
   return matchAgainstCatalog(candidate, places, placeAliases);
+}
+
+/**
+ * AI vrátila CELÝ název odběratele z katalogu („Lokálka Říčany"), ale ve zprávě
+ * z něj stojí jen druh provozovny („píše Míla z Lokálky"). Ukotvením neprojde —
+ * „Říčany" ve zprávě nejsou. Platí, jen když ten druh provozovny má v názvu
+ * jediný odběratel v katalogu: pak nejde o hádání mezi dvěma podniky.
+ */
+function celyNazevPodleDruhu(
+  candidate: string,
+  messageText: string,
+  places: { id: string; name: string }[],
+): { id: string; name: string } | null {
+  const c = normPlaceName(candidate);
+  const presny = places.filter((p) => normPlaceName(p.name) === c);
+  if (presny.length !== 1) return null;
+  const veZprave = new Set(normPlaceName(messageText).split(' ').map(druhProvozovny));
+  for (const slovo of c.split(' ')) {
+    const druh = druhProvozovny(slovo);
+    if (!druh || !veZprave.has(druh)) continue;
+    const sDruhem = places.filter((p) => normPlaceName(p.name).split(' ').includes(druh));
+    if (sDruhem.length === 1 && sDruhem[0].id === presny[0].id) return { id: presny[0].id, name: presny[0].name };
+  }
+  return null;
 }
 
 /**

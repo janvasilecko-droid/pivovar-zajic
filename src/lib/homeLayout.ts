@@ -1100,27 +1100,113 @@ export function jeNakladkaNaPlose(raw: unknown): boolean {
 }
 
 /**
- * Provede požadavek z Rozvozu. „Přidat" dá dlaždici úplně nahoru na první
- * stránku (přes celou šířku) a stránku znovu seřadí shora dolů, ať se nová
- * dlaždice neodsune až pod všechny ostatní. „Odebrat" ji z plochy sundá, ale
- * NEschová — jde si ji zase přidat.
+ * Zavře řádky stránky, které po odebrané dlaždici zůstaly ÚPLNĚ prázdné:
+ * dlaždice pod nimi posune nahoru. Nic jiného nemění — sloupec, pořadí ani
+ * mezery jinde na stránce.
+ *
+ * Schválně NEpoužívá `vyrovnejStranku`. Ta skládá dlaždice znovu podle počtu
+ * sloupců obrazovky, jenže uložené rozložení je JEDNO pro telefon (9 sloupců)
+ * i počítač (18) a požadavek z Rozvozu provede to zařízení, které otevře
+ * plochu první. Srovnání na 18 sloupců by rozházelo plochu poskládanou na
+ * telefonu. Posun o celé řádky na počtu sloupců nezávisí.
+ *
+ * Když některá dlaždice na stránce pozici nemá, nedá se říct, které řádky
+ * jsou volné — pak se nemění nic (nehádat).
+ */
+function zavriRadkyPoDlazdici(layout: HomeLayout, pageIndex: number, odRadku: number, vyska: number): HomeLayout {
+  const rozsahy: { id: TileId; y: number; h: number }[] = [];
+  for (const id of layout.pages[pageIndex] ?? []) {
+    const o = layout.overrides[id];
+    if (typeof o?.y !== 'number') return layout;
+    rozsahy.push({ id, y: o.y, h: Math.max(MIN_H, o.h ?? DEFAULT_H) });
+  }
+  const prazdne: number[] = [];
+  for (let r = odRadku; r < odRadku + vyska; r++) {
+    if (!rozsahy.some((t) => t.y <= r && r < t.y + t.h)) prazdne.push(r);
+  }
+  if (prazdne.length === 0) return layout;
+  const overrides = { ...layout.overrides };
+  for (const t of rozsahy) {
+    const posun = prazdne.filter((r) => r < t.y).length;
+    if (posun > 0) overrides[t.id] = { ...overrides[t.id], y: t.y - posun };
+  }
+  return { ...layout, overrides };
+}
+
+/**
+ * Provede požadavek z Rozvozu.
+ *
+ * „Přidat" dá dlaždici na první stránku a OSTATNÍ NECHÁ, KDE JSOU. Dřív jim
+ * zahodilo pozice a stránku seřadilo znovu shora dolů (28. 9. 2026, kdy byla
+ * nakládka velká dlaždice nahoře a nesměla se odsunout pod ostatní). Od
+ * 29. 9. je to ale okno NAD dlaždicemi — na tom, kde dlaždice v mřížce leží,
+ * mimo úpravu plochy nezáleží — a přeskládání jen rozházelo plochu, kterou si
+ * člověk srovnal. Dlaždice si najde první volné místo (ensurePositions).
+ *
+ * „Odebrat" ji z plochy sundá, ale NEschová — jde si ji zase přidat. Řádky,
+ * které na stránce zabírala jen ona, se zavřou (zavriRadkyPoDlazdici) — jinak
+ * by po ní zůstala díra (1. 12. 2026: dva prázdné řádky nad dlaždicemi).
+ * Stojí-li vedle ní v řádku jiná dlaždice, nehýbe se nic.
  */
 export function pouzijPozadavekNakladky(layout: HomeLayout, pozadavek: PozadavekNakladky): HomeLayout {
+  const kde = layout.pages.map((p) => p.includes(NAKLADKA_ID));
   const bez = layout.pages.map((p) => p.filter((id) => id !== NAKLADKA_ID));
-  if (pozadavek === 'odebrat') return { ...layout, pages: bez };
-  const prvni = [NAKLADKA_ID, ...(bez[0] ?? [])];
-  const pages = [prvni, ...bez.slice(1)];
-  const overrides = { ...layout.overrides };
-  for (const id of prvni) {
-    const o = overrides[id];
-    if (o) overrides[id] = { ...o, x: undefined, y: undefined };
+  if (pozadavek === 'odebrat') {
+    let vysledek: HomeLayout = { ...layout, pages: bez };
+    const byla = layout.overrides[NAKLADKA_ID];
+    if (typeof byla?.y === 'number') {
+      const odRadku = byla.y;
+      const vyska = Math.max(MIN_H, byla.h ?? DEFAULT_H);
+      kde.forEach((naStrance, i) => { if (naStrance) vysledek = zavriRadkyPoDlazdici(vysledek, i, odRadku, vyska); });
+    }
+    return vysledek;
   }
+  // Už na ploše je — zaškrtnutí podruhé nesmí s ničím hnout.
+  if (kde.some(Boolean)) return layout;
+  const pages = [[NAKLADKA_ID, ...(bez[0] ?? [])], ...bez.slice(1)];
   const vel = DEFAULT_SIZE.nakladka ?? { w: 3, h: 2 };
-  overrides[NAKLADKA_ID] = {
-    ...(overrides[NAKLADKA_ID] ?? { color: defaultColorFor(NAKLADKA_ID, 0) }),
-    w: vel.w, h: vel.h, x: undefined, y: undefined,
+  const overrides = {
+    ...layout.overrides,
+    [NAKLADKA_ID]: {
+      ...(layout.overrides[NAKLADKA_ID] ?? { color: defaultColorFor(NAKLADKA_ID, 0) }),
+      w: vel.w, h: vel.h, x: undefined, y: undefined,
+    },
   };
   return { ...layout, pages, overrides, hidden: layout.hidden.filter((id) => id !== NAKLADKA_ID) };
+}
+
+/** Kdy a jak se „Přehled na plochu" naposledy přepnul (ukládá se do home_layout). */
+export type ZmenaNakladky = { co: PozadavekNakladky; kdy: string };
+
+/**
+ * Co se zapíše do home_layout, když člověk v Rozvozu přepne „Přehled na
+ * plochu": požadavek pro plochu a STOPA, kdy se to stalo.
+ *
+ * Stopa je tu kvůli 1. 12. 2026 („Proč mi zmizelo co naložit?"): okno z plochy
+ * zmizelo, uložené rozložení vypadalo přesně jako po odškrtnutí — ale kdy a na
+ * kterém zařízení se to stalo, nešlo zjistit, protože to appka nikam nepsala.
+ * Požadavek plocha po provedení smaže, stopa zůstává.
+ */
+export function zmenaNakladkyNaPlose(chci: boolean, ted: Date): { nakladkaPozadavek: PozadavekNakladky; nakladkaZmena: ZmenaNakladky } {
+  const co: PozadavekNakladky = chci ? 'pridat' : 'odebrat';
+  return { nakladkaPozadavek: co, nakladkaZmena: { co, kdy: ted.toISOString() } };
+}
+
+/**
+ * Přepnutí „Přehled na plochu" v Rozvozu: zaškrtnutí projde hned, odškrtnutí
+ * se napřed zeptá (`potvrd`). Vrací, co zapsat do home_layout, nebo `null`,
+ * když si to člověk rozmyslel — pak se nesmí změnit nic.
+ *
+ * Pole je hned vedle „Skrýt zavezené" a výsledek (okno zmizí z JINÉ obrazovky)
+ * dřív ohlásila jen krátká hláška, takže se dalo odškrtnout omylem a nevědět
+ * o tom.
+ */
+export async function prepniPrehledNakladky(
+  chci: boolean,
+  o: { potvrd: () => Promise<boolean>; ted: Date },
+): Promise<ReturnType<typeof zmenaNakladkyNaPlose> | null> {
+  if (!chci && !(await o.potvrd())) return null;
+  return zmenaNakladkyNaPlose(chci, o.ted);
 }
 
 export async function saveHomeLayout(userId: string, layout: HomeLayout): Promise<void> {

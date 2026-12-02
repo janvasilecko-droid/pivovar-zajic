@@ -23,6 +23,7 @@ function dotaz(tabulka: string) {
   const q: Record<string, any> = {
     select: () => { vracet = true; return q; },
     update: (patch: Radek) => { zapis = patch; vracet = false; return q; },
+    insert: (radek: Radek) => { (db[tabulka] ??= []).push({ ...radek }); return Promise.resolve({ data: null, error: null }); },
     eq: (s: string, v: any) => { podminky.push((r) => h(r, s) === v); return q; },
     neq: (s: string, v: any) => { podminky.push((r) => h(r, s) !== v); return q; },
     in: (s: string, v: any[]) => { podminky.push((r) => v.includes(h(r, s))); return q; },
@@ -193,11 +194,64 @@ describe('whatsapp-auto-parse: po chybě čtení se zpráva zkusí znovu a běh 
     expect(radek('f1').parsed_otazky).toEqual([UPOZORNENI_ZALOZNI_CTENI, 'Není jasné datum.']);
   });
 
-  it('fotku přečetl Gemini → žádné upozornění na záložní čtení', async () => {
+  it('1. 12. 2026: fotku četla záloha → v hlášení chyb zůstane, kdo ji četl a co se stalo u Gemini', async () => {
+    // Obě fotky z WhatsAppu po 30. 11. četla záloha a nešlo zjistit proč —
+    // čtecí funkce důvod vrací, ale nikam se nezapsal.
+    db.whatsapp_incoming.push(fotka('f1'));
+    ctecka(() => ({ ms: 40_000, json: PRECTENO({
+      _provider: 'ocr+mistral', _zalozni: true,
+      _provider_chyby: [
+        'ocr: přepsáno 44 řádků',
+        'gemini nabízí: gemini-3.5-flash, gemini-flash-latest',
+        'gemini gemini-3.5-flash: HTTP 503 {"error":{"message":"The model is overloaded."}}',
+        'gemini gemini-3.5-flash: HTTP 503 {"error":{"message":"The model is overloaded."}}',
+        'gemini gemini-flash-latest: TimeoutError',
+        'groq llama: HTTP 404 model does not exist',
+      ],
+    }) }));
+    await spust();
+    expect(radek('f1').status).toBe('parsed');
+    expect(db.app_errors).toEqual([{
+      druh: 'odchycena',
+      obrazovka: 'whatsapp-auto-parse',
+      // Je v ní i to, které modely klíč zrovna nabízel — pozná se z toho vyřazený model.
+      zprava: 'Čtení fotky (WhatsApp): četla záloha (ocr+mistral) | nabízí: gemini-3.5-flash, gemini-flash-latest; gemini-3.5-flash: HTTP 503 ×2; gemini-flash-latest: nestihl; přepis 44 ř.',
+    }]);
+    // Do stopy nejde text objednávky ani odpověď služby.
+    expect(JSON.stringify(db.app_errors)).not.toMatch(/overloaded|SKLAD|12° sv/);
+  });
+
+  it('záloha bez zaznamenané potíže u Gemini → stopa to řekne, nic si nedomýšlí', async () => {
+    db.whatsapp_incoming.push(fotka('f1'));
+    ctecka(() => ({ ms: 40_000, json: PRECTENO({ _provider: 'ocr+groq', _zalozni: true }) }));
+    await spust();
+    expect(db.app_errors.map((r) => r.zprava)).toEqual(['Čtení fotky (WhatsApp): četla záloha (ocr+groq) | u Gemini se nezaznamenala žádná potíž']);
+  });
+
+  it('fotku přečetl Gemini → žádné upozornění na záložní čtení a žádná stopa v hlášení chyb', async () => {
     db.whatsapp_incoming.push(fotka('f1'));
     ctecka(() => ({ ms: 40_000 }));
     await spust();
     expect(radek('f1')).toMatchObject({ status: 'parsed', error_message: null, parsed_otazky: [] });
+    expect(db.app_errors ?? []).toEqual([]);
+  });
+
+  it('textová zpráva se do hlášení chyb nezapisuje, ani kdyby ji četla záloha', async () => {
+    db.whatsapp_incoming.push(zprava('t1'));
+    ctecka(() => ({ ms: 5_000, json: PRECTENO({ _provider: 'groq', _zalozni: true }) }));
+    await spust();
+    expect(radek('t1').status).toBe('parsed');
+    expect(db.app_errors ?? []).toEqual([]);
+  });
+
+  it('zápis stopy selže → zpráva se zpracuje stejně', async () => {
+    db.whatsapp_incoming.push(fotka('f1'));
+    Object.defineProperty(db, 'app_errors', { configurable: true, get() { throw new Error('tabulka není'); } });
+    ctecka(() => ({ ms: 40_000, json: PRECTENO({ _provider: 'ocr+mistral', _zalozni: true }) }));
+    await spust();
+    delete (db as Record<string, unknown>).app_errors;
+    expect(radek('f1').status).toBe('parsed');
+    expect(radek('f1').parsed_otazky).toEqual([UPOZORNENI_ZALOZNI_CTENI]);
   });
 
   it('texty jdou před fotku a fotka dostane jen čas, který z běhu zbývá', async () => {

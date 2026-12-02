@@ -1,6 +1,6 @@
 // Proč čtení fotky nevyšlo — věta pro člověka a souhrn pro hledání příčiny (30. 11. 2026).
 import { describe, expect, it } from 'vitest';
-import { duvodNeprecteni, prevazujiciPotiz, rozeberPotiz, souhrnPotizi } from './duvod-neprecteni';
+import { duvodNeprecteni, hlaseniZaloznihoCteniFotky, prevazujiciPotiz, rozeberPotiz, souhrnPotizi } from './duvod-neprecteni';
 
 const NESTIHL = [
   'ocr: přepsáno 14 řádků (21. letos v měsíci)',
@@ -110,5 +110,33 @@ describe('souhrn pro hledání příčiny', () => {
     expect(dlouhy).toHaveLength(100);
     expect(dlouhy.endsWith('…')).toBe(true);
     expect(souhrnPotizi(['gemini a: TimeoutError'], 100)).toBe('a: nestihl');
+  });
+});
+
+describe('hlaseniZaloznihoCteniFotky — stopa, proč fotku z WhatsAppu nečetl Gemini', () => {
+  it('řekne, kdo četl a co se stalo u Gemini', () => {
+    expect(hlaseniZaloznihoCteniFotky({
+      _provider: 'ocr+mistral',
+      _provider_chyby: ['gemini gemini-3.5-flash: HTTP 429 quota', 'gemini gemini-flash-latest: TimeoutError', 'ocr: přepsáno 12 řádků'],
+    })).toBe('Čtení fotky (WhatsApp): četla záloha (ocr+mistral) | gemini-3.5-flash: HTTP 429; gemini-flash-latest: nestihl; přepis 12 ř.');
+  });
+
+  it('bez seznamu potíží si nic nedomýšlí', () => {
+    expect(hlaseniZaloznihoCteniFotky({ _provider: 'ocr+groq' })).toBe('Čtení fotky (WhatsApp): četla záloha (ocr+groq) | u Gemini se nezaznamenala žádná potíž');
+    expect(hlaseniZaloznihoCteniFotky({ _provider: 'ocr+groq', _provider_chyby: 'není pole' })).toContain('nezaznamenala žádná potíž');
+    expect(hlaseniZaloznihoCteniFotky(null)).toBe('Čtení fotky (WhatsApp): četla záloha (neznámo kdo) | u Gemini se nezaznamenala žádná potíž');
+  });
+
+  it('odkud čtení přišlo, jde rozlišit (první čtení × „Přečíst znovu")', () => {
+    expect(hlaseniZaloznihoCteniFotky({ _provider: 'groq' }, 'WhatsApp, Přečíst znovu')).toMatch(/^Čtení fotky \(WhatsApp, Přečíst znovu\): četla záloha \(groq\)/);
+  });
+
+  it('dlouhé jméno čtečky se zkrátí a text odpovědi služby se do stopy nedostane', () => {
+    const text = hlaseniZaloznihoCteniFotky({
+      _provider: 'x'.repeat(200),
+      _provider_chyby: ['gemini gemini-3.5-flash: HTTP 503 {"error":{"message":"The model is overloaded. Please try again later."}}'],
+    });
+    expect(text).not.toMatch(/overloaded/);
+    expect(text.length).toBeLessThan(200);
   });
 });

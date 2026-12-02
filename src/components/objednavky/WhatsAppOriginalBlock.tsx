@@ -70,7 +70,7 @@ export function WhatsAppOriginalBlock({ messageId, orderId, beers, packages, pla
       }
       if (!placeId) { setHledani('nenalezeno'); return; }
       await supabase.from('orders').update({ place_id: placeId, place_name: resolvedName }).eq('id', orderId);
-      await savePlaceAlias(jmeno, placeId, resolvedName).catch(() => {});
+      await savePlaceAlias(jmeno, placeId, resolvedName, places).catch(() => {});
       setHledani('idle');
       onPlaceFound?.();
     } catch (e) {

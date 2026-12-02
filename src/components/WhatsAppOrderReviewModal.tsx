@@ -44,6 +44,7 @@ import { rozdelMaleSudyVObjednavce, silaPiva } from '../lib/maleSudy';
 import { MaleSudyRadek, tridaRadkuSudu } from './MaleSudyVolne';
 import type { Order, OrderItem } from './objednavky/spolecne';
 import { maVlastniObaly, textRikaVlastniSud, poznamkaSVlastnimSudem, POZNAMKA_VLASTNI_SUD } from '../lib/vlastniSudy';
+import { hlaskaPoCteni } from '../lib/hlaskaPoCteni';
 
 /** Jak se skupiny obalů pojmenují v přehledu úpravy. */
 const NAZVY_SKUPIN: Record<SkupinaObalu, string> = {
@@ -1187,10 +1188,12 @@ export function WhatsAppOrderReviewModal(props: WhatsAppOrderReviewModalProps) {
     try {
       // 🧠 Učení: uživatel opravil odběratele, kterého AI rozpoznala špatně →
       // ulož alias (špatný název od AI → správný odběratel), aby to AI příště věděla.
+      // Když původní jméno samo znamená jiného odběratele z katalogu („petr"),
+      // nic se neučí — viz smiSeNaucitZkratkuOdberatele v lib/orderParser.ts.
       const normName = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
       const finalPlaceName = placeName.trim();
       if (origPlaceName && finalPlaceName && normName(origPlaceName) !== normName(finalPlaceName)) {
-        savePlaceAlias(origPlaceName, placeId, finalPlaceName).catch(() => {});
+        savePlaceAlias(origPlaceName, placeId, finalPlaceName, props.places).catch(() => {});
       }
 
       // ✂️ Rozdělení na dva odběratele (viz splitEnabled výš): zaškrtnuté
@@ -1436,15 +1439,8 @@ export function WhatsAppOrderReviewModal(props: WhatsAppOrderReviewModalProps) {
       // Otázky z čerstvého čtení mají přednost před těmi uloženými u zprávy.
       setOtazkyAi(unikatniHlaseni(parsed.otazky ?? []));
 
-      setStatusMessage(
-        unmatched > 0
-          ? (isFirstParse
-              ? `Zpráva rozparsována — ${unmatched} položky nesouhlasí s originálem.`
-              : `Zpráva přečtena znovu — ${unmatched} položky stále nesouhlasí s originálem.`)
-          : (isFirstParse
-              ? 'Zpráva rozparsována — vše sedí s originálem'
-              : 'Zpráva přečtena znovu — vše sedí s originálem')
-      );
+      // U fotky se s originálem nic neporovnává — hláška to nesmí tvrdit (lib/hlaskaPoCteni.ts).
+      setStatusMessage(hlaskaPoCteni({ fotka: isImage, poprve: isFirstParse, nesouhlasi: unmatched }));
     } catch (error) {
       zalogujANahlas('Chyba při opakovaném čtení', error);
       setStatusMessage(srozumitelnaChybaCteni((error as Error).message) || 'Čtení se nepovedlo. Zkuste znovu.');

@@ -5,6 +5,7 @@ import type { Beer, Package, Place } from './supabase';
 import { uloz } from './uloziste';
 import { popisZminkyVycepu } from '../../supabase/functions/_shared/vycep-z-textu';
 import { pivaJmenovanaVTextu, obalVyslovneVRadku, zkratkaObaluPlati } from '../../supabase/functions/_shared/beer-match';
+import { matchAgainstCatalog } from '../../supabase/functions/_shared/place-match';
 
 export type ParsedVoiceOrder = {
   items: ParsedLine[];
@@ -23,6 +24,14 @@ export type ParsedLine = {
   confidence: 'high' | 'low' | 'unknown';
   issues: string[];
   matched_alias?: string | null;
+  /**
+   * Množství není v řádku napsané („Nx", „N ks") — parser vzal první číslo
+   * řádku (záchranný fallback v parseOrderText). U řádku tabulky „Zajíc 12
+   * světlý ležák 20L keg" je to první číslo ale STUPEŇ, ne počet (1. 12. 2026,
+   * Maneo: z přepisu fotky bez sloupce množství vzniklo „12× 12° Světlá 20l").
+   * Kdo takový řádek jen DOPLŇUJE k cizímu čtení, musí vědět, že je to odhad.
+   */
+  mnozstviOdhad?: boolean;
   _removed?: boolean;
   _manual?: boolean;
   bbox?: { x0: number; y0: number; x1: number; y1: number };
@@ -480,7 +489,7 @@ function findBboxForContext(context: string, linesWithBbox?: { text: string; bbo
   return bestScore > 0.15 ? best : undefined;
 }
 
-type Token = { qty: number; volStr: string | null; degree: string | null; start: number; end: number };
+type Token = { qty: number; volStr: string | null; degree: string | null; start: number; end: number; odhad?: boolean };
 
 // 🧠 "VŠE [stupeň]" NA KONCI OBJEDNÁVKY:
 // Pokud text obsahuje "vše 11sv", "vse 11sv", "vše 11", "všechno 11sv" apod.,
@@ -622,7 +631,7 @@ export function parseOrderText(
       if (bare) {
         const qty = parseInt(bare[0], 10);
         if (qty > 0) {
-          tokens.push({ qty, volStr: null, degree: null, start: bare.index ?? 0, end: (bare.index ?? 0) + bare[0].length });
+          tokens.push({ qty, volStr: null, degree: null, start: bare.index ?? 0, end: (bare.index ?? 0) + bare[0].length, odhad: true });
         }
       }
     }
@@ -742,6 +751,7 @@ export function parseOrderText(
         issues,
         matched_alias: alias,
         bbox,
+        ...(t.odhad ? { mnozstviOdhad: true } : {}),
       });
     }
   }
@@ -1480,17 +1490,71 @@ const PRILIS_OBECNA_SLOVA = new Set([
   'diky moc', 'dekuji moc', 'zdravim', 'super', 'ok', 'okay',
 ]);
 
+type OdberatelKatalogu = { id: string; name: string };
+
+/**
+ * Smí se z opravy odběratele naučit zkratka „původní jméno → vybraný odběratel"?
+ *
+ * Ne, když původní jméno už samo znamená JINÉHO odběratele z katalogu. Pak
+ * appka neudělala překlep ve jméně — přiřadila zprávu špatnému zákazníkovi
+ * a oprava platí jen pro tu jednu zprávu.
+ *
+ * 2. 12. 2026: zprávu „Ted mi pisa Mila z Lokalky…" od Petra appka přiřadila
+ * odběrateli „petr". Majitel ho přepnul na „Lokálka Říčany" a appka se naučila
+ * „petr → Lokálka Říčany". Od té chvíle by cokoli se jménem Petr — i jeho
+ * vlastní „pro mě beru…" — nabízela jako Lokálku.
+ *
+ * Ručně („Naučení odběratelé" → Přidat alias) to zadat jde dál; to je vědomé
+ * rozhodnutí (Sklad → Radek).
+ */
+export function smiSeNaucitZkratkuOdberatele(
+  puvodni: string,
+  placeId: string | null | undefined,
+  places: OdberatelKatalogu[] | null | undefined,
+): boolean {
+  if (!places || places.length === 0) return true;
+  const znamy = matchAgainstCatalog(puvodni, places, []);
+  return !znamy.id || znamy.id === placeId;
+}
+
+const KLIC_MISTNICH_ZKRATEK = 'user_learned_place_aliases';
+
+/**
+ * Zkratky odběratelů z paměti telefonu bez těch, které v databázi nejsou a
+ * jejichž text sám znamená JINÉHO odběratele (viz smiSeNaucitZkratkuOdberatele).
+ *
+ * Paměť telefonu se zapisuje při učení hned vedle databáze, ale smazání zkratky
+ * v „Naučení odběratelé" se do ní nedostalo — špatná zkratka by na telefonu,
+ * kde vznikla, platila dál. Co v databázi JE, se nechává: tam o zkratce
+ * rozhoduje člověk.
+ */
+export function procistiMistniZkratky(
+  mistni: Record<string, string>,
+  vDatabazi: ReadonlySet<string>,
+  places: OdberatelKatalogu[],
+): Record<string, string> {
+  const vysledek: Record<string, string> = {};
+  for (const [text, placeId] of Object.entries(mistni)) {
+    if (!vDatabazi.has(text) && !smiSeNaucitZkratkuOdberatele(text, placeId, places)) continue;
+    vysledek[text] = placeId;
+  }
+  return vysledek;
+}
+
 // Uložení naučeného aliasu pro místo (place) do localStorage i Supabase.
 // Když uživatel opraví odběratele, který AI/OCR rozpoznal špatně, uložíme
 // mapping: špatný název (aliasText) → správný odběratel (placeId + correctName).
 // correctName se ukládá, aby ji mohla použít AI (edge funkce) a auto-parse
 // (matchPlaceSafely páruje correct_name proti katalogu odběratelů).
-export async function savePlaceAlias(aliasText: string, placeId: string, correctName?: string): Promise<void> {
+// `places` (katalog) má předat každý, kdo ho má: bez něj se nepozná, že
+// „špatný název" je ve skutečnosti jiný odběratel (smiSeNaucitZkratkuOdberatele).
+export async function savePlaceAlias(aliasText: string, placeId: string, correctName?: string, places?: OdberatelKatalogu[] | null): Promise<void> {
   const norm = normalizePlace(aliasText);
   if (!norm || norm.length < 2) return;
   // Příliš obecné slovo se nenaučí jako alias, i kdyby ho zrovna AI/OCR
   // označila jako "špatně rozpoznaný odběratel" — viz PRILIS_OBECNA_SLOVA výš.
   if (PRILIS_OBECNA_SLOVA.has(norm)) return;
+  if (!smiSeNaucitZkratkuOdberatele(aliasText, placeId, places)) return;
 
   // 1. Okamžitá paměť do localStorage (wrong_name → placeId)
   try {
@@ -1551,10 +1615,22 @@ export async function fetchPlaceAliasesForAdmin(): Promise<PlaceAliasRow[]> {
 }
 
 /** Smaže jeden naučený alias (omylem naučené/špatné přiřazení). */
-export async function deletePlaceAlias(id: string): Promise<void> {
+export async function deletePlaceAlias(id: string, wrongName?: string | null): Promise<void> {
   const { supabase } = await import('./supabase');
   const { error } = await supabase.from('place_aliases').delete().eq('id', id);
   if (error) throw error;
+  // Zkratka se při učení zapsala i do paměti tohohle zařízení — bez smazání
+  // odtud by tu platila dál, i když v seznamu už není.
+  if (wrongName) {
+    try {
+      const ulozene = localStorage.getItem(KLIC_MISTNICH_ZKRATEK);
+      const mapa = ulozene ? JSON.parse(ulozene) : {};
+      if (mapa && Object.prototype.hasOwnProperty.call(mapa, wrongName)) {
+        delete mapa[wrongName];
+        uloz(KLIC_MISTNICH_ZKRATEK, JSON.stringify(mapa));
+      }
+    } catch { /* paměť telefonu není k dispozici — databáze je smazaná, to stačí */ }
+  }
 }
 
 /** Proč se ruční přidání aliasu nepovedlo — ať to jde ukázat, ne jen tiše spolknout. */
@@ -1616,29 +1692,43 @@ export async function upravPlaceAlias(id: string, wrongText: string, placeId: st
   return null;
 }
 
-// Načtení naučených aliasů pro místa (špatný název → placeId)
-export async function loadPlaceAliasMap(): Promise<Map<string, string>> {
+// Načtení naučených aliasů pro místa (špatný název → placeId).
+// S katalogem (`places`) zároveň uklidí paměť telefonu — viz procistiMistniZkratky.
+export async function loadPlaceAliasMap(places?: OdberatelKatalogu[] | null): Promise<Map<string, string>> {
   const map = new Map<string, string>();
 
   // 1. Načtení z localStorage
+  let mistni: Record<string, string> | null = null;
   try {
-    const localSaved = localStorage.getItem('user_learned_place_aliases');
+    const localSaved = localStorage.getItem(KLIC_MISTNICH_ZKRATEK);
     if (localSaved) {
       const parsed = JSON.parse(localSaved);
-      Object.entries(parsed).forEach(([k, v]) => map.set(k, v as string));
+      if (parsed && typeof parsed === 'object') mistni = parsed as Record<string, string>;
     }
   } catch {}
 
   // 2. Načtení ze Supabase (tabulka place_aliases) — fetchAllRows, ne holé
   // .select(): naučené aliasy se nikdy nemažou samy (viz
   // strankovaniDotazu.test.ts).
+  let zDatabaze: { wrong_name: string; place_id: string }[] | null = null;
   try {
     const { fetchAllRows } = await import('./supabase');
-    const { data } = await fetchAllRows('place_aliases', 'wrong_name, place_id').not('place_id', 'is', null);
-    for (const a of (data ?? []) as any[]) {
-      if (a.place_id) map.set(a.wrong_name, a.place_id);
-    }
+    const { data, error } = await fetchAllRows('place_aliases', 'wrong_name, place_id').not('place_id', 'is', null);
+    if (!error && Array.isArray(data)) zDatabaze = (data as any[]).filter((a) => a?.place_id);
   } catch {}
+
+  // Úklid paměti telefonu — jen když je čím porovnávat (databáze se načetla
+  // a volající předal katalog). Bez toho se paměť nechává, jak je.
+  if (mistni && zDatabaze && places && places.length > 0) {
+    const cista = procistiMistniZkratky(mistni, new Set(zDatabaze.map((a) => a.wrong_name)), places);
+    if (Object.keys(cista).length !== Object.keys(mistni).length) {
+      try { uloz(KLIC_MISTNICH_ZKRATEK, JSON.stringify(cista)); } catch {}
+    }
+    mistni = cista;
+  }
+
+  if (mistni) Object.entries(mistni).forEach(([k, v]) => map.set(k, v as string));
+  for (const a of zDatabaze ?? []) map.set(a.wrong_name, a.place_id);
 
   // Vyfiltrovat příliš obecná slova, i kdyby už byla dřív naučená (v localStorage
   // na některém zařízení, nebo v Supabase) — viz komentář u PRILIS_OBECNA_SLOVA.
