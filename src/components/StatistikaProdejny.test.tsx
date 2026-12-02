@@ -110,5 +110,24 @@ describe('StatistikaProdejny', () => {
   it('bez zápisů jen řekne, že se nic nefasovalo', () => {
     vykresli([]);
     expect(screen.getByText('Do prodejny se zatím nic nefasovalo (Fasování → Prodejna).')).toBeTruthy();
+    expect(screen.queryByTestId('prodejna-limonady')).toBeNull();
+  });
+
+  it('limonády zvlášť: jen součet za stejných 12 měsíců, do čísel výš nejdou', () => {
+    const LIMONADY = [
+      z('2026-11-13', 'pc', 'b05', 20), // 10 l
+      { entry_date: '2026-10-02', beer_id: null, beer_name: 'Limo grep', package_id: null, package_label: 'Lahve 1,5l', quantity: 4 }, // 6 l
+      z('2025-11-28', 'pc', 'b1', 50), // mimo 12 měsíců
+    ];
+    render(<StatistikaProdejny zapisy={ZAPISY} limonady={LIMONADY} obaly={OBALY} piva={PIVA} dnes={DNES} />);
+    expect(screen.getByTestId('prodejna-limonady').textContent).toBe('Limonády zvlášť (v číslech nejsou): 24 ks · 16 l za 12 měsíců');
+    // Čísla piva se nezměnila.
+    expect(within(screen.getByTestId('prodejna-souhrn')).getByText('154 l')).toBeTruthy();
+  });
+
+  it('jen limonády: prázdný stav a pod ním jejich součet', () => {
+    render(<StatistikaProdejny zapisy={[]} limonady={[z('2026-11-13', 'pc', 'b1', 6)]} obaly={OBALY} piva={PIVA} dnes={DNES} />);
+    expect(screen.getByText('Do prodejny se zatím nic nefasovalo (Fasování → Prodejna).')).toBeTruthy();
+    expect(screen.getByTestId('prodejna-limonady').textContent).toBe('Limonády zvlášť (v číslech nejsou): 6 ks · 6 l za 12 měsíců');
   });
 });

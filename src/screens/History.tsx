@@ -123,6 +123,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
   const [fasovaniStat, setFasovaniStat] = useState<VyrobniRadek[]>([]);
   // 🛒 Fasování do prodejny (fasovani_private) a všechna piva i neaktivní — pro Statistika → Prodejna.
   const [prodejnaStat, setProdejnaStat] = useState<ZapisProdejny[]>([]);
+  const [prodejnaLimonady, setProdejnaLimonady] = useState<ZapisProdejny[]>([]);
   const [vsechnaPivaStat, setVsechnaPivaStat] = useState<{ id: string; name: string }[]>([]);
   const [odpisyStat, setOdpisyStat] = useState<VyrobniRadek[]>([]);
   const [objednavkyStat, setObjednavkyStat] = useState<any[]>([]);
@@ -179,7 +180,9 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
     setVyrobaLahve(bezLimonad((bt as VyrobniRadek[]) ?? [], idL));
     setVyrobaSudy(bezLimonad((kg as VyrobniRadek[]) ?? [], idL));
     setFasovaniStat(bezLimonad((fa as VyrobniRadek[]) ?? [], idL));
-    setProdejnaStat((fp as ZapisProdejny[]) ?? []);
+    // Prodejna: limonády stejně zvlášť (do litrů piva nejdou, jen součet bokem).
+    setProdejnaStat(bezLimonad((fp as ZapisProdejny[]) ?? [], idL));
+    setProdejnaLimonady(jenLimonady((fp as ZapisProdejny[]) ?? [], idL));
     setVsechnaPivaStat((vsechnaPiva as { id: string; name: string }[]) ?? []);
     setOdpisyStat(bezLimonad((wo as VyrobniRadek[]) ?? [], idL));
     setLimonadyLahve(jenLimonady((bt as VyrobniRadek[]) ?? [], idL));
@@ -529,7 +532,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
 
       {/* 🛒 Prodejna: kolik, kdy a co se fasovalo do obchodu (components/StatistikaProdejny.tsx, 2. 12. 2026). */}
       {activeTab === 'prodejna' && (
-        <StatistikaProdejny zapisy={prodejnaStat} obaly={packages as any} piva={vsechnaPivaStat} dnes={todayISO()} />
+        <StatistikaProdejny zapisy={prodejnaStat} limonady={prodejnaLimonady} obaly={packages as any} piva={vsechnaPivaStat} dnes={todayISO()} />
       )}
 
       {/* 🛢️ Statistika tanků (components/StatistikaTanku.tsx). */}

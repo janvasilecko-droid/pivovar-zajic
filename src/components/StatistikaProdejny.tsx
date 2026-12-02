@@ -6,6 +6,10 @@
 //
 // Výpočet je v lib/statistikaProdejny.ts. Grafy a trend vypadají jako ve
 // Výstavu a u Odběratelů (sdílené kousky ze StatistikaVystav).
+//
+// Limonády (Citron, Grep, Kiwi, Višeň…) do čísel nepatří — majitel 2. 11. 2026:
+// „…nikdy nepočítej limonády, počítej je zvlášť". Obrazovka je dostane zvlášť
+// (`limonady`) a ukáže jen jejich součet za stejných 12 měsíců.
 import { useMemo, useState } from 'react';
 import {
   Bar, CartesianGrid, Cell, ComposedChart, LabelList, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -14,15 +18,17 @@ import { EmptyState } from './ui';
 import {
   MAX_SLOUPEC, Nadpis, Prepinac, TabulkaObdobi, TrendVeta, barvaZMotivu, barvyGrafu, indexyPopisku, popisekSloupcu,
 } from './StatistikaVystav';
-import { prehledProdejny, type ZapisProdejny } from '../lib/statistikaProdejny';
+import { objemObaluProdejny, prehledProdejny, type ZapisProdejny } from '../lib/statistikaProdejny';
 import { odMesice, popisMesice, vycet } from '../lib/statistikaOdberatele';
 import { OKNO_TRENDU_MESICE, SLOVA_MESICE, SLOVA_TYDNY, radaProTrend, trendRady } from '../lib/trendRady';
 import { popisDne } from '../lib/denZapisu';
 import type { Obal } from '../lib/statistika';
 
 type Props = {
-  /** Zápisy Fasování → Prodejna (fasovani_private). */
+  /** Zápisy Fasování → Prodejna (fasovani_private), bez limonád. */
   zapisy: ZapisProdejny[];
+  /** Limonády z téže tabulky — jen součet zvlášť, do čísel výš nejdou. */
+  limonady?: ZapisProdejny[];
   obaly: Obal[];
   piva: { id: string; name: string }[];
   dnes: string;
@@ -38,7 +44,7 @@ const kratkyDen = (iso: string, dnes: string) => {
 };
 const slovoDnu = (n: number) => (n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní');
 
-export default function StatistikaProdejny({ zapisy, obaly, piva, dnes }: Props) {
+export default function StatistikaProdejny({ zapisy, limonady = [], obaly, piva, dnes }: Props) {
   const barvy = barvyGrafu();
   const INK = barvaZMotivu('--ink-neutral-900', '#0f172a');
   const legenda = {
@@ -51,6 +57,26 @@ export default function StatistikaProdejny({ zapisy, obaly, piva, dnes }: Props)
   const mapaObalu = useMemo(() => new Map(obaly.map((o) => [o.id, o])), [obaly]);
   const mapaPiv = useMemo(() => new Map(piva.map((b) => [b.id, b.name])), [piva]);
   const p = useMemo(() => prehledProdejny({ zapisy, obaly: mapaObalu, piva: mapaPiv, dnes }), [zapisy, mapaObalu, mapaPiv, dnes]);
+  // Limonády za stejné okno jako čísla výš (12 měsíců včetně běžícího).
+  const limonady12 = useMemo(() => {
+    const od = p.mesice[0].klic;
+    const doMesice = dnes.slice(0, 7);
+    let kusu = 0;
+    let l = 0;
+    for (const z of limonady) {
+      const m = String(z.entry_date ?? '').slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(m) || m < od || m > doMesice) continue;
+      const q = Number(z.quantity) || 0;
+      kusu += q;
+      l += q * objemObaluProdejny(z.package_id ? mapaObalu.get(z.package_id) : undefined, z.package_label);
+    }
+    return { kusu, litry: l };
+  }, [limonady, p.mesice, dnes, mapaObalu]);
+  const radekLimonad = limonady12.kusu !== 0 && (
+    <p className="text-udaj font-bold text-neutral-600" data-testid="prodejna-limonady">
+      Limonády zvlášť (v číslech nejsou): {kusyText(limonady12.kusu)} · {litry(limonady12.litry)} za 12 měsíců
+    </p>
+  );
 
   const graf = useMemo(() => {
     const obdobi = pohled === 'mesice' ? p.mesice : p.tydny;
@@ -72,7 +98,12 @@ export default function StatistikaProdejny({ zapisy, obaly, piva, dnes }: Props)
   }, [p, pohled, miera]);
 
   if (p.prvni === null) {
-    return <EmptyState text="Do prodejny se zatím nic nefasovalo (Fasování → Prodejna)." />;
+    return (
+      <div className="space-y-3">
+        <EmptyState text="Do prodejny se zatím nic nefasovalo (Fasování → Prodejna)." />
+        {radekLimonad}
+      </div>
+    );
   }
 
   const jednotka = miera === 'litry' ? 'l' : 'ks';
@@ -112,6 +143,7 @@ export default function StatistikaProdejny({ zapisy, obaly, piva, dnes }: Props)
             <dd className="text-lg font-display font-black text-neutral-900">{p.kazdychDni !== null ? `každých ${p.kazdychDni} ${p.kazdychDni === 1 ? 'den' : p.kazdychDni <= 4 ? 'dny' : 'dní'}` : '—'}</dd>
           </div>
         </dl>
+        {radekLimonad && <div className="mt-3">{radekLimonad}</div>}
       </section>
 
       <section className="card p-3.5 sm:p-5" data-testid="prodejna-graf">
@@ -306,7 +338,7 @@ export default function StatistikaProdejny({ zapisy, obaly, piva, dnes }: Props)
       </section>
 
       <p className="text-udaj font-semibold text-neutral-500 px-1" data-testid="prodejna-poznamka">
-        Data jsou v appce {odMesice(p.prvni.slice(0, 7))}. Starší fasování (do června) z tabulky na Disku přibude, až bude tabulka nasdílená.
+        Data jsou v appce {odMesice(p.prvni.slice(0, 7))}. Starší fasování (do června) z tabulky na Disku přibude zvlášť.
       </p>
     </div>
   );
