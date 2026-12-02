@@ -6,6 +6,7 @@ import { exportHistoryDetailToExcel } from '../lib/excel';
 import { AlertTriangle, Beer as BeerIcon, Calendar, CalendarRange, Camera, ChevronLeft, ChevronRight, ClipboardCheck, Download, Check, ListChecks, Lock, MinusCircle, Package as PackageIcon, Plus, RotateCcw, Save, Search, ShieldCheck, SkipForward, Wand2 } from 'lucide-react';
 import HloubkovyAuditPanel from '../components/HloubkovyAuditPanel';
 import TydenniInventuraPanel from '../components/TydenniInventuraPanel';
+import PoleSVypoctem from '../components/PoleSVypoctem';
 import { computeInventoryReconciliation } from '../lib/inventoryHelper';
 import { radekBilanceSudu } from '../lib/bilanceSudu';
 import { akceProRozdil, datumDoplnku, doplnekVBudoucnu, jeSud, kegovaniZapisy, lahvoveZapisy, nabidnoutMinulyMesic, nazevMesice, vychoziMesicInventury } from '../lib/inventoryFix';
@@ -234,16 +235,16 @@ function PoporadeVstupMesic({
           {r.upravaQty !== 0 && <span className="opacity-80"> · úprava skladu {r.upravaQty > 0 ? '+' : ''}{r.upravaQty} ks</span>}
         </p>
 
-        <input
-          ref={inputRef}
-          type="number" onWheel={(e) => e.currentTarget.blur()}
-          min="0"
-          inputMode="numeric"
+        {/* 🧮 Jde i počítat: „58+17×12+2" (2. 12. 2026, components/PoleSVypoctem.tsx). */}
+        <PoleSVypoctem
+          inputRef={inputRef}
           value={hodnota}
-          onChange={(e) => setHodnota(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') potvrdit(); }}
+          onZmena={setHodnota}
+          onEnter={potvrdit}
           placeholder="—"
+          ariaLabel={`Inventura — ${r.beer_name} ${formatPackageLabel(r.package_label)}`}
           className="input !text-center !text-3xl !font-black !py-4 !w-44 mx-auto tabular-nums bg-white text-neutral-950"
+          obalClassName="relative"
         />
 
         <div className="flex items-center gap-2">
@@ -2371,17 +2372,17 @@ function exportInventoryExcel() {
                                 title="O jeden kus míň"
                                 aria-label="O jeden kus míň"
                               >−</button>
-                              <input
-                                type="number" onWheel={(e) => e.currentTarget.blur()}
-                                min="0"
-                                inputMode="numeric"
-                                /* Barva políčka podle shody se skladem (lib/polickoInventury.ts):
-                                   šedá = ve skladu něco je a nespočítalo se, zelená = sedí,
-                                   červená = nesedí. */
+                              {/* Barva políčka podle shody se skladem (lib/polickoInventury.ts):
+                                  šedá = ve skladu něco je a nespočítalo se, zelená = sedí,
+                                  červená = nesedí. 🧮 Jde i počítat: „58+17×12+2"
+                                  (2. 12. 2026, components/PoleSVypoctem.tsx). */}
+                              <PoleSVypoctem
                                 className={`input !py-2 text-center font-mono font-black text-base w-full min-w-0 rounded shadow-inner focus:ring-2 focus:ring-amber-500 ${tridyPolicka(stavPolicka(actualStock[k], r.expectedQty))}`}
+                                obalClassName="relative flex-1 min-w-0"
+                                ariaLabel={`Inventura — ${r.beer_name} ${formatPackageLabel(r.package_label)}`}
                                 value={naDnes(actualStock[k], posunK(k))}
-                                onFocus={(e) => e.currentTarget.select()}
-                                onChange={(e) => setActualStock((prev) => ({ ...prev, [k]: zDnes(e.target.value, posunK(k)) }))}
+                                vybratPriKlepnuti
+                                onZmena={(v) => setActualStock((prev) => ({ ...prev, [k]: zDnes(v, posunK(k)) }))}
                               />
                               <button
                                 type="button"
