@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AlertTriangle, Store } from 'lucide-react';
 import { EmptyState } from './ui';
-import { BARVA_LETOS, MESICE_ZKR, Nadpis, Prepinac, Trend, barvyGrafu } from './StatistikaVystav';
+import { MESICE_ZKR, Nadpis, Prepinac, Trend, barvyGrafu } from './StatistikaVystav';
 import { trzbyPoMesicich, trzbyPodleOdberatelu } from '../lib/statistikaObchod';
 import { denObdobi, popisRozsahu, rozsahObdobi, zmenaProcent } from '../lib/statistika';
 import type { CenaPolozky } from '../lib/hodnotaObjednavky';
@@ -90,7 +90,7 @@ export default function StatistikaTrzby({ orders, orderItems, cenik, dnes }: Pro
         <div className="h-[220px] sm:h-[260px] -ml-3">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={graf} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-              <CartesianGrid stroke={barvy.MRIZKA} strokeDasharray="3 3" vertical={false} />
+              <CartesianGrid stroke={barvy.MRIZKA} vertical={false} />
               <XAxis dataKey="popis" tick={{ fontSize: 10, fill: barvy.INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} interval={0} />
               <YAxis
                 tick={{ fontSize: 10, fill: barvy.INK_TLUMENA }} axisLine={false} tickLine={false} width={40}
@@ -108,7 +108,7 @@ export default function StatistikaTrzby({ orders, orderItems, cenik, dnes }: Pro
                 }}
               />
               <Bar dataKey="castka" radius={[4, 4, 0, 0]} maxBarSize={26}>
-                {graf.map((g) => <Cell key={g.mesic} fill={g.letos ? BARVA_LETOS : barvy.BARVA_LONI} />)}
+                {graf.map((g) => <Cell key={g.mesic} fill={g.letos ? barvy.HLAVNI : barvy.BARVA_LONI} />)}
               </Bar>
             </BarChart>
           </ResponsiveContainer>
@@ -169,7 +169,7 @@ export default function StatistikaTrzby({ orders, orderItems, cenik, dnes }: Pro
                       <span className="tabular-nums font-black text-sm text-neutral-900 shrink-0">{kc(o.castka)}</span>
                     </div>
                     <div className="h-1.5 rounded-full bg-neutral-100 mt-1 overflow-hidden">
-                      <div className="h-full rounded-full" style={{ width: `${Math.max(2, podil * 100)}%`, backgroundColor: BARVA_LETOS }} />
+                      <div className="h-full rounded-full" style={{ width: `${Math.max(2, podil * 100)}%`, backgroundColor: barvy.HLAVNI }} />
                     </div>
                     <div className="text-udaj font-semibold text-neutral-500 mt-0.5">
                       {o.objednavek} {o.objednavek === 1 ? 'objednávka' : o.objednavek < 5 ? 'objednávky' : 'objednávek'}

@@ -21,6 +21,8 @@ import RozborScreen from '../src/screens/RozborScreen';
 import ProdejnaScreen from '../src/screens/ProdejnaScreen';
 import { BottlingTasksSettings } from '../src/components/BottlingTasksSettings';
 import Statistika from '../src/screens/Statistika';
+import StatistikaVystav from '../src/components/StatistikaVystav';
+import { bohatyVystav } from './mock/vystav';
 import ImportStaceniLahviExcel from '../src/components/ImportStaceniLahviExcel';
 import ImportExcelScreen from '../src/screens/ImportExcelScreen';
 import * as data from './mock/data';
@@ -37,6 +39,9 @@ const OBRAZOVKY = {
   odpis: { popis: 'Fasování → Odpis (důvod odpisu)', vykresli: () => <ProdejnaScreen table="writeoffs" title="Odpis" /> },
   potreby: { popis: 'Nastavení → Potřeby stáčení', vykresli: () => <BottlingTasksSettings setPage={() => {}} /> },
   statistika: { popis: 'Statistika', vykresli: () => <Statistika /> },
+  // Grafy výstavu nad bohatšími daty (rok a půl stáčení) — na pár řádcích
+  // běžného náhledu není vidět trend ani to, jak se sloupce vejdou na telefon.
+  vystavGrafy: { popis: 'Statistika → Výstav (grafy, rok a půl dat)', vykresli: () => <VystavGrafy /> },
   importStaceni: {
     popis: 'Stáčení lahví → Import z Excelu',
     vykresli: () => (
@@ -45,6 +50,12 @@ const OBRAZOVKY = {
   },
   importExcel: { popis: 'Načíst z Excelu (rozcestník)', vykresli: () => <ImportExcelScreen /> },
 } as const;
+
+function VystavGrafy() {
+  const [data] = useState(bohatyVystav);
+  const [obdobi, setObdobi] = useState<'tyden' | 'mesic' | 'rok' | 'vse'>('mesic');
+  return <StatistikaVystav {...(data as any)} obdobi={obdobi} onObdobi={setObdobi} />;
+}
 
 type Klic = keyof typeof OBRAZOVKY;
 

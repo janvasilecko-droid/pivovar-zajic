@@ -407,6 +407,10 @@ const ODDILY: Oddil[] = [
       { co: 'Prodejna', jak: 'Prodej na podnikové prodejně. V Přehledu je dnešek, týden i měsíc a co jde nejvíc.' },
       { co: 'Odpis', jak: 'Zkažené, rozbité, prošlé. Dá se připojit fotka jako doklad k reklamaci.' },
       {
+        co: 'Zapsat zpětně (jiné datum)',
+        jak: 'Pole „Datum“ je ve formuláři nad dlaždicemi piv i přímo v okně, kde po klepnutí na pivo píšeš kusy — obě pole drží stejný den. Klepni na datum, vyber den a zapisuj jako jindy. Jiný den než dnešek je žlutě („Zapisuješ zpětně: pondělí 30. 11.“) a vedle je tlačítko „Dnes“, které datum vrátí. Den po uložení zůstává, ať můžeš na stejný den zapsat další pivo nebo dalšího člověka — než začneš psát dnešní výdej, klepni na „Dnes“. Pod polem s kusy je vidět, co je na ten den už uložené. Na den, který teprve bude, a na měsíc, který je už napočítaný, se appka před uložením zeptá. Datum už uloženého zápisu se mění tužkou u zápisu nebo v Přehledu.',
+      },
+      {
         co: 'Vrátit na sklad',
         jak: 'Přepínačem „Vrácení“ se zápis obrátí — pivo se přičte zpátky. Po uložení se přepínač sám vypne, aby další zápis omylem nepřičítal.',
       },
@@ -519,6 +523,10 @@ const ODDILY: Oddil[] = [
     kCemu: 'Čísla za období a sešit do Excelu.',
     body: [
       { co: 'Statistika', jak: 'Výstav po pivech a obalech, grafy za zvolené období.' },
+      {
+        co: 'Trend v grafech — roste, nebo klesá?',
+        jak: 'Nad grafem „Výstav po měsících“ i „Posledních 12 týdnů“ je věta „Trend: roste / klesá / drží se“ a o kolik hektolitrů za měsíc nebo týden; v grafu je to čárkovaná čára. Počítá se jen z ukončených období (u měsíců z posledních šesti) — sloupec období, které ještě běží, je světlejší a do trendu se nebere. Dlaždice nahoře srovnávají se stejnou částí předchozího období (pondělí až dnešek proti pondělí až témuž dni minulého týdne, 1.–2. v měsíci proti 1.–2. minulého měsíce, letošek proti loňsku ke stejnému dni), takže začátek týdne ani měsíce nevypadá jako propad. Pod grafem jde rozbalit „Čísla po měsících / po týdnech“ — hodnoty a změna proti předchozímu období.',
+      },
       {
         co: 'Export do Excelu',
         jak: 'U každého listu je zaškrtávátko — dá se stáhnout jen KEG nebo jen Lahve. Záporné řádky (ruční opravy přepočtu) se ve výchozím stavu vynechávají.',

@@ -104,6 +104,49 @@ export function predchoziRozsah(obdobi: Obdobi, dnes: string): { od: string; do:
   return null;
 }
 
+/**
+ * Stejně dlouhá část PŘEDCHOZÍHO období, jakou má běžící období k dnešku:
+ * pondělí–středa proti pondělí–středě minulého týdne, 1.–2. prosince proti
+ * 1.–2. listopadu, letošek k dnešku proti loňsku ke stejnému dni.
+ *
+ * Proč (2. 12. 2026, „ať to ukazuje trend, jestli to roste nebo klesá"):
+ * dlaždice „Tento měsíc" porovnávala rozjetý měsíc s CELÝM minulým, takže
+ * druhého v měsíci hlásila −90 % a v pondělí „tento týden −100 %". To není
+ * pokles, to je jen začátek období.
+ *
+ * Když je dnešní den v měsíci delší, než má minulý měsíc dní (31. 3. proti
+ * únoru), bere se minulý měsíc celý. 29. 2. se loni srovnává s 28. 2.
+ */
+export function predchoziStejnaCast(obdobi: Obdobi, dnes: string): { od: string; do: string } | null {
+  if (obdobi === 'tyden') {
+    return { od: posunDnu(pondeliTydne(dnes), -7), do: posunDnu(dnes, -7) };
+  }
+  if (obdobi === 'mesic') {
+    const m = posunMesicu(dnes.slice(0, 7), -1);
+    const [r, mm] = m.split('-').map(Number);
+    const posledniDen = new Date(Date.UTC(r, mm, 0)).getUTCDate();
+    const den = Math.min(Number(dnes.slice(8, 10)), posledniDen);
+    return { od: `${m}-01`, do: `${m}-${String(den).padStart(2, '0')}` };
+  }
+  if (obdobi === 'rok') {
+    const r = String(Number(dnes.slice(0, 4)) - 1);
+    return { od: `${r}-01-01`, do: dnes.slice(5) === '02-29' ? `${r}-02-28` : `${r}${dnes.slice(4)}` };
+  }
+  return null;
+}
+
+/**
+ * S čím se má období srovnat: běžící (je v něm dnešek) se stejnou částí
+ * předchozího, už ukončené s celým předchozím. `den` je libovolný den toho
+ * období (viz denObdobi) — při listování šipkami do minulosti tak zůstává
+ * srovnání celých období, jaké bylo.
+ */
+export function predchoziKeSrovnani(obdobi: Obdobi, den: string, dnes: string): { od: string; do: string } | null {
+  const r = rozsahObdobi(obdobi, den);
+  const bezi = dnes >= r.od && dnes <= r.do;
+  return bezi ? predchoziStejnaCast(obdobi, dnes) : predchoziRozsah(obdobi, den);
+}
+
 const objem = (o: Obal | undefined): number => Number(o?.volume_l ?? 0);
 
 /** Litry jednoho výrobního řádku. */

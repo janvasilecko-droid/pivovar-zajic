@@ -115,6 +115,24 @@
   Příčina z 30. 11. proto není změřená, jen nejpravděpodobnější (PR #577). A jestli rychlé čtení (`thinkingBudget: 0`,
   změřeno 15. 10. 2026 u tabulky stáčení) na dnešním API opravdu běží bez přemýšlení, ukáže až první zápis v `app_errors`.
 
+- **Fotka z WhatsAppu, kterou četla záloha** (v kontrole je nahoře „Fotku četla záložní AI…"): od 2. 12. 2026 po ní
+  v `app_errors` zůstane řádek „Čtení fotky (WhatsApp): četla záloha (kdo) | co se stalo u Gemini" (`obrazovka` =
+  `whatsapp-auto-parse`; po „Přečíst znovu" v appce začíná „Čtení fotky (WhatsApp, Přečíst znovu)"). 1. 12. 2026 četla
+  záloha obě fotky (10:14 Maneo, 21:48 Lokálka), do té doby žádnou, a příčina se nezměřila — až se to stane znovu,
+  začni tímhle řádkem. Záložní čtení vrací přepis po sloupcích (názvy zboží zvlášť, množství zvlášť).
+
+## Odběratel ze zprávy a naučené zkratky
+- Majitel 2. 12. 2026 ke zprávě od Petra Bednáře „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva
+  takhle, tak je odběratel Míla, Lokálka" (v katalogu „Lokálka Říčany"), ne Petr, který objednávky jen předává. „mi/mně"
+  u slovesa sdělení (píše, volal, říkal…) není „pro mě" — `wantsOwnOrder` v `supabase/functions/_shared/place-match.ts`,
+  sdílí ho server i appka. Rozkazy „připiš mi", „pošli mi", „pro mě beru…" jsou dál objednávka pro pisatele.
+- Pravidla odběratele měň jen s **přehráním na uložených zprávách** (`whatsapp_incoming`, starý × nový kód vedle sebe;
+  2. 12. se z 431 zpráv změnilo 7, všechny k uloženému odběrateli). Objednávka u cizího zákazníka je horší než neznámý.
+- Naučené zkratky odběratelů (`place_aliases` + paměť telefonu `user_learned_place_aliases`) se zkoušejí jako první
+  a volně („obsahuje"). Z opravy odběratele v kontrole se zkratka neučí, když původní jméno samo znamená jiného
+  odběratele z katalogu (2. 12. tak vzniklo „petr → Lokálka Říčany"). Zkratky v databázi maže jen majitel (Odběratelé,
+  piva, obaly → Odběratelé → „Naučení odběratelé"); „Sklad → Radek" a „Drobák → Radek" jsou tam schválně.
+
 ## WhatsApp most (Render)
 - Majitel 1. 12. 2026 poslal snímek Plochy s dlaždicí „WhatsApp nechodí !“. Změřená příčina: WhatsApp od 1:14 ráno
   odmítal verzi klienta zabudovanou v knihovně mostu (kód 405), most se točil ve smyčce restartů a do databáze se
