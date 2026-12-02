@@ -34,7 +34,7 @@ import { nactiJson, ulozJson } from '../lib/uloziste';
 import { AUTOUKLADANI_MS, duvodBlokace, radkyNeulozene, rozdelNeulozene, vetyPruhu } from '../lib/autoulozeniUpravySkladu';
 import { chyba, oznam, potvrd, uspech, varovani } from '../lib/toast';
 import { zapamatujPozici } from '../lib/drzPozici';
-import { normalizujCislo } from '../lib/cisloVstup';
+import PoleSVypoctem from './PoleSVypoctem';
 import { puvodStavu } from '../lib/puvodMinusu';
 import { nactiSdilenouTabulku } from '../lib/sdilenaData';
 import { cenaKusu, formatKc, hodnotaInventury } from '../lib/hodnotaInventury';
@@ -848,12 +848,14 @@ export default function TydenniInventuraPanel({ setPage }: { setPage?: (p: any, 
                       <p className="text-udaj font-black uppercase tracking-wider text-neutral-400">Napočítáno</p>
                       {/* Desetinné ANO: lahve se počítají po kusech, ale načatý
                           sud se běžně zapisuje na půlky. */}
-                      <input
-                        inputMode="decimal"
+                      {/* 🧮 Jde i počítat: „58+17×12+2" (2. 12. 2026, components/PoleSVypoctem.tsx). */}
+                      <PoleSVypoctem
                         value={napocitano[r.klic] ?? ''}
-                        onChange={(e) => zapisPocet(r.klic, normalizujCislo(e.target.value, true))}
+                        onZmena={(v) => zapisPocet(r.klic, v)}
                         placeholder="—"
+                        ariaLabel={`Napočítáno — ${r.beer_name} ${formatPackageLabel(r.package_label)}`}
                         className="input !w-20 !px-2 text-center font-black tabular-nums min-h-[44px]"
+                        obalClassName="relative inline-block w-20 align-top"
                       />
                     </div>
 
@@ -1052,14 +1054,16 @@ function PoporadeVstup({
         <p className={`text-xs font-bold opacity-70 ${inkTrida}`}>Čeká se: {r.ocekavano} ks</p>
 
         {/* Desetinné ANO — stejně jako v Seznamu: lahve po kusech, načatý sud na půlky. */}
-        <input
-          ref={inputRef}
-          inputMode="decimal"
+        {/* 🧮 Jde i počítat: „58+17×12+2" (2. 12. 2026, components/PoleSVypoctem.tsx). */}
+        <PoleSVypoctem
+          inputRef={inputRef}
           value={hodnota}
-          onChange={(e) => setHodnota(normalizujCislo(e.target.value, true))}
-          onKeyDown={(e) => { if (e.key === 'Enter') potvrdit(); }}
+          onZmena={setHodnota}
+          onEnter={potvrdit}
           placeholder="—"
+          ariaLabel={`Napočítáno — ${r.beer_name} ${formatPackageLabel(r.package_label)}`}
           className="input !text-center !text-3xl !font-black !py-4 !w-44 mx-auto tabular-nums bg-white"
+          obalClassName="relative"
         />
 
         <div className="flex items-center gap-2">

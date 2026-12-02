@@ -507,6 +507,10 @@ const ODDILY: Oddil[] = [
         jak: 'Sklad → Inventura → záložka „Úprava skladu“. Na každém řádku je „Čeká se“, ty napíšeš „Napočítáno“ a vyjde rozdíl. Pod počty je rámeček Hodnota napočítaného v Kč a Rozdíl proti skladu (přebytky minus manka); u každého přebytku a manka je i jeho částka. Cena je z Ceníku (Číselníky) platná ke dni počítání; kde v ceníku chybí, počítá se orientačně podle velikosti obalu (sud 1 500 Kč, velká lahev 250 Kč, malá 45 Kč — stejně jako v měsíční inventuře) a rámeček to napíše. Počítají se jen řádky, které už jsi napočítal, a jen ty, které jsou vidět (přepínač Vše / Lahve / Sudy). Je to prodejní cena, ne nákladová — slouží k představě, jak velký rozdíl je, ne jako účetní hodnota. Napočítané se uloží samo, jakmile na chvilku přestaneš psát (tlačítko „Uložit vše“ uloží hned); od uložení s číslem Sklad i Rozbor počítají jako se skutečným stavem (i s nulou: napočítaná 0 znamená, že ode dne počítání je na skladě 0 a další stáčení se přičítá k nule, ne ke starému číslu). Číslo rozepsané z dřívějška se samo neuloží (platilo by až od dneška): svítí žlutý pruh a tlačítko ukazuje počet („Uložit vše (3)“) — zkontroluj číslo a ulož ho, nebo ho přepiš.',
       },
       {
+        co: 'Počítání přímo v poli (58+17×12+2)',
+        jak: 'V Inventuře, Úpravě skladu i inventuře obchodu jde do pole napsat výpočet, ne jen číslo. Když máš pivo na dvou místech: napiš 58, klepni na „+“ v liště nad polem a dopiš 17×12+2 — v liště hned uvidíš „= 264“ a do inventury jde 264. Lišta má + − × ÷ a „=“ (spočítá rovnou v poli); jde i 12x7 nebo 100/3 (výsledek se zaokrouhlí na setiny, 33,33). Znaménko z lišty jde vždy na konec čísla. Po opuštění pole zůstane v poli výsledek a pod ním malým písmem výpočet, ze kterého vznikl. Co spočítat nejde (třeba dělení nulou), se neuloží — pole se vrátí na poslední číslo a napíše proč.',
+      },
+      {
         co: 'Rozpad piva',
         jak: 'Každý pohyb jednoho piva za libovolné období — odkud se vzalo a kam šlo. Tohle je místo, kde se dohledává, proč nějaké číslo nesedí.',
       },
@@ -530,6 +534,10 @@ const ODDILY: Oddil[] = [
       {
         co: 'Export do Excelu',
         jak: 'U každého listu je zaškrtávátko — dá se stáhnout jen KEG nebo jen Lahve. Záporné řádky (ruční opravy přepočtu) se ve výchozím stavu vynechávají.',
+      },
+      {
+        co: 'Odeslat e-mailem (účetní a sobě)',
+        jak: 'Pod „Stáhnout sešit“ je „Odeslat e-mailem“: pošle tentýž sešit (stejné období, stejné zaškrtnuté listy) rovnou e-mailem, nic se neukládá do telefonu. Pod tlačítkem je napsané, kam půjde; před odesláním se appka zeptá. Poprvé to nastaví správce tlačítkem „Nastavit e-mail“: svou schránku (odesílatele), heslo pro aplikace (u Gmailu zapni dvoufázové ověření a vytvoř ho na myaccount.google.com/apppasswords — běžné heslo ke schránce nefunguje), Komu (účetní) a Kopii (sobě). Server se doplní sám podle schránky (Gmail, Seznam). „Poslat zkoušku mně“ pošle krátký e-mail jen tobě — tím se ověří přihlášení. Heslo se uloží na server a do appky se už nikdy neukáže. Ze schránek Outlook / Hotmail / iCloud se poslat nedá (jejich server umí jen port, který je zavřený).',
       },
       {
         co: 'Načíst z Excelu',

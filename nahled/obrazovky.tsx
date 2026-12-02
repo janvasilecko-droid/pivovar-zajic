@@ -23,6 +23,8 @@ import { BottlingTasksSettings } from '../src/components/BottlingTasksSettings';
 import Statistika from '../src/screens/Statistika';
 import StatistikaVystav from '../src/components/StatistikaVystav';
 import { bohatyVystav } from './mock/vystav';
+import ExportExcelScreen from '../src/screens/ExportExcelScreen';
+import InventoryScreen from '../src/screens/InventoryScreen';
 import ImportStaceniLahviExcel from '../src/components/ImportStaceniLahviExcel';
 import ImportExcelScreen from '../src/screens/ImportExcelScreen';
 import * as data from './mock/data';
@@ -49,7 +51,29 @@ const OBRAZOVKY = {
     ),
   },
   importExcel: { popis: 'Načíst z Excelu (rozcestník)', vykresli: () => <ImportExcelScreen /> },
+  // Export s tlačítkem „Odeslat e-mailem" — edge funkce posli-export je tu
+  // vymyšlená (viz falesnyPosliExport), nic se doopravdy neodesílá.
+  inventura: { popis: 'Inventura (měsíc) — počítání v poli 58+17×12+2', vykresli: () => <InventoryScreen setPage={() => {}} /> },
+  exportExcel: { popis: 'Export do Excelu (+ e-mailem)', vykresli: () => { falesnyPosliExport(); return <ExportExcelScreen />; } },
 } as const;
+
+/** Vymyšlená edge funkce posli-export pro náhled: správce, e-mail nastavený, odeslání projde. */
+function falesnyPosliExport() {
+  const w = window as unknown as { __posliExport?: boolean };
+  if (w.__posliExport) return;
+  w.__posliExport = true;
+  const puvodni = window.fetch.bind(window);
+  let stav = { nastaveno: true, komu: ['ucetni@firma.cz'], kopie: ['majitel@gmail.com'], jeAdmin: true, odesilatel: 'majitel@gmail.com', server: 'smtp.gmail.com', maHeslo: true };
+  window.fetch = async (vstup: RequestInfo | URL, init?: RequestInit) => {
+    if (!String(vstup).includes('posli-export')) return puvodni(vstup, init);
+    const telo = JSON.parse(String(init?.body ?? '{}'));
+    const odpoved = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    if (telo.akce === 'nastav') { stav = { ...stav, komu: String(telo.komu).split(/[,;\s]+/).filter(Boolean), kopie: String(telo.kopie).split(/[,;\s]+/).filter(Boolean), odesilatel: telo.odesilatel, server: telo.server }; return odpoved(stav); }
+    if (telo.akce === 'posli') return odpoved({ ok: true, prijemci: [...stav.komu, ...stav.kopie] });
+    if (telo.akce === 'zkouska') return odpoved({ ok: true, prijemci: [stav.odesilatel] });
+    return odpoved(stav);
+  };
+}
 
 function VystavGrafy() {
   const [data] = useState(bohatyVystav);

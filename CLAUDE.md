@@ -121,6 +121,28 @@
   záloha obě fotky (10:14 Maneo, 21:48 Lokálka), do té doby žádnou, a příčina se nezměřila — až se to stane znovu,
   začni tímhle řádkem. Záložní čtení vrací přepis po sloupcích (názvy zboží zvlášť, množství zvlášť).
 
+## Export do Excelu e-mailem
+- Majitel 2. 12. 2026: „udělej tam tlačítko rovnou odeslat email, ať to nemusím ukládat, ale rovnou poslat na mail účetní
+  a sobě". Export do Excelu → „Odeslat e-mailem" (`src/components/EmailExportu.tsx`) pošle tentýž sešit přes edge funkci
+  `posli-export` a poštovní server majitelovy schránky (SMTP, **port 465** — Supabase nepouští 25 ani 587; Outlook,
+  Hotmail a iCloud proto nejdou). Rozhovor se serverem `supabase/functions/_shared/smtp.ts`, zpráva `email-zprava.ts`,
+  nastavení a hlášky `export-email.ts`.
+- Nastavení je v `app_secrets` (`EXPORT_EMAIL_NASTAVENI` = schránka, server, Komu, Kopie; `EXPORT_EMAIL_HESLO` = heslo
+  pro aplikace). Zapisuje ho jen správce v appce (Nastavit e-mail); heslo se do appky nikdy nevrací. **Heslo nikdy
+  nečti, nevypisuj ani po majiteli nechtěj do chatu.** Gmail: https://myaccount.google.com/apppasswords (musí mít
+  zapnuté dvoufázové ověření).
+- **Když majitel hlásí, že e-mail neodešel:** podívej se do `app_errors` (`obrazovka` = `posli-export`, zpráva začíná
+  „Export e-mailem") — je tam krok (připojení, přihlášení, příjemce…), kód a odpověď poštovního serveru. Totéž majitel
+  vidí v hlášce. Nehádat; 535 při přihlášení = špatná schránka nebo heslo pro aplikace.
+- Ostré odeslání přes Gmail se odsud ověřit nedá (bez přihlašovacích údajů); rozhovor je ověřený testy a 2. 12. naostro
+  proti zkušebnímu SMTP serveru s TLS (příloha dorazila bajt po bajtu, název s háčky se přečetl správně).
+
+## Počítání v poli inventury
+- Majitel 2. 12. 2026: „u 12 sv 1 l 58 a na druhým místě 17x12 plus 2… ať nemusím na kalkulačku". Pole „Napočítáno"
+  / „Inventura" (Úprava skladu, měsíční Inventura, inventura obchodu) je `src/components/PoleSVypoctem.tsx`: číslo jako
+  dřív, nebo výpočet `58+17×12+2`, `12x7`, `100/3` (setiny); nad polem lišta + − × ÷ =, do inventury jde vždy jen číslo.
+- Výpočet je `src/lib/vypocetPole.ts` — vlastní rozklad, **nikdy `eval` ani `Function`**. Co spočítat nejde, se neuloží.
+
 ## Odběratel ze zprávy a naučené zkratky
 - Majitel 2. 12. 2026 ke zprávě od Petra Bednáře „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva
   takhle, tak je odběratel Míla, Lokálka" (v katalogu „Lokálka Říčany"), ne Petr, který objednávky jen předává. „mi/mně"

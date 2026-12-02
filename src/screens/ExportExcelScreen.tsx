@@ -18,6 +18,8 @@ import { prehledDoTsv, sestavPrehled, type VydejRadek } from '../lib/prehledVyde
 import { buildMovements, expectedForMonth } from '../lib/stockLedger';
 import { inventuraDoTsv, sestavInventuruExportu, type BeerProInventuru, type InventuraExportRadek } from '../lib/inventuraExport';
 import { nactiSdilenouTabulku } from '../lib/sdilenaData';
+import { EmailExportu } from '../components/EmailExportu';
+import { predmetExportu } from '../../supabase/functions/_shared/export-email';
 
 type Nactene = {
   packages: Package[];
@@ -249,6 +251,15 @@ export default function ExportExcelScreen({ setPage }: { setPage?: (p: any, sec?
   // v lib/mesicniExport.ts), ať jde stažené soubory rozeznat podle jména.
   const jedinyList = vybraneNazvy.length === 1 ? vybraneNazvy[0] : undefined;
 
+  // 📧 Totéž, co by se stáhlo, jde poslat e-mailem (2. 12. 2026: „rovnou poslat
+  // na mail účetní a sobě") — viz components/EmailExportu.tsx.
+  const vstupSesitu = data ? {
+    listy: vybraneListy, obaly: data.packages as any, od, do: doKdy,
+    inventura: vynechane.has('Inventura') ? [] : radkyInventury,
+    jedinyList,
+  } : null;
+  const listySDaty = prehled.filter((p) => !vynechane.has(p.nazev) && p.pocet > 0).map((p) => p.nazev);
+
   /** Zkopíruje jeden list — když nechceš celý sešit, ale jen řádky do ruky. */
   async function kopirujList(nazev: string) {
     if (!data) return;
@@ -282,14 +293,10 @@ export default function ExportExcelScreen({ setPage }: { setPage?: (p: any, sec?
   // sešitu — proto je funkce async (viz lib/xlsxLazy.ts). Ukazatel „Stahuji…"
   // (setStahuji) tím dostal i skutečný důvod existovat.
   async function stahni() {
-    if (!data) return;
+    if (!vstupSesitu) return;
     setStahuji(true);
     try {
-      const povedlo = await stahniSesit({
-        listy: vybraneListy, obaly: data.packages as any, od, do: doKdy,
-        inventura: vynechane.has('Inventura') ? [] : radkyInventury,
-        jedinyList,
-      });
+      const povedlo = await stahniSesit(vstupSesitu);
       if (povedlo) {
         zavibruj('hotovo');
         uspech(`Staženo — ${nazevSouboru(od, doKdy, jedinyList)}`);
@@ -440,6 +447,14 @@ export default function ExportExcelScreen({ setPage }: { setPage?: (p: any, sec?
               ? 'Vyber aspoň jeden list'
               : `Stáhnout sešit (${celkemVybranych} řádků)`}
         </button>
+
+        <EmailExportu
+          vstup={vstupSesitu}
+          listy={listySDaty}
+          radku={celkemVybranych}
+          nazevSouboru={nazevSouboru(od, doKdy, jedinyList)}
+          popisObdobi={predmetExportu(od, doKdy).replace(/^Zápisy pivovaru\s*–?\s*/, '')}
+        />
       </div>
     </div>
   );

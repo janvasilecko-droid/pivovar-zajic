@@ -16,6 +16,7 @@ import { rozdilyInventury } from '../../lib/obchodInventura';
 import { zapisInventuru, type DataObchodu } from '../../lib/obchodData';
 import { uzaverkyPresInventuru } from '../../lib/obchodSklad';
 import { vysvetleniPresInventuru } from './ObchodMezery';
+import PoleSVypoctem from '../PoleSVypoctem';
 
 const cs = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
 const dat = (iso: string) => `${Number(iso.slice(8, 10))}. ${Number(iso.slice(5, 7))}. ${iso.slice(0, 4)}`;
@@ -138,13 +139,14 @@ export function ObchodInventura({ data, zapsal }: { data: DataObchodu; zapsal: s
             <span className="text-udaj font-black uppercase text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded-md inline-block mb-1">Inventura</span>
             <div className="flex items-stretch gap-1">
               <button type="button" onClick={() => posun(s, -1)} className="btn-pocet shrink-0 !min-h-[44px]" title="O jeden kus míň" aria-label={`O jeden kus míň — ${s.nazev}`}>−</button>
-              <input
-                aria-label={`Napočítáno — ${s.nazev}`}
+              {/* 🧮 Jde i počítat: „58+17×12+2" (2. 12. 2026, components/PoleSVypoctem.tsx). */}
+              <PoleSVypoctem
+                ariaLabel={`Napočítáno — ${s.nazev}`}
                 className={`input !py-2 text-center font-mono font-black text-base w-full min-w-0 rounded shadow-inner focus:ring-2 focus:ring-amber-500 ${tridyPolicka(stavPole)}`}
-                inputMode="decimal"
+                obalClassName="relative flex-1 min-w-0"
                 value={hodnoty[s.kod] ?? ''}
-                onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => setHodnoty((h) => ({ ...h, [s.kod]: e.target.value }))}
+                vybratPriKlepnuti
+                onZmena={(v) => setHodnoty((h) => ({ ...h, [s.kod]: v }))}
               />
               <button type="button" onClick={() => posun(s, 1)} className="btn-pocet shrink-0 !min-h-[44px]" title="O jeden kus víc" aria-label={`O jeden kus víc — ${s.nazev}`}>+</button>
             </div>
