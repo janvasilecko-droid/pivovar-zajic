@@ -17,6 +17,7 @@ import ToastHost from '../src/components/ToastHost';
 import { VarkySklep } from '../src/components/VarkySklep';
 import { ZtratyTankuPrehled } from '../src/components/ZtratyTankuPrehled';
 import { StaceniBezTanku } from '../src/components/StaceniBezTanku';
+import StatistikaOdberatelu from '../src/components/StatistikaOdberatelu';
 import { KrokoveZadavani, PrepinacDne } from '../src/components/KrokoveZadavani';
 import { businessDateISO } from '../src/lib/businessDate';
 import CoStocitOkno from '../src/components/CoStocitOkno';
@@ -33,6 +34,26 @@ import { nastavTabulku } from './mock/supabase';
 import ImportStaceniLahviExcel from '../src/components/ImportStaceniLahviExcel';
 import ImportExcelScreen from '../src/screens/ImportExcelScreen';
 import * as data from './mock/data';
+
+/** Vymyšlená historie objednávek tří odběratelů od července do dneška. */
+function NahledOdberatelu() {
+  const dnes = businessDateISO();
+  const orders: { id: string; place_name: string; delivery_date: string | null; order_date: string; status: string }[] = [];
+  const orderItems: { order_id: string; beer_id: string; package_id: string; quantity: number }[] = [];
+  const zacatek = new Date(Date.UTC(Number(dnes.slice(0, 4)), Number(dnes.slice(5, 7)) - 6, 3));
+  let n = 0;
+  for (const [misto, krok, pocet] of [['Lokálka Říčany', 9, 4], ['Maneo', 14, 6], ['Hospoda U Zajíce', 21, 3]] as const) {
+    for (let d = new Date(zacatek); d.toISOString().slice(0, 10) <= dnes; d.setUTCDate(d.getUTCDate() + krok)) {
+      const den = d.toISOString().slice(0, 10);
+      const id = `no-${n++}`;
+      orders.push({ id, place_name: misto, delivery_date: n % 7 === 0 ? null : den, order_date: den, status: n % 11 === 0 ? 'storno' : 'nova' });
+      orderItems.push({ order_id: id, beer_id: 'b-12sv', package_id: 'p-keg50', quantity: pocet + (n % 3) });
+      orderItems.push({ order_id: id, beer_id: 'b-11sv', package_id: 'p-keg30', quantity: (n % 4) + 1 });
+      if (n % 2 === 0) orderItems.push({ order_id: id, beer_id: 'b-12tm', package_id: 'p-keg20', quantity: 2 });
+    }
+  }
+  return <div style={{ maxWidth: 760 }}><StatistikaOdberatelu orders={orders} orderItems={orderItems} obaly={data.packages as any} piva={data.beers as any} dnes={dnes} /></div>;
+}
 
 /** Okno stáčení se skutečným přepínačem dne — plán je vymyšlený, datum zápisu drží stav. */
 function OknoStaceniJine() {
@@ -78,6 +99,8 @@ function OknoStaceniJine() {
 const OBRAZOVKY = {
   varky: { popis: 'Sklep → Várky & kvašení', vykresli: () => <VarkySklep beers={data.beers as any} tanks={data.cellar_tanks as any} /> },
   ztraty: { popis: 'Sklep → Ztráty při stáčení', vykresli: () => <ZtratyTankuPrehled cycles={data.cellar_tank_cycles as any} /> },
+  // Statistika → Odběratelé: jeden odběratel podrobně (2. 12. 2026). Vymyšlená historie od července.
+  odberatele: { popis: 'Statistika → Odběratelé (jeden odběratel podrobně)', vykresli: () => <NahledOdberatelu /> },
   // Okno stáčení KEG s výběrem dne: „Jiné" místo „Týden" otevře kalendář (2. 12. 2026).
   staceniJine: { popis: 'Stáčení KEG — okno s výběrem dne („Jiné" = kalendář)', vykresli: () => <OknoStaceniJine /> },
   // Rovnou jen tento a minulý měsíc, starší pod „Starší (N)" (2. 12. 2026).

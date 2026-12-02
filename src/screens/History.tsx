@@ -5,6 +5,7 @@ import { Kostra } from '../components/ui';
 import { Banknote, Beer as BeerIcon, Printer, Store, TrendingUp, Trophy, X } from 'lucide-react';
 import StatistikaTrzby from '../components/StatistikaTrzby';
 import StatistikaPoPivech from '../components/StatistikaPoPivech';
+import StatistikaOdberatelu from '../components/StatistikaOdberatelu';
 import StatistikaTanku from '../components/StatistikaTanku';
 import StatistikaMalychSudu from '../components/StatistikaMalychSudu';
 import type { StoceniStat, VyskrtnutyZaznam } from '../lib/poptavkaMalychSudu';
@@ -72,12 +73,13 @@ const POPIS_OBDOBI_ZEBRICEK: Record<Obdobi, string> = {
 // „Trasy" (historie a přehled tras, ZavozHistory) — přesunuto 27. 9. 2026
 // do Auto → Historie tras (screens/VehiclesTabbed.tsx): trasovky patří
 // k vozovému parku, ne k výrobním číslům.
-type Zalozka = 'vystav' | 'piva' | 'tanky' | 'sudy' | 'trzby' | 'stats';
-const ZALOZKY: Zalozka[] = ['vystav', 'piva', 'tanky', 'sudy', 'trzby', 'stats'];
+type Zalozka = 'vystav' | 'piva' | 'odberatele' | 'tanky' | 'sudy' | 'trzby' | 'stats';
+const ZALOZKY: Zalozka[] = ['vystav', 'piva', 'odberatele', 'tanky', 'sudy', 'trzby', 'stats'];
 
 const LISTA_ZALOZEK: (TabBarItem & { id: Zalozka })[] = [
   { id: 'vystav', label: 'Výstav', icon: TrendingUp, color: '#f59f00' },
   { id: 'piva', label: 'Po pivech', icon: BeerIcon, color: '#fab005' },
+  { id: 'odberatele', label: 'Odběratelé', icon: Store, color: '#f783ac' },
   { id: 'tanky', label: 'Tanky', icon: IkonaSud, color: '#4dabf7' },
   { id: 'sudy', label: 'Malé sudy', icon: IkonaSud, color: '#ffa94d' },
   { id: 'trzby', label: 'Tržby', icon: Banknote, color: '#40c057' },
@@ -508,6 +510,11 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
       {/* 🍺 Po pivech — sudy a lahve jednoho piva po obdobích. */}
       {activeTab === 'piva' && (
         <StatistikaPoPivech sudy={vyrobaSudy} lahve={vyrobaLahve} obaly={packages as any} piva={beers as any} dnes={todayISO()} />
+      )}
+
+      {/* 🏠 Jeden odběratel podrobně (components/StatistikaOdberatelu.tsx, 2. 12. 2026). */}
+      {activeTab === 'odberatele' && (
+        <StatistikaOdberatelu orders={objednavkyStat} orderItems={polozkyVystav} obaly={packages as any} piva={beers as any} dnes={todayISO()} />
       )}
 
       {/* 🛢️ Statistika tanků (components/StatistikaTanku.tsx). */}
