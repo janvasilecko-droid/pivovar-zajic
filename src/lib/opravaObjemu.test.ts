@@ -168,6 +168,7 @@ describe('cekajiciOdecty — stáčení bez signálu, které se ještě neodeče
 describe('jeChybejiciMigrace', () => {
   it('chybějící tabulka nebo funkce = migrace neběžela; jiné chyby ne', () => {
     expect(jeChybejiciMigrace({ code: 'PGRST202', message: 'Could not find the function public.oprav_objem_tanku' })).toBe(true);
+    expect(jeChybejiciMigrace({ code: 'PGRST202', message: 'x' })).toBe(true); // podle kódu, i bez jména funkce
     expect(jeChybejiciMigrace({ code: 'PGRST205', message: 'x' })).toBe(true);
     expect(jeChybejiciMigrace({ code: '42883', message: 'x' })).toBe(true);
     expect(jeChybejiciMigrace({ code: '42P01', message: 'x' })).toBe(true);

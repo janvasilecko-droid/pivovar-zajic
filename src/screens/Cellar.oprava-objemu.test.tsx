@@ -6,6 +6,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 const h = vi.hoisted(() => ({
   DB: {} as Record<string, any[]>,
   chyby: {} as Record<string, { code?: string; message: string }>,
+  chybyZapisu: {} as Record<string, { code?: string; message: string }>,
+  zapsano: [] as string[],
   rpc: [] as { fn: string; par: any }[],
 }));
 
@@ -31,6 +33,8 @@ vi.mock('../lib/supabase', async (puvodni) => {
     from: vi.fn((t: string) => {
       const q = dotaz(t);
       q.insert = (payload: any) => {
+        h.zapsano.push(t);
+        if (h.chybyZapisu[t]) return { select: () => Promise.resolve({ data: null, error: h.chybyZapisu[t] }) };
         const nove = (Array.isArray(payload) ? payload : [payload]).map((r: any, i: number) => ({ id: `nove-${t}-${i}`, ...r }));
         h.DB[t] = [...(h.DB[t] ?? []), ...nove];
         return { select: () => Promise.resolve({ data: nove, error: null }), then: (ok: any) => Promise.resolve({ data: null, error: null }).then(ok) };
@@ -77,6 +81,8 @@ const oprava = (id: string, pred: number, po: number, extra: Record<string, unkn
 beforeEach(() => {
   localStorage.clear();
   h.chyby = {};
+  h.chybyZapisu = {};
+  h.zapsano = [];
   h.rpc = [];
   h.DB = {
     cellar_tanks: [
@@ -148,6 +154,26 @@ describe('Sklep — Opravit objem', () => {
     expect(screen.queryByText(/Sklep se nepodařilo načíst/)).toBeNull();
     expect(screen.queryByTestId('vytrata-oprav')).toBeNull();
     expect(within(kartaTanku('Tank 8')).getByTestId('opravit-objem')).toBeTruthy();
+  });
+
+  it('chybějící tabulka oprav se nehlásí jako chyba načtení ani u prázdného sklepa', async () => {
+    // Hláška „Sklep se nepodařilo načíst" se ukazuje jen bez tanků — tak se to tu nastaví:
+    // tanky žádné a založit je nejde (zápis odmítnut).
+    h.DB.cellar_tanks = [];
+    h.chybyZapisu.cellar_tanks = { message: 'new row violates row-level security policy' };
+    h.chyby.tank_opravy_objemu = { code: 'PGRST205', message: "Could not find the table 'public.tank_opravy_objemu' in the schema cache" };
+    render(<CellarScreen />);
+    await waitFor(() => expect(h.zapsano).toContain('cellar_tanks'));
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(screen.queryByText(/Sklep se nepodařilo načíst/)).toBeNull();
+  });
+
+  it('kontrola: skutečná chyba načtení tanků se u prázdného sklepa ukáže', async () => {
+    h.DB.cellar_tanks = [];
+    h.chyby.cellar_tanks = { message: 'Failed to fetch' };
+    h.chybyZapisu.cellar_tanks = { message: 'Failed to fetch' };
+    render(<CellarScreen />);
+    expect(await screen.findByText(/Sklep se nepodařilo načíst: Failed to fetch/)).toBeTruthy();
   });
 
   it('záložka Ztráty ukáže výtraty z oprav', async () => {
