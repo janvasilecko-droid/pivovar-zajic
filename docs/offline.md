@@ -73,7 +73,9 @@ objednávky, závoz, stáčení, sklad, sklep, prodejna a číselníky) a ulož�
 - Stahuje se přímo ze serveru tokenem přihlášeného (ne přes klienta, který by při výpadku odpověděl sám ze
   sebe). Co se nestáhlo, zůstane ve starší podobě — nikdy se nepřepíše prázdnem.
 - Kopie patří účtu, který ji stáhl; jiný účet z ní nedostane nic. Při odhlášení se maže.
-- Do kopie se **nestahují**: zprávy z WhatsAppu, záznamy chyb a přihlášení, klíče (`app_secrets`), bible.
+- Do kopie se **nestahují**: zprávy z WhatsAppu, záznamy chyb a přihlášení, klíče (`app_secrets`), bible,
+  starší data z tabulek pro Statistiku (`archiv_tabulek`, 2. 12. 2026 — tisíce řádků jen pro grafy; bez signálu
+  je Statistika vezme jen z uložené odpovědi, když je telefon už jednou načetl, jinak ukáže jen data appky).
 - Tabulka, kterou založí migrace, kterou správce ještě nespustil (server odpoví 404 s kódem `PGRST205`), se
   přeskočí a kopii „neúplnou" nedělá — nemůže v ní nic být (2. 12. 2026, `tank_opravy_objemu`). Po spuštění
   migrace se stáhne jako každá jiná. Jiná chyba 404 (nebo 404 bez toho kódu) je dál chyba, nehádá se.

@@ -147,6 +147,27 @@
   stejnou cestou jako ruční úprava (UPDATE + `reconcile_zavoz_deduction_for_item`); když snížení selže, záznam se smaže.
   Statistika: `src/lib/poptavkaMalychSudu.ts` (stočeno bez sudů odběratele, vyškrtnuto, zrušeno = storno).
 
+## Starší data z tabulek do statistik (archiv do 30. 6. 2026)
+- Majitel 2. 12. 2026 poslal tabulky z Disku (Stáčení KEG, Řezání, Stáčení lahví, Fasování prodejna, Výdej objednávek):
+  „ber tyhle data jen pro tvorbu statistik a grafů", „tyhle data vem do června a od července už máš v aplikaci",
+  „nic neupravuj v datech", prázdné datum = platí datum nad ním. Ke sporným místům: „Ber, jak je; opravím v tabulce".
+- Nahrává správce: Excel → Import → „Starší data do statistik" (`src/components/ArchivTabulekNahrani.tsx`). Čtení
+  `src/lib/archivTabulek.ts`, ukládání `src/lib/archivNahrani.ts` přes RPC `archiv_tabulek_zacni` / `_pridej` /
+  `_dokonci` (migrace 20261231530000): nové nahrání tabulky nahradí předchozí až po dokončení, do té doby platí staré.
+  Statistika: `src/lib/archivStatistiky.ts` (Výstav, Po pivech, Prodejna).
+- Pravidla jako v appce: výstav = Stáčení KEG + Řezání, lahve zvlášť (přestočené ze sudů), limonády nikdy do výstavu
+  ani piv (Prodejna je ukáže zvlášť). Objednávky z tabulek jen ve srovnání „stočeno × objednáno"; žebříček odběratelů
+  a rozpočet sudů jen z appky — jména odběratelů z tabulek ještě nejsou přiřazená k odběratelům v appce (další krok).
+  Archiv má jen dny do 30. 6. 2026, appka od 1. 7.; nepřekrývají se, nic se neodečítá.
+- **Obsah tabulek (čísla, jména, řádky) nesmí do gitu, testů, logů ani PR** — repo je veřejné; testy jen na vymyšlených
+  tabulkách. Data v tabulkách ani v archivu se neopravují (pravidlo „Data neopravuj"): sporné místo ukáže okno s číslem
+  řádku a majitel ho opraví v tabulce a nahraje znovu.
+- Pravidla čtení (piva, data, sporná místa) měň jen s **přehráním na skutečných tabulkách** u sebe (starý × nový kód
+  vedle sebe, nic neukládat ani necommitovat). 2. 12. sedělo s ručním rozborem roků i sporných míst.
+- **Když majitel hlásí, že čísla ze starších tabulek nesedí:** podívej se do `archiv_tabulek_nahrani` (zdroj, soubor,
+  počet řádků, `souhrn` s litry, měsíci a počtem sporných míst, kdo a kdy nahrál) — nehádat. Sporná místa ukáže okno
+  nahrání po vybrání téhož souboru.
+
 ## Ruční oprava objemu tanku (výtrata)
 - Majitel 2. 12. 2026: „U sklepa dej možnost ručně opravit objem. Ty pak z toho můžeš počítat výtraty." Ve Sklepě je
   u tanku s pivem tlačítko „Opravit objem" (`src/components/OpravaObjemuTanku.tsx`, `src/lib/opravaObjemu.ts`): člověk
