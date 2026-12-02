@@ -2767,7 +2767,8 @@ export default function Orders({
             <span>Ruční zápis objednávky textem</span>
           </div>
           <textarea
-            className="input w-full font-mono text-sm min-h-[120px]"
+            className="input w-full font-mono text-sm"
+            rows={5}
             placeholder='Např. "2x KEG30 12svetly, 1x KEG50 10desitka, 3x 0,33 tmava"'
             value={manualText}
             onChange={(e) => setManualText(e.target.value)}

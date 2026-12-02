@@ -52,7 +52,7 @@ function FormularPivovaru({ pocatek, zamceno, uklada, ulozit, zrusit }: {
       </label>
       <label className={`block ${POPISEK}`}>
         Popis provozu (volitelné)
-        <textarea className="input w-full min-h-[110px] normal-case" maxLength={4000} value={p.popis} onChange={(e) => setP({ ...p, popis: e.target.value })}
+        <textarea className="input w-full normal-case" rows={5} maxLength={4000} value={p.popis} onChange={(e) => setP({ ...p, popis: e.target.value })}
           placeholder="Typ varny, technologické schéma od šrotu po stáčení, zvláštnosti provozu…" />
       </label>
       <label className="flex items-start gap-2 text-sm font-bold text-neutral-100">
@@ -150,7 +150,7 @@ function FormularZarizeni({ pocatek, novy, uklada, ulozit, zrusit }: {
 
       <label className={`block ${POPISEK}`}>
         Poznámka (volitelné)
-        <textarea className="input w-full min-h-[70px] normal-case" maxLength={2000} value={z.poznamka} onChange={(e) => setZ({ ...z, poznamka: e.target.value })} />
+        <textarea className="input w-full normal-case" rows={3} maxLength={2000} value={z.poznamka} onChange={(e) => setZ({ ...z, poznamka: e.target.value })} />
       </label>
       {chyba && z.nazev.trim() && <div role="alert" className="text-sm font-bold text-rose-300">{chyba}</div>}
       <Tlacitka uklada={uklada} jePlny={!chyba} text="Uložit zařízení" zrusit={zrusit} />
@@ -181,7 +181,7 @@ function FormularPostupu({ pocatek, uklada, ulozit, zrusit }: {
       </div>
       <label className={`block ${POPISEK}`}>
         Kroky
-        <textarea className="input w-full min-h-[140px] normal-case" maxLength={12000} value={p.kroky} onChange={(e) => setP({ ...p, kroky: e.target.value })}
+        <textarea className="input w-full normal-case" rows={6} maxLength={12000} value={p.kroky} onChange={(e) => setP({ ...p, kroky: e.target.value })}
           placeholder={'1. …\n2. …'} />
       </label>
       <label className={`block ${POPISEK}`}>

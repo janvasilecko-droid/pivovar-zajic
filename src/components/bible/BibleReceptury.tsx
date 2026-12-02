@@ -119,7 +119,7 @@ function FormularReceptury({ pocatek, uklada, ulozit, zrusit }: {
 
       <label className={`block ${POPISEK}`}>
         Poznámka (volitelné)
-        <textarea className="input w-full min-h-[70px] normal-case" maxLength={4000} value={r.poznamka} onChange={(e) => setR({ ...r, poznamka: e.target.value })} />
+        <textarea className="input w-full normal-case" rows={3} maxLength={4000} value={r.poznamka} onChange={(e) => setR({ ...r, poznamka: e.target.value })} />
       </label>
       {chyba && r.nazev.trim() && <div role="alert" className="text-sm font-bold text-rose-300">{chyba}</div>}
       <div className="flex flex-wrap gap-2 justify-end">

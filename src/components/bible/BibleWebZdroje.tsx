@@ -60,7 +60,7 @@ function Formular({ pocatek, uklada, ulozit, zrusit }: { pocatek: WebZdrojVstup;
       </div>
       <label className={`block ${POPISEK}`}>
         Shrnutí vlastními slovy (žádné dlouhé citace)
-        <textarea className="input w-full min-h-[100px] normal-case" maxLength={4000} value={z.shrnuti} onChange={(e) => setZ({ ...z, shrnuti: e.target.value })} />
+        <textarea className="input w-full normal-case" rows={4} maxLength={4000} value={z.shrnuti} onChange={(e) => setZ({ ...z, shrnuti: e.target.value })} />
       </label>
       <fieldset className="space-y-1">
         <legend className="text-xs font-black uppercase tracking-wide text-neutral-300">Oblasti (volitelné)</legend>

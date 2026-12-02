@@ -69,7 +69,7 @@ function FormularProblemu({ pocatek, novy, prehled, uklada, ulozit, zrusit }: {
       </div>
       <label className={`block ${POPISEK}`}>
         Příznaky — co se děje, od kdy, jak se to projevuje
-        <textarea className="input w-full min-h-[90px] normal-case" maxLength={4000} value={p.popis} onChange={(e) => setP({ ...p, popis: e.target.value })} />
+        <textarea className="input w-full normal-case" rows={4} maxLength={4000} value={p.popis} onChange={(e) => setP({ ...p, popis: e.target.value })} />
       </label>
       <fieldset className="space-y-1">
         <legend className="text-xs font-black uppercase tracking-wide text-neutral-300">Oblasti</legend>
@@ -102,7 +102,7 @@ function FormularProblemu({ pocatek, novy, prehled, uklada, ulozit, zrusit }: {
       {!novy && (
         <label className={`block ${POPISEK}`}>
           Řešení (volitelné)
-          <textarea className="input w-full min-h-[70px] normal-case" maxLength={4000} value={p.reseni} onChange={(e) => setP({ ...p, reseni: e.target.value })} />
+          <textarea className="input w-full normal-case" rows={3} maxLength={4000} value={p.reseni} onChange={(e) => setP({ ...p, reseni: e.target.value })} />
         </label>
       )}
       <div className="flex flex-wrap gap-2 justify-end">
@@ -128,7 +128,7 @@ function FormularZjisteni({ uklada, ulozit, zrusit }: { uklada: boolean; ulozit:
       </label>
       <label className={`block ${POPISEK}`}>
         Zjištění
-        <textarea className="input w-full min-h-[70px] normal-case" maxLength={2000} value={z.text} onChange={(e) => setZ({ ...z, text: e.target.value })} />
+        <textarea className="input w-full normal-case" rows={3} maxLength={2000} value={z.text} onChange={(e) => setZ({ ...z, text: e.target.value })} />
       </label>
       <label className={`block ${POPISEK}`}>
         Zdroj{typ.zdrojPovinny ? '' : ' (volitelné)'}

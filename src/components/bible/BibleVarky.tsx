@@ -102,7 +102,7 @@ function FormularVarky({ pocatek, receptury, uklada, ulozit, zrusit }: {
       ))}
       <label className={`block ${POPISEK}`}>
         Průběh a odchylky od receptury (volitelné)
-        <textarea className="input w-full min-h-[80px] normal-case" maxLength={4000} value={v.poznamka} onChange={(e) => setV({ ...v, poznamka: e.target.value })} />
+        <textarea className="input w-full normal-case" rows={3} maxLength={4000} value={v.poznamka} onChange={(e) => setV({ ...v, poznamka: e.target.value })} />
       </label>
       {chyba && (zkouseno || Object.values(v.hodnoty).some((x) => x.trim())) && <div role="alert" className="text-sm font-bold text-rose-300">{chyba}</div>}
       <div className="flex flex-wrap gap-2 justify-end">
