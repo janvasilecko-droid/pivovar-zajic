@@ -20,6 +20,7 @@ import { Beer, beerBg, beerName, beerText } from '../lib/supabase';
 import { kusy } from '../lib/krokoveZadavani';
 import type { DnesPolozka } from '../lib/dnesUlozeno';
 import { useViditelnaOblast } from '../lib/useViditelnaOblast';
+import { DenZapisu } from './DenZapisu';
 
 export type KrokVolba = {
   id: string;
@@ -80,6 +81,12 @@ type Props = {
   onUpravit?: (polozka: DnesPolozka) => void;
   /** Který den to je: „dnes", nebo datum, když se zapisuje zpětně. */
   den?: string;
+  /**
+   * Den jde změnit přímo v okně (2. 12. 2026, fasování: „dej tam možnost rovnou
+   * změnit datum, ať můžu fasování napsat zpětně"). Pod lištou je pak řádek
+   * s datem a lišta den neopakuje. Bez zadání se den jen ukazuje v liště.
+   */
+  zmenaDne?: { den: string; dnes: string; zmen: (den: string) => void; uzamceno?: boolean };
   /** Doplněk vpravo v liště (např. pole „pro koho" u fasování). */
   hlavickaVpravo?: ReactNode;
   /**
@@ -92,7 +99,7 @@ type Props = {
 
 const kratky = (stitek: string) => stitek.replace(/^\d+\s*·\s*/, '');
 
-export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dnes, onUpravit, den = 'dnes', hlavickaVpravo, skrytUlozene }: Props) {
+export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dnes, onUpravit, den = 'dnes', zmenaDne, hlavickaVpravo, skrytUlozene }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const vychozi = (i: number) => {
     const k = kroky[i];
@@ -247,8 +254,10 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
   const dnesPolozky = dnes ?? [];
   // Den, na který se zapisuje: dnešek (středa 29. 10.), nebo zpětně zvolené datum.
   const nadKlavesnici = useViditelnaOblast();
-  const denText = new Date(den === 'dnes' ? Date.now() : `${den}T12:00:00`)
-    .toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'Europe/Prague' });
+  const denDatum = new Date(den === 'dnes' ? Date.now() : `${den}T12:00:00`);
+  const denText = denDatum.toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'Europe/Prague' });
+  // Nadpis seznamu „Už uloženo …": „dnes", jinak den česky („30. 11."), ne 2026-11-30.
+  const denUlozeno = den === 'dnes' ? 'dnes' : denDatum.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', timeZone: 'Europe/Prague' });
 
   return (
     <div
@@ -269,7 +278,7 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
           <div className={`min-w-0 ${hlavickaVpravo ? 'max-w-[45%]' : 'flex-1'} ${textTrida}`}>
             <div className="font-black text-lg leading-tight truncate">{beerName(beer)}</div>
             <div className="text-xs font-bold opacity-80 truncate">
-              {podtitul}{kroky.length > 1 ? ` · krok ${krok + 1} ze ${kroky.length}` : ''} · {denText}
+              {podtitul}{kroky.length > 1 ? ` · krok ${krok + 1} ze ${kroky.length}` : ''}{zmenaDne ? '' : ` · ${denText}`}
             </div>
           </div>
           {hlavickaVpravo && <div className="min-w-0 flex-1 flex">{hlavickaVpravo}</div>}
@@ -293,6 +302,10 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
                 </button>
               ))}
             </div>
+          )}
+
+          {zmenaDne && (
+            <DenZapisu id="den-zapisu-okno" vOkne den={zmenaDne.den} dnes={zmenaDne.dnes} zmen={zmenaDne.zmen} uzamceno={zmenaDne.uzamceno} />
           )}
 
           {kr.nahore}
@@ -390,7 +403,7 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
 
           {!skrytUlozene && (
           <div className="border-t border-neutral-200 dark:border-neutral-700 pt-2.5">
-            <div className="text-udaj font-black uppercase tracking-wider text-neutral-500 mb-1">Už uloženo {den} u {beerName(beer)}</div>
+            <div className="text-udaj font-black uppercase tracking-wider text-neutral-500 mb-1">Už uloženo {denUlozeno} u {beerName(beer)}</div>
             {dnesPolozky.length > 0 ? (
               <ul className="space-y-1">
                 {dnesPolozky.map((p) => (

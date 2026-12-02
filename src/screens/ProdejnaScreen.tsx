@@ -33,6 +33,8 @@ import { ChipyPiva } from '../components/FiltrPivaAObalu';
 import { nactiSdilenouTabulku } from '../lib/sdilenaData';
 import RadkyZFotkyPoDnech from '../components/RadkyZFotkyPoDnech';
 import { jizZapsane, mesiceDnu, otazkaJizZapsano, otazkaUzamcenychMesicu, platnyDen, rozdelPodleDnu } from '../lib/zapisPoDnech';
+import { DenZapisu } from '../components/DenZapisu';
+import { dnyDopredu, dovetekDne, dovetekDnu, otazkaDnuDopredu, popisDne } from '../lib/denZapisu';
 
 // Tři podoby jednoho výdeje ze skladu — formulář je pořád stejný, mění se
 // jen tabulka, do které se zapisuje, a jedno pole navíc. Podle toho se pak
@@ -118,6 +120,11 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
   const [inventoryRows, setInventoryRows] = useState<{ entry_date: string; note: string | null }[]>([]);
 
   const [date, setDate] = useState(businessDateISO());
+  // 📅 Den jde změnit ve formuláři i přímo v okně s kusy (2. 12. 2026: „dej tam možnost rovnou změnit datum,
+  // ať můžu fasování napsat zpětně") — obě pole drží tenhle jeden stav. Po uložení den ZŮSTÁVÁ (další pivo,
+  // další člověk téhož dne), proto je jiný den než dnešek všude vidět nahlas: components/DenZapisu.tsx.
+  const denDnes = businessDateISO();
+  const dovetekZapisu = dovetekDne(date, denDnes);
   // 👤 Fasování personálu: „Pro koho" je napřed přihlášený uživatel (24. 11. 2026: „když kliknu fasování
   // personál, tak primárně nastav, že si fasuje daný uživatel, který je přihlášený, případně to může změnit").
   // Jen u personálu (u odpisu je stejné pole „Důvod" a u prodejny žádné). Po uložení a po „Vymazat vše"
@@ -354,6 +361,15 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
     ];
     if (filled.length === 0) { setErr('Vyplň alespoň jeden řádek (pivo, obal a množství).'); return; }
 
+    // 📅 Den, který teprve bude: výdej se zapisuje, až když se stal, takže datum
+    // dopředu je skoro vždy přehmat v kalendáři (jiný měsíc, rok). Nezakazuje se,
+    // jen se na to nahlas zeptá — stejně jako pojistky níž.
+    const dnesPriZapisu = businessDateISO();
+    const dopredu = dnyDopredu(filled.map((r) => r.datum), dnesPriZapisu);
+    if (dopredu.length > 0) {
+      if (!(await potvrd(otazkaDnuDopredu(dopredu, dnesPriZapisu), { titulek: 'Datum je v budoucnu', potvrdit: 'Ano, zapsat dopředu' }))) return;
+    }
+
     // 🔒 Zápis do měsíce, který je už napočítaný (fyzická/schválená
     // inventura), nezakazujeme — legitimní dodatečná oprava se stát může —
     // ale nahlas na to upozorníme. Dřív měla tuhle pojistku jen Stáčení KEG
@@ -458,9 +474,13 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
     // smazalo zápis toho druhého. Hlídá to test v pravidlaObrazovek.ts.
     const idVlozenych = ((vlozene as { id: string }[]) ?? []).map((v) => v.id);
     const kusuCelkem = filled.reduce((a, r) => a + Number(r.qty), 0);
+    // Zápis na jiný den než dnešek se v hlášce řekne — v seznamu „Dnes uloženo" by se
+    // po návratu na dnešek neukázal a vypadalo by to, že se neuložil. (Řádky z fotky
+    // z víc dnů mají každý svůj den; ty se vypisují v seznamu po dnech.)
+    const kDni = dovetekDnu(filled.map((r) => r.datum), dnesPriZapisu);
     if (idVlozenych.length > 0) {
       toastZpet(
-        `Uloženo ${filled.length} ${filled.length === 1 ? 'řádek' : 'řádky'} — ${kusuCelkem} ks.`,
+        `Uloženo ${filled.length} ${filled.length === 1 ? 'řádek' : 'řádky'} — ${kusuCelkem} ks${kDni ? ` (${kDni})` : ''}.`,
         async () => {
           const { error: chybaMazani } = await supabase.from(table).delete().in('id', idVlozenych);
           if (chybaMazani) throw chybaMazani;
@@ -780,7 +800,7 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
               při rolování přilepí pod hlavičku, viz components/PruhUlozeni.tsx.
               Tlačítko samo mění text i barvu podle „Odfasovat" dole. */}
           <PruhUlozeni
-            souhrn={rowsSummary.totalQty > 0 ? `Zatím zapsáno ${rowsSummary.totalQty} ks · ${rowsSummary.totalL.toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} L` : null}
+            souhrn={rowsSummary.totalQty > 0 ? `Zatím zapsáno ${rowsSummary.totalQty} ks · ${rowsSummary.totalL.toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} L${dovetekZapisu ? ` · ${dovetekZapisu}` : ''}` : null}
             chyba={err}
           >
             <button
@@ -832,12 +852,15 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2 items-end mb-2">
-            <div>
-              <label className="label">Datum všech řádků</label>
-              <input type="date" className="input" value={date} onChange={(e) => setDate(e.target.value)} />
-              <p className="text-[11px] font-bold text-neutral-500 mt-1">Tímhle dnem se zapíšou všechny řádky formuláře. Už uložený den se mění v Přehledu.</p>
-            </div>
+          <div className={`grid gap-2 items-start mb-2 ${showWhoColumn ? 'sm:grid-cols-2' : ''}`}>
+            <DenZapisu
+              id="den-zapisu-formular"
+              den={date}
+              dnes={denDnes}
+              zmen={setDate}
+              uzamceno={jeMesicUzamcen(inventoryRows, date)}
+              napoveda="platí pro všechny řádky. Už uložený den změníš v Přehledu."
+            />
             {showWhoColumn && (
               <div>
                 <label className="label">{druh.popisek}</label>
@@ -905,7 +928,8 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
               beer={expandedProdejnaBeer}
               podtitul={`${title}${vraceni ? ' · vrácení na sklad' : ''}`}
               onZavrit={() => setExpandedProdejnaBeerId(null)}
-              den={date === businessDateISO() ? 'dnes' : date}
+              den={date === denDnes ? 'dnes' : date}
+              zmenaDne={{ den: date, dnes: denDnes, zmen: setDate, uzamceno: jeMesicUzamcen(inventoryRows, date) }}
               dnes={dnesPodleObalu(rows, date, packages).filter((p) => p.beerId === expandedProdejnaBeer.id)}
               onUpravit={upravUlozene}
               kroky={[krokVydej(expandedProdejnaBeer)]}
@@ -1001,7 +1025,7 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
           </div>
 
           <DnesUlozeno
-            nadpis={`${date === businessDateISO() ? 'Dnes' : date} uloženo — ${title}`}
+            nadpis={date === denDnes ? `Dnes uloženo — ${title}` : `Uloženo: ${popisDne(date, denDnes)?.text ?? date} — ${title}`}
             polozky={dnesPodleObalu(rows, date, packages)}
             beers={beers}
             onUpravit={upravUlozene}

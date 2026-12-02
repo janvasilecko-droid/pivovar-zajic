@@ -262,3 +262,81 @@ describe('uložené položky se dají upravit (5. 11. 2026)', () => {
     });
   });
 });
+
+describe('den zápisu přímo v okně (2. 12. 2026: „dej tam možnost rovnou změnit datum")', () => {
+  const DNES = '2026-12-02';
+  const jedenKrok = (mnozstvi: Record<string, number>, nastav: (id: string, n: number) => void): KrokDef => ({
+    stitek: 'Kolik kusů', otazka: 'Kolik kusů?',
+    obaly: [{ id: 'b05', label: '0,5 l' }, { id: 'k50', label: '50 l' }],
+    jednotka: (o) => `ks ${o.label}`,
+    mnozstvi: (id) => mnozstvi[id] ?? 0,
+    nastav,
+    rychle: () => [5, 12],
+    dalsiText: '+ další obal',
+  });
+
+  /** Okno jako ve Fasování: den drží obrazovka a okno ho umí změnit. */
+  function Fasovani({ zacatek = DNES, sleduj }: { zacatek?: string; sleduj?: (d: string) => void }) {
+    const [den, setDen] = useState(zacatek);
+    const [mnozstvi, setMnozstvi] = useState<Record<string, number>>({});
+    return (
+      <KrokoveZadavani
+        beer={beer}
+        podtitul="Fasování"
+        kroky={[jedenKrok(mnozstvi, (id, n) => setMnozstvi((m) => ({ ...m, [id]: n })))]}
+        onZavrit={() => {}}
+        den={den === DNES ? 'dnes' : den}
+        zmenaDne={{ den, dnes: DNES, zmen: (d) => { sleduj?.(d); setDen(d); } }}
+      />
+    );
+  }
+
+  it('bez `zmenaDne` se den jen ukazuje v liště (Lahve, KEG) a pole s datem v okně není', () => {
+    render(<KrokoveZadavani beer={beer} podtitul="Stáčení KEG" kroky={[jedenKrok({}, () => {})]} onZavrit={() => {}} den="2026-11-30" />);
+    expect(screen.getByText(/Stáčení KEG · pondělí 30\. 11\./)).toBeTruthy();
+    expect(screen.queryByLabelText('Datum')).toBeNull();
+    // Nadpis seznamu má den česky, ne 2026-11-30.
+    expect(screen.getByText('Už uloženo 30. 11. u 12° Světlá')).toBeTruthy();
+    expect(screen.queryByText(/2026-11-30/)).toBeNull();
+  });
+
+  it('se `zmenaDne` je pod lištou pole s datem a lišta den neopakuje', () => {
+    render(<Fasovani />);
+    const datum = screen.getByLabelText('Datum') as HTMLInputElement;
+    expect(datum.type).toBe('date');
+    expect(datum.value).toBe(DNES);
+    expect(screen.getByText('Fasování')).toBeTruthy();
+    expect(screen.queryByText(/středa 2\. 12\./)).toBeNull();
+    // Po otevření je kurzor pořád v poli s počtem, ne v datu.
+    expect(document.activeElement).toBe(pole());
+  });
+
+  it('změna dne: předá ho obrazovce, řekne „zpětně" a rozepsané číslo ani vybraný obal se neztratí', () => {
+    const sleduj = vi.fn();
+    render(<Fasovani sleduj={sleduj} />);
+    fireEvent.click(screen.getByRole('radio', { name: '50 l' }));
+    napis('3');
+    fireEvent.change(screen.getByLabelText('Datum'), { target: { value: '2026-11-30' } });
+    expect(sleduj).toHaveBeenCalledWith('2026-11-30');
+    expect(screen.getByRole('status').textContent).toBe('Zapisuješ zpětně: pondělí 30. 11. (předevčírem).');
+    expect(screen.getByText('Už uloženo 30. 11. u 12° Světlá')).toBeTruthy();
+    expect(pole().value).toBe('3');
+    // (Vybraný obal má u sebe odznak s počtem, proto se hledá podle začátku jména.)
+    expect(screen.getByRole('radio', { name: /^50 l/ }).getAttribute('aria-checked')).toBe('true');
+    // „Dnes" vrátí den zpátky.
+    fireEvent.click(screen.getByRole('button', { name: 'Dnes' }));
+    expect(sleduj).toHaveBeenLastCalledWith(DNES);
+    expect(screen.getByText('Už uloženo dnes u 12° Světlá')).toBeTruthy();
+    expect(pole().value).toBe('3');
+  });
+
+  it('okno je uvnitř formuláře: Enter v poli s datem ho neodešle, „Dnes" taky ne', () => {
+    const odeslano = vi.fn((e: React.FormEvent) => e.preventDefault());
+    render(<form onSubmit={odeslano}><Fasovani zacatek="2026-11-30" /></form>);
+    expect(fireEvent.keyDown(screen.getByLabelText('Datum'), { key: 'Enter' })).toBe(false);
+    const dnesTlacitko = screen.getByRole('button', { name: 'Dnes' });
+    expect(dnesTlacitko.getAttribute('type')).toBe('button');
+    fireEvent.click(dnesTlacitko);
+    expect(odeslano).not.toHaveBeenCalled();
+  });
+});
