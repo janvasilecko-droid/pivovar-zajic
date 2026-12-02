@@ -4,6 +4,7 @@ import { normText, matchBeerId, matchPackageId, obalVyslovneVRadku, jeLitrPsanyJ
 import { nactiZvykLahve } from "../_shared/zvyk-lahve.ts";
 import { nactiNauceneOpravy, najdiOpravu, lahevZOprav, prikladyProAI } from "../_shared/naucene-opravy.ts";
 import { poradiPodlePrepisu } from "../_shared/prepis-fotky.ts";
+import { hlaseniZaloznihoCteniFotky } from "../_shared/duvod-neprecteni.ts";
 import { normPlaceName, stripSenderName, resolvePlace, odberatelZHistorie, preferujExaktniOdberatele, wantsOwnOrder as textWantsOwnOrder } from "../_shared/place-match.ts";
 import { nactiHistorii } from "../_shared/historie-objednavek.ts";
 import { odberatelZVety } from "../_shared/odberatel-z-vety.ts";
@@ -984,7 +985,22 @@ Deno.serve(async (req: Request) => {
         }
         const otazkyZpravy: string[] = Array.isArray(parseResult?.otazky) ? [...parseResult.otazky] : [];
         // Fotku nepřečetl Gemini, ale slabší čtení — obsluha to má vědět první.
-        if (message.media_url && parseResult?._zalozni === true) otazkyZpravy.unshift(UPOZORNENI_ZALOZNI_CTENI);
+        if (message.media_url && parseResult?._zalozni === true) {
+          otazkyZpravy.unshift(UPOZORNENI_ZALOZNI_CTENI);
+          // A proč ji Gemini nepřečetl, ať jde dohledat (app_errors): do 2. 12. 2026
+          // to u zpráv z WhatsAppu nezůstalo nikde. Zápis je jen stopa — když se
+          // nepovede, zpráva se zpracuje dál.
+          try {
+            const { error: chybaStopy } = await supabase.from("app_errors").insert({
+              druh: "odchycena",
+              obrazovka: "whatsapp-auto-parse",
+              zprava: hlaseniZaloznihoCteniFotky(parseResult),
+            });
+            if (chybaStopy) console.warn("whatsapp-auto-parse: stopa o záložním čtení se nezapsala:", chybaStopy.message);
+          } catch (e) {
+            console.warn("whatsapp-auto-parse: stopa o záložním čtení se nezapsala:", e instanceof Error ? e.message : e);
+          }
+        }
         if (doplneno.length) {
           otazkyZpravy.push(`Z přepisu fotky se doplnilo ${doplneno.length} řádků, které AI nevložila do položek — zkontroluj je (jsou na svém místě podle fotky).`);
         }

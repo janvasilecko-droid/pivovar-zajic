@@ -115,3 +115,24 @@ export function duvodNeprecteni(chyby: readonly unknown[]): string {
   }
   return VETY[hlavni];
 }
+
+/**
+ * Text do hlášení chyb (app_errors), když fotku z WhatsAppu nepřečetl Gemini,
+ * ale záloha: kdo ji četl a co se u Gemini stalo.
+ *
+ * 1. a 2. 12. 2026: obě fotky z WhatsAppu po 30. 11. četla záloha (do té doby
+ * žádnou) a z přepisu po sloupcích pak vznikaly chyby v položkách. Proč Gemini
+ * nečetl, nešlo zjistit — čtecí funkce to vrací (`_provider_chyby`), ale
+ * u zpráv z WhatsAppu se to nikam nezapisovalo.
+ *
+ * Bez obsahu fotky i objednávky: jen názvy modelů, kódy a počty.
+ */
+export function hlaseniZaloznihoCteniFotky(
+  vysledek: { _provider?: unknown; _provider_chyby?: unknown } | null | undefined,
+  odkud = "WhatsApp",
+): string {
+  const kdo = typeof vysledek?._provider === "string" && vysledek._provider.trim() ? vysledek._provider.trim().slice(0, 60) : "neznámo kdo";
+  const chyby = Array.isArray(vysledek?._provider_chyby) ? vysledek._provider_chyby : [];
+  const proc = souhrnPotizi(chyby);
+  return `Čtení fotky (${odkud}): četla záloha (${kdo}) | ${proc || "u Gemini se nezaznamenala žádná potíž"}`;
+}

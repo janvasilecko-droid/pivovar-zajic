@@ -24,6 +24,12 @@ vi.mock('./supabase', () => {
   return { supabase: { from: vi.fn(() => b), auth: { getSession: vi.fn().mockResolvedValue({ data: { session: { access_token: 't' } }, error: null }) } } };
 });
 
+const hlaseni = vi.hoisted(() => ({ nahlasChybu: vi.fn() }));
+vi.mock('./chybyHlaseni', async (puvodni) => ({
+  ...(await puvodni<typeof import('./chybyHlaseni')>()),
+  nahlasChybu: hlaseni.nahlasChybu,
+}));
+
 import { parseWhatsAppOrderMessageWithAI } from './whatsappParser';
 import { parseOrderText } from './orderParser';
 
@@ -108,7 +114,7 @@ const trojice = (items: { beer_id: string | null; package_id: string | null; qua
   items.map((i) => [jmenoPiva(i.beer_id), popisObalu(i.package_id), i.quantity]);
 
 describe('Maneo 1. 12. 2026 — přepis fotky po sloupcích (názvy zvlášť, množství zvlášť)', () => {
-  beforeEach(() => { localStorage.clear(); vi.unstubAllGlobals(); });
+  beforeEach(() => { localStorage.clear(); vi.unstubAllGlobals(); hlaseni.nahlasChybu.mockClear(); });
 
   it('lokální parser bere z řádku bez množství první číslo — a přizná, že je to odhad', () => {
     const [radek] = parseOrderText('ajíc 12 světlý ležák 20L keg', BEERS, PACKAGES);
@@ -166,6 +172,25 @@ describe('Maneo 1. 12. 2026 — přepis fotky po sloupcích (názvy zvlášť, m
     server({ place_name: 'Maneo', raw_text: 'Maneo\n5x 30l 11°', items: [{ beer_name: '11° Světlá', package_label: '30l', quantity: 3, raw_line: '5x 30l 11°', place_name: 'Maneo' }] });
     const r = await parseWhatsAppOrderMessageWithAI('Maneo\n5x 30l 11°', BEERS, PACKAGES, PLACES, 'Objednávky pivovar', '2026-12-01T09:14:17Z', undefined, undefined, 'm-text');
     expect(trojice(r.items)).toEqual([['11° Světlá', '30l', 3], ['11° Světlá', '30l', 5]]);
+  });
+
+  it('když fotku čte záloha, appka zapíše do hlášení chyb, kdo četl a co se stalo u Gemini', async () => {
+    // Do 2. 12. 2026 se to u čtení z WhatsAppu nikam nezapsalo a příčinu nešlo dohledat.
+    server({
+      place_name: 'Maneo', raw_text: prepis(NAZVY), items: polozkyAi(), _zalozni: true, _provider: 'ocr+mistral',
+      _provider_chyby: ['ocr: přepsáno 44 řádků', 'gemini gemini-3.5-flash: HTTP 503 přetíženo', 'gemini gemini-flash-latest: TimeoutError'],
+    });
+    await precti();
+    expect(hlaseni.nahlasChybu).toHaveBeenCalledTimes(1);
+    const [druh, chyba] = hlaseni.nahlasChybu.mock.calls[0] as [string, Error];
+    expect(druh).toBe('odchycena');
+    expect(chyba.message).toBe('Čtení fotky (WhatsApp, Přečíst znovu): četla záloha (ocr+mistral) | gemini-3.5-flash: HTTP 503; gemini-flash-latest: nestihl; přepis 44 ř.');
+  });
+
+  it('fotku přečetl Gemini → do hlášení chyb nejde nic', async () => {
+    server({ place_name: 'Maneo', raw_text: prepis(NAZVY), items: polozkyAi(), _zalozni: false, _provider: 'ocr+gemini' });
+    await precti();
+    expect(hlaseni.nahlasChybu).not.toHaveBeenCalled();
   });
 
   it('řádek se sloupcem množství přímo v sobě („… 20L keg 2,000") se taky nezdvojí', async () => {

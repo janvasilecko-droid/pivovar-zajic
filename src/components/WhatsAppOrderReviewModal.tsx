@@ -1188,10 +1188,12 @@ export function WhatsAppOrderReviewModal(props: WhatsAppOrderReviewModalProps) {
     try {
       // 🧠 Učení: uživatel opravil odběratele, kterého AI rozpoznala špatně →
       // ulož alias (špatný název od AI → správný odběratel), aby to AI příště věděla.
+      // Když původní jméno samo znamená jiného odběratele z katalogu („petr"),
+      // nic se neučí — viz smiSeNaucitZkratkuOdberatele v lib/orderParser.ts.
       const normName = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
       const finalPlaceName = placeName.trim();
       if (origPlaceName && finalPlaceName && normName(origPlaceName) !== normName(finalPlaceName)) {
-        savePlaceAlias(origPlaceName, placeId, finalPlaceName).catch(() => {});
+        savePlaceAlias(origPlaceName, placeId, finalPlaceName, props.places).catch(() => {});
       }
 
       // ✂️ Rozdělení na dva odběratele (viz splitEnabled výš): zaškrtnuté

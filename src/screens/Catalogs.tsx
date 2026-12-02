@@ -737,7 +737,7 @@ function NaucenaJmenaModal({ places, onClose }: { places: Place[]; onClose: () =
   async function smaz(id: string) {
     if (!(await potvrd('Smazat naučený alias?'))) return;
     try {
-      await deletePlaceAlias(id);
+      await deletePlaceAlias(id, aliasy.find((a) => a.id === id)?.wrong_name);
       setAliasy((arr) => arr.filter((a) => a.id !== id));
     } catch (e) {
       chyba(e);

@@ -11,7 +11,8 @@ import { parseGeminiItems, detectOrderNotes, parseOrderText, emptyAliasMap, load
 import { parseExplicitDate } from './orderDates';
 import { businessNow } from './businessDate';
 import { authenticatedFunctionHeaders } from './functionAuth';
-import { zalogujANahlas } from './chybyHlaseni';
+import { zalogujANahlas, nahlasChybu } from './chybyHlaseni';
+import { hlaseniZaloznihoCteniFotky } from '../../supabase/functions/_shared/duvod-neprecteni';
 import { mistoZCitace } from '../../supabase/functions/_shared/citovana-zprava';
 
 // 📷 Stažení fotky z WhatsApp (media_url ze Supabase Storage) a převod na base64
@@ -485,7 +486,7 @@ export async function parseWhatsAppOrderMessageWithAI(
   //    ani párování položek níž: bez výslovně předané mapy je prázdná, stejně
   //    jako na serveru — jinak by „Přečíst znovu" četlo jinak než první čtení.
   const aliasMap = aliasMapOverride ?? emptyAliasMap();
-  const placeAliasMap = placeAliasMapOverride ?? await loadPlaceAliasMap();
+  const placeAliasMap = placeAliasMapOverride ?? await loadPlaceAliasMap(places);
 
   const placeAliasList = [...placeAliasMap.entries()]
     .map(([wrong_name, place_id]) => {
@@ -752,7 +753,12 @@ export async function parseWhatsAppOrderMessageWithAI(
         .slice(0, 3)
     : [];
   // Fotku nepřečetl Gemini, ale slabší čtení — obsluha to má vědět první.
-  if (imageBase64 && data?._zalozni === true) otazky.unshift(UPOZORNENI_ZALOZNI_CTENI);
+  if (imageBase64 && data?._zalozni === true) {
+    otazky.unshift(UPOZORNENI_ZALOZNI_CTENI);
+    // Stopa do hlášení chyb, proč nečetl Gemini — stejně jako u prvního čtení
+    // na serveru (whatsapp-auto-parse). Bez obsahu fotky i objednávky.
+    nahlasChybu('odchycena', new Error(hlaseniZaloznihoCteniFotky(data, 'WhatsApp, Přečíst znovu')));
+  }
 
   // 🕸️ ZÁCHRANNÁ SÍŤ: co AI přehlédla, dopočítá lokální parser.
   //

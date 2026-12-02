@@ -256,7 +256,9 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
 
   useEffect(() => {
     loadAliasMap().then(setAliasMap).catch(() => {});
-    loadPlaceAliasMap().then(setPlaceAliasMap).catch(() => {});
+    loadPlaceAliasMap(places).then(setPlaceAliasMap).catch(() => {});
+    // Jen při otevření okna — katalog odběratelů je tu od začátku.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Po otevreni/znovuotevreni kontroly (parsed prejde z null na hodnoty) nastavime
@@ -855,7 +857,7 @@ export function ImportFromImage({ beers, packages, places, existing, targetLabel
                     setPlaceName(name);
                     // 🧠 Nauč se alias místa, pokud uživatel ručně vybral existující místo
                     if (id && name) {
-                      savePlaceAlias(name, id).catch(() => {});
+                      savePlaceAlias(name, id, undefined, places).catch(() => {});
                     }
                     // 🧠 PROPAGACE ODBĚRATELE NA VŠECHNY POLOŽKY:
                     // Když uživatel ručně vybere/napíše odběratele, propíšeme ho
