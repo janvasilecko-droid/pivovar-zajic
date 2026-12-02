@@ -1,4 +1,4 @@
 // Verze aplikace — zvyšuje se při každé provedené úpravě, aby šlo v UI poznat,
 // jestli je načtená nejnovější nasazená verze (řeší problémy s cachí prohlížeče/PWA).
-export const APP_VERSION = '2.1070';
-export const APP_VERSION_DATE = '2.12.2026 19:34';
+export const APP_VERSION = '2.1071';
+export const APP_VERSION_DATE = '2.12.2026 20:39';
