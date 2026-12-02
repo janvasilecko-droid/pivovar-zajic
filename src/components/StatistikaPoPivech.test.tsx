@@ -1,6 +1,6 @@
 // Statistika → Po pivech: vybrané pivo, teď proti minule, sudy a lahve zvlášť.
 import { describe, it, expect } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import StatistikaPoPivech from './StatistikaPoPivech';
 
 const OBALY = [
@@ -42,7 +42,9 @@ describe('StatistikaPoPivech', () => {
     // U roku je letošek nahoře — řádek „Celkem letos" ani sloupec Letos se neopakují.
     expect(karta('Sudy (KEG)').textContent).not.toMatch(/Celkem letos/);
     expect(radek('Sudy (KEG)', 'KEG 50l').textContent).toBe('KEG 50l13 ks30 ks');
-    fireEvent.click(screen.getAllByRole('button', { name: '11° Světlá' })[0]);
+    // Tlačítka piv jsou i v grafu vývoje nahoře — tady jde o výběr piva pro karty.
+    const vyber = screen.getByRole('heading', { name: 'Vyber pivo a období' }).closest('section') as HTMLElement;
+    fireEvent.click(within(vyber).getByRole('button', { name: '11° Světlá' }));
     expect(screen.getByRole('heading', { name: '11° Světlá — stočeno' })).toBeTruthy();
     expect(radek('Sudy (KEG)', 'KEG 50l').textContent).toBe('KEG 50l1 ks–');
     expect(karta('Lahve a PET').textContent).toMatch(/Ani letos, ani loni se nestáčelo/);

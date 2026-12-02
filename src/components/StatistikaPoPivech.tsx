@@ -4,8 +4,10 @@
 // a období (týden / měsíc / rok) a vždy se ukáže jen dvojice „teď proti
 // minule" — zvlášť sudy, zvlášť lahve, po obalech. Dole přehled všech piv
 // za stejné období. Výpočet: lib/statistika.ts (staceniPivaPoObdobich).
+// Nahoře graf vývoje piv v čase a mezi sebou (components/VyvojPiv.tsx).
 import { useMemo, useState } from 'react';
 import { Nadpis, Prepinac, SipkyObdobi, Trend } from './StatistikaVystav';
+import VyvojPiv from './VyvojPiv';
 import {
   denObdobi, formatHl, obdobiPoPivech, popisRozsahu, staceniPivaPoObdobich, zmenaProcent,
   type Obal, type Obdobi, type Pivo, type SkupinaPoPivech, type VyrobniRadek,
@@ -152,6 +154,9 @@ export default function StatistikaPoPivech({ sudy, lahve, obaly, piva, dnes }: P
 
   return (
     <div className="space-y-4">
+      {/* 📈 Vývoj piv v čase a mezi sebou (2. 12. 2026, components/VyvojPiv.tsx). */}
+      <VyvojPiv sudy={sudy} lahve={lahve} obaly={obaly} piva={piva} dnes={dnes} />
+
       <section className="card p-3.5 sm:p-5">
         <Nadpis text="Vyber pivo a období" />
         <div className="flex flex-wrap gap-2">

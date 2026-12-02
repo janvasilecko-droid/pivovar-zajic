@@ -18,6 +18,7 @@ import { VarkySklep } from '../src/components/VarkySklep';
 import { ZtratyTankuPrehled } from '../src/components/ZtratyTankuPrehled';
 import { StaceniBezTanku } from '../src/components/StaceniBezTanku';
 import StatistikaOdberatelu from '../src/components/StatistikaOdberatelu';
+import StatistikaPoPivech from '../src/components/StatistikaPoPivech';
 import { KrokoveZadavani, PrepinacDne } from '../src/components/KrokoveZadavani';
 import { businessDateISO } from '../src/lib/businessDate';
 import CoStocitOkno from '../src/components/CoStocitOkno';
@@ -132,6 +133,8 @@ const OBRAZOVKY = {
   // Grafy výstavu nad bohatšími daty (rok a půl stáčení) — na pár řádcích
   // běžného náhledu není vidět trend ani to, jak se sloupce vejdou na telefon.
   vystavGrafy: { popis: 'Statistika → Výstav (grafy, rok a půl dat)', vykresli: () => <VystavGrafy /> },
+  // Po pivech s grafem vývoje piv v čase a mezi sebou (2. 12. 2026).
+  poPivech: { popis: 'Statistika → Po pivech (graf vývoje piv)', vykresli: () => <PoPivechGrafy /> },
   importStaceni: {
     popis: 'Stáčení lahví → Import z Excelu',
     vykresli: () => (
@@ -166,6 +169,11 @@ function falesnyPosliExport() {
     if (telo.akce === 'zkouska') return odpoved({ ok: true, prijemci: [stav.odesilatel] });
     return odpoved(stav);
   };
+}
+
+function PoPivechGrafy() {
+  const [d] = useState(bohatyVystav);
+  return <div style={{ maxWidth: 760 }}><StatistikaPoPivech sudy={d.keggingRows} lahve={d.bottlingRows} obaly={d.obaly as any} piva={d.piva as any} dnes={d.dnes} /></div>;
 }
 
 function VystavGrafy() {
