@@ -12,6 +12,11 @@ vi.mock('../lib/toast', () => ({ oznam: vi.fn() }));
 vi.mock('../components/ArchivTabulekNahrani', () => ({
   default: ({ open }: { open: boolean }) => (open ? <div data-testid="okno-archiv">okno archivu</div> : null),
 }));
+vi.mock('../components/ArchivOdberateleOkno', () => ({
+  default: ({ open, onClose }: { open: boolean; onClose: (zmeneno: boolean) => void }) => (open
+    ? <div data-testid="okno-odberatelu"><button type="button" onClick={() => onClose(true)}>Zavřít okno</button></div>
+    : null),
+}));
 
 import ImportExcelScreen from './ImportExcelScreen';
 
@@ -22,6 +27,16 @@ describe('Import: starší data do statistik', () => {
     expect(screen.getByTestId('karta-archiv').textContent).toContain('Starší data do statistik (do 30. 6. 2026)');
     fireEvent.click(screen.getByRole('button', { name: 'Nahrát tabulky' }));
     expect(await screen.findByTestId('okno-archiv')).toBeTruthy();
+  });
+
+  it('správce otevře i „Odběratelé z tabulek" (přiřazení jmen z tabulky objednávek) a okno zase zavře', async () => {
+    auth.hodnota = { profile: { role: 'admin' }, user: { email: 'nekdo@example.com' } };
+    render(<ImportExcelScreen />);
+    fireEvent.click(screen.getByRole('button', { name: 'Odběratelé z tabulek' }));
+    expect(await screen.findByTestId('okno-odberatelu')).toBeTruthy();
+    expect(screen.queryByTestId('okno-archiv')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Zavřít okno' }));
+    expect(screen.queryByTestId('okno-odberatelu')).toBeNull();
   });
 
   it('kolega (ne správce) ani nepřihlášený kartu nevidí', () => {

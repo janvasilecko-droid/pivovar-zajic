@@ -20,17 +20,42 @@ const ARCHIV = {
   objednavkyDo: '2026-06-28',
 };
 
-function vykresli(dnes: string, archiv: typeof ARCHIV | null = ARCHIV) {
+type Archiv = Omit<typeof ARCHIV, 'orders'> & {
+  orders: (typeof ARCHIV['orders'][number] & { prirazeni?: 'prirazeno' | 'neuvedeny' | 'neprirazeno'; jmeno_tabulky?: string | null })[];
+};
+
+function vykresli(dnes: string, archiv: Archiv | null = ARCHIV, onPriradit?: () => void) {
   return render(
     <StatistikaVystav
       bottlingRows={[]} keggingRows={[sud('2026-11-10', 2)]} fasovaniRows={[]} writeoffRows={[]}
       obaly={OBALY} piva={PIVA}
       orders={[{ id: 'o1', place_name: 'Maneo', delivery_date: '2026-11-12', order_date: '2026-11-10', status: 'nova' }]}
       orderItems={[{ order_id: 'o1', package_id: 'keg50', quantity: 1 }]}
-      dnes={dnes} obdobi="rok" onObdobi={vi.fn()} archiv={archiv ?? undefined}
+      dnes={dnes} obdobi="rok" onObdobi={vi.fn()} archiv={archiv ?? undefined} onPriradit={onPriradit}
     />,
   );
 }
+
+// Objednávky z tabulek s výsledkem přiřazení odběratele (lib/archivOdberatele.ts).
+const obj = (i: number, den: string, prirazeni: 'prirazeno' | 'neuvedeny' | 'neprirazeno', place_name: string | null, jmeno_tabulky: string | null) =>
+  ({ id: `archiv:obj:${i}`, place_name, delivery_date: den, order_date: den, status: 'archiv', prirazeni, jmeno_tabulky });
+const ARCHIV_ODBERATELE: Archiv = {
+  ...ARCHIV,
+  orders: [
+    obj(0, '2026-03-05', 'prirazeno', 'Lokálka Říčany', 'Lokalka'),
+    obj(1, '2026-03-06', 'neprirazeno', 'Trilobit', 'Trilobit'),
+    obj(2, '2026-04-07', 'neprirazeno', 'trilobit ', 'trilobit '), // stejné jméno jinak napsané = 1 jméno
+    obj(3, '2026-04-08', 'neuvedeny', null, 'akce'),
+    obj(4, '2025-04-08', 'neprirazeno', 'Hospoda U Lípy', 'U Lipy'), // loni — letos se nepočítá
+  ],
+  orderItems: [
+    { order_id: 'archiv:obj:0', package_id: 'keg50', quantity: 3 },
+    { order_id: 'archiv:obj:1', package_id: 'keg50', quantity: 2 },
+    { order_id: 'archiv:obj:2', package_id: 'keg50', quantity: 1 },
+    { order_id: 'archiv:obj:3', package_id: 'keg50', quantity: 4 },
+    { order_id: 'archiv:obj:4', package_id: 'keg50', quantity: 9 },
+  ],
+};
 const dlazdice = (popis: string) => (screen.getByText(popis).parentElement as HTMLElement).textContent?.replace(/\s/g, ' ');
 
 describe('Výstav se staršími daty z tabulek', () => {
@@ -62,16 +87,52 @@ describe('Výstav se staršími daty z tabulek', () => {
     expect([...brezen.querySelectorAll('td')].slice(1).map((td) => td.textContent?.replace(/\s/g, ' '))).toEqual(['2 hl', '1,5 hl', '+0,5 hl']);
   });
 
-  it('žebříček odběratelů jen z appky; za rok s daty z tabulek to řekne', () => {
-    vykresli('2026-12-02');
+  it('žebříček odběratelů: z tabulek jen přiřazená jména; nepřiřazená řekne poznámka (s tlačítkem pro správce)', () => {
+    const priradit = vi.fn();
+    vykresli('2026-12-02', ARCHIV_ODBERATELE, priradit);
     const karta = screen.getByText('Největší odběratelé').closest('section') as HTMLElement;
     expect(within(karta).queryByTestId('odberatele-archiv')).toBeNull(); // prosinec: tabulky do června se netýkají
     fireEvent.click(within(karta).getByRole('button', { name: 'Rok' }));
-    expect(within(karta).getByTestId('odberatele-archiv').textContent).toBe(
-      'Objednávky ze starých tabulek (do 28. 6. 2026) tu zatím nejsou — jména odběratelů z tabulek ještě nejsou přiřazená k odběratelům v appce.',
+    const poznamka = within(karta).getByTestId('odberatele-archiv');
+    expect(poznamka.querySelector('p')?.textContent).toBe(
+      'Z tabulek (do 28. 6. 2026) ještě není přiřazené 1 jméno (1,5 hl) — do žebříčku se nepočítají.',
     );
+    // Přiřazený odběratel a „bez odběratele" z tabulek v žebříčku jsou, nepřiřazené jméno ne.
+    expect(within(karta).getByText('Lokálka Říčany')).toBeTruthy();
+    expect(within(karta).getByText('Neuvedený odběratel')).toBeTruthy();
     expect(within(karta).getByText('Maneo')).toBeTruthy();
-    expect(within(karta).queryByText('Lokálka')).toBeNull();
+    expect(within(karta).queryByText(/Trilobit|trilobit/)).toBeNull();
+    fireEvent.click(within(poznamka).getByRole('button', { name: 'Přiřadit odběratele' }));
+    expect(priradit).toHaveBeenCalledTimes(1);
+  });
+
+  it('poznámka o nepřiřazených: tvary podle počtu jmen; bez práva správce bez tlačítka; všechno přiřazené = žádná poznámka', () => {
+    const tri: Archiv = {
+      ...ARCHIV_ODBERATELE,
+      orders: [
+        obj(1, '2026-03-06', 'neprirazeno', 'A', 'A'), obj(2, '2026-03-07', 'neprirazeno', 'B', 'B'), obj(3, '2026-03-08', 'neprirazeno', 'C', 'C'),
+      ],
+      orderItems: [1, 2, 3].map((i) => ({ order_id: `archiv:obj:${i}`, package_id: 'keg50', quantity: 1 })),
+    };
+    const { unmount } = vykresli('2026-12-02', tri);
+    fireEvent.click(within(screen.getByText('Největší odběratelé').closest('section') as HTMLElement).getByRole('button', { name: 'Rok' }));
+    const poznamka = screen.getByTestId('odberatele-archiv');
+    expect(poznamka.querySelector('p')?.textContent).toBe('Z tabulek (do 28. 6. 2026) ještě nejsou přiřazená 3 jména (1,5 hl) — do žebříčku se nepočítají.');
+    expect(within(poznamka).queryByRole('button')).toBeNull();
+    unmount();
+    const pet: Archiv = {
+      ...tri,
+      orders: [1, 2, 3, 4, 5].map((i) => obj(i, '2026-03-0' + i, 'neprirazeno', `J${i}`, `J${i}`)),
+      orderItems: [1, 2, 3, 4, 5].map((i) => ({ order_id: `archiv:obj:${i}`, package_id: 'keg50', quantity: 1 })),
+    };
+    const druhy = vykresli('2026-12-02', pet);
+    fireEvent.click(within(screen.getByText('Největší odběratelé').closest('section') as HTMLElement).getByRole('button', { name: 'Rok' }));
+    expect(screen.getByTestId('odberatele-archiv').querySelector('p')?.textContent).toContain('ještě není přiřazeno 5 jmen (2,5 hl)');
+    druhy.unmount();
+    vykresli('2026-12-02', { ...ARCHIV_ODBERATELE, orders: ARCHIV_ODBERATELE.orders.filter((o) => o.prirazeni !== 'neprirazeno') }, vi.fn());
+    fireEvent.click(within(screen.getByText('Největší odběratelé').closest('section') as HTMLElement).getByRole('button', { name: 'Rok' }));
+    expect(screen.queryByTestId('odberatele-archiv')).toBeNull();
+    expect(screen.getByText('Lokálka Říčany')).toBeTruthy();
   });
 
   it('bez archivu je všechno jako dřív', () => {

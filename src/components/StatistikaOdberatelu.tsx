@@ -72,16 +72,22 @@ export default function StatistikaOdberatelu({ orders, orderItems, obaly, piva, 
     ulozJson(LS_ODBERATEL, nazev);
   };
 
-  // Odkdy jsou objednávky v appce vůbec (starší roky z tabulek na Disku zatím nejsou).
-  const prvniVAppce = useMemo(() => {
-    let min = '';
+  // Odkdy jsou objednávky: v appce, a starší ze starých tabulek na Disku (status
+  // „archiv", do 30. 6. 2026, jen jména přiřazená k odběrateli — 3. 12. 2026).
+  const odkdy = useMemo(() => {
+    let appka = '';
+    let tabulky = '';
     for (const o of orders) {
       if (o.status === 'storno') continue;
       const d = (o.delivery_date || o.order_date || '').slice(0, 7);
-      if (d && (!min || d < min)) min = d;
+      if (!d) continue;
+      if (o.status === 'archiv') { if (!tabulky || d < tabulky) tabulky = d; } else if (!appka || d < appka) appka = d;
     }
-    return min;
+    return { appka, tabulky };
   }, [orders]);
+  const popisRoku = odkdy.tabulky
+    ? `Starší objednávky jsou ze starých tabulek (${odMesice(odkdy.tabulky)} do 30. 6. 2026, jen jména přiřazená k odběrateli), novější z appky — dřívější odběry v číslech nejsou.`
+    : odkdy.appka ? `Objednávky jsou v appce ${odMesice(odkdy.appka)} — dřívější odběry v číslech nejsou.` : undefined;
 
   const prehled = useMemo(
     () => (vybrany ? prehledOdberatele({ nazev: vybrany, orders, polozky: orderItems, obaly: mapaObalu, piva: mapaPiv, dnes }) : null),
@@ -332,7 +338,7 @@ export default function StatistikaOdberatelu({ orders, orderItems, obaly, piva, 
 
           {prehled.roky.length > 0 && (
             <section className="card p-3.5 sm:p-5" data-testid="odberatel-roky">
-              <Nadpis text="Po rocích" popis={prvniVAppce ? `Objednávky jsou v appce ${odMesice(prvniVAppce)} — dřívější odběry v číslech nejsou.` : undefined} />
+              <Nadpis text="Po rocích" popis={popisRoku} />
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-udaj font-black uppercase tracking-wider text-neutral-500 border-b border-neutral-200">

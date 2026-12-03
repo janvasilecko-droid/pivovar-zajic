@@ -39,6 +39,7 @@ import {
   type CisloRadek, type Obal, type Obdobi, type Pivo, type VyrobniRadek,
 } from '../lib/statistika';
 import { RADA_SVETLA } from '../lib/barvyGrafu';
+import { normJmena } from '../lib/archivOdberatele';
 import {
   OKNO_TRENDU_MESICE, SLOVA_MESICE, SLOVA_TYDNY, popisTrendu, radaProTrend, trendRady,
   type SlovaObdobi, type TrendRady,
@@ -160,18 +161,20 @@ type Props = {
   onObdobi: (o: Obdobi) => void;
   /**
    * Starší data z tabulek na Disku (do 30. 6. 2026, lib/archivStatistiky.ts).
-   * Jdou do grafů, součtů a srovnání stočeno × objednáno. Do rozpočtu sudů
-   * a žebříčku odběratelů ne: u tabulek chybí fasování personálu a odpisy
-   * a jména odběratelů ještě nejsou přiřazená k odběratelům v appce.
+   * Jdou do grafů, součtů a srovnání stočeno × objednáno. Do žebříčku
+   * odběratelů jen objednávky s přiřazeným odběratelem (lib/archivOdberatele.ts);
+   * do rozpočtu sudů ne (u tabulek chybí fasování personálu a odpisy).
    */
   archiv?: {
     sudy: VyrobniRadek[];
     lahve: VyrobniRadek[];
-    orders: Props['orders'];
+    orders: (Props['orders'][number] & { prirazeni?: 'prirazeno' | 'neuvedeny' | 'neprirazeno'; jmeno_tabulky?: string | null })[];
     orderItems: Props['orderItems'];
     /** Poslední den v archivu objednávek (pro poznámku u odběratelů). */
     objednavkyDo?: string | null;
   };
+  /** Správce: otevře okno „Odběratelé z tabulek" (poznámka u žebříčku odběratelů). */
+  onPriradit?: () => void;
 };
 
 const POPIS_OBDOBI: Record<Obdobi, string> = {
@@ -435,7 +438,7 @@ export function indexyPopisku(hodnoty: number[], pocitane: boolean[], bezi: numb
 
 export default function StatistikaVystav({
   bottlingRows, keggingRows, fasovaniRows, writeoffRows, obaly, piva, orders, orderItems,
-  dnes, obdobi, onObdobi, archiv,
+  dnes, obdobi, onObdobi, archiv, onPriradit,
 }: Props) {
   // Barvy grafu podle motivu. Přepočítají se při každém vykreslení, takže
   // přepnutí světlý/tmavý v Nastavení se projeví bez znovunačtení stránky.
@@ -674,10 +677,33 @@ export default function StatistikaVystav({
   const [posunOdberatelu, setPosunOdberatelu] = useState(0);
   const denOdberatelu = denObdobi(obdobiOdberatelu, dnes, posunOdberatelu);
   const rozsahOdberatelu = rozsahObdobi(obdobiOdberatelu, denOdberatelu);
+  // Objednávky z tabulek s přiřazeným odběratelem (nebo bez jména = neuvedený) jdou do žebříčku
+  // vedle appky; nepřiřazená jména ne — o těch je poznámka (lib/archivOdberatele.ts, 3. 12. 2026).
+  const objednavkyOdberatelu = useMemo(() => {
+    const zArchivu = (archiv?.orders ?? []).filter((o) => o.prirazeni === 'prirazeno' || o.prirazeni === 'neuvedeny');
+    return zArchivu.length ? [...zArchivu, ...orders] : orders;
+  }, [archiv, orders]);
+  const polozkyOdberatelu = useMemo(() => (archiv?.orderItems.length ? [...archiv.orderItems, ...orderItems] : orderItems), [archiv, orderItems]);
   const odberatele = useMemo(
-    () => podleOdberatelu(orders, orderItems, mapaObalu, rozsahOdberatelu.od, rozsahOdberatelu.do).slice(0, 10),
-    [orders, orderItems, mapaObalu, rozsahOdberatelu.od, rozsahOdberatelu.do],
+    () => podleOdberatelu(objednavkyOdberatelu, polozkyOdberatelu, mapaObalu, rozsahOdberatelu.od, rozsahOdberatelu.do).slice(0, 10),
+    [objednavkyOdberatelu, polozkyOdberatelu, mapaObalu, rozsahOdberatelu.od, rozsahOdberatelu.do],
   );
+  // Kolik objemu z tabulek v tomhle období čeká na přiřazení odběratele.
+  const neprirazeno = useMemo(() => {
+    const nepr = new Map<string, string>();
+    for (const o of archiv?.orders ?? []) {
+      if (o.prirazeni !== 'neprirazeno') continue;
+      const den = o.delivery_date || o.order_date;
+      if (!den || den < rozsahOdberatelu.od || den > rozsahOdberatelu.do) continue;
+      nepr.set(o.id, normJmena(o.jmeno_tabulky ?? o.place_name ?? ''));
+    }
+    let litry = 0;
+    for (const p of archiv?.orderItems ?? []) {
+      if (!nepr.has(p.order_id)) continue;
+      litry += Number(p.quantity || 0) * Number(mapaObalu.get(p.package_id ?? '')?.volume_l ?? 0);
+    }
+    return { litry, jmen: new Set(nepr.values()).size };
+  }, [archiv, mapaObalu, rozsahOdberatelu.od, rozsahOdberatelu.do]);
 
   // 🛢️ Kolik sudů průměrně padne za týden a za měsíc — podklad pro to, kolik
   // jich mít doma umytých. Počítá se z ukončených období (viz lib/statistika).
@@ -1145,10 +1171,17 @@ export default function StatistikaVystav({
               )}
             </div>
           </div>
-          {archiv?.objednavkyDo && rozsahOdberatelu.od <= archiv.objednavkyDo && (
-            <p className="text-udaj font-semibold text-neutral-500 mb-2" data-testid="odberatele-archiv">
-              Objednávky ze starých tabulek (do {Number(archiv.objednavkyDo.slice(8, 10))}. {Number(archiv.objednavkyDo.slice(5, 7))}. {archiv.objednavkyDo.slice(0, 4)}) tu zatím nejsou — jména odběratelů z tabulek ještě nejsou přiřazená k odběratelům v appce.
-            </p>
+          {archiv?.objednavkyDo && neprirazeno.jmen > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="odberatele-archiv">
+              <p className="text-udaj font-semibold text-neutral-500">
+                Z tabulek (do {Number(archiv.objednavkyDo.slice(8, 10))}. {Number(archiv.objednavkyDo.slice(5, 7))}. {archiv.objednavkyDo.slice(0, 4)}) ještě
+                {' '}{neprirazeno.jmen === 1 ? 'není přiřazené 1 jméno' : neprirazeno.jmen < 5 ? `nejsou přiřazená ${neprirazeno.jmen} jména` : `není přiřazeno ${neprirazeno.jmen} jmen`}
+                {' '}({formatHl(neprirazeno.litry)} hl) — do žebříčku se nepočítají.
+              </p>
+              {onPriradit && (
+                <button type="button" className="btn-secondary btn-sm tap" onClick={onPriradit}>Přiřadit odběratele</button>
+              )}
+            </div>
           )}
           {odberatele.length === 0 ? (
             <EmptyState text="V tomhle období není žádná objednávka." icon={Store} />
@@ -1213,7 +1246,7 @@ export default function StatistikaVystav({
                             vybraného období jsou zvýrazněné. */}
                         <GrafOdberatele
                           data={odberatelPoMesicich(
-                            orders, orderItems, mapaObalu, o.nazev,
+                            objednavkyOdberatelu, polozkyOdberatelu, mapaObalu, o.nazev,
                             (rozsahOdberatelu.do.slice(0, 7) < dnes.slice(0, 7) ? rozsahOdberatelu.do : dnes).slice(0, 7),
                           )}
                           zvyraznitOd={rozsahOdberatelu.od.slice(0, 7)}

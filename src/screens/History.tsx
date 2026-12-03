@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { Beer, fetchAllRows, Package, supabase, useRealtime } from '../lib/supabase';
 import { Kostra } from '../components/ui';
 
@@ -25,6 +25,12 @@ import { businessDateISO } from '../lib/businessDate';
 import { nactiSdilenouTabulku } from '../lib/sdilenaData';
 // 📚 Starší data z tabulek na Disku (do 30. 6. 2026) — jen do statistik (2. 12. 2026).
 import { archivProStatistiky, nactiArchivStatistik, pivaSArchivem, PRAZDNY_ARCHIV, type ArchivProStatistiky } from '../lib/archivStatistiky';
+import { normJmena, prirazovacOdberatelu } from '../lib/archivOdberatele';
+import { nactiKatalogOdberatelu, nactiRozhodnutiOdberatelu } from '../lib/archivOdberateleData';
+import { useAuth } from '../lib/auth';
+import { isAdminEmail } from '../lib/config';
+// Okno přiřazení odběratelů z tabulek jen pro správce, až po klepnutí (3. 12. 2026).
+const ArchivOdberateleOkno = lazy(() => import('../components/ArchivOdberateleOkno'));
 
 type MonthData = {
   month: string;
@@ -142,6 +148,11 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
   const [limonadySudy, setLimonadySudy] = useState<VyrobniRadek[]>([]);
   const [limonadyLahve, setLimonadyLahve] = useState<VyrobniRadek[]>([]);
 
+  // 🏠 Přiřazení odběratelů z tabulek (jen správce) — okno se načte až po klepnutí.
+  const { profile, user } = useAuth();
+  const jeSpravce = profile?.role === 'admin' || isAdminEmail(user?.email);
+  const [oknoOdberatelu, setOknoOdberatelu] = useState(false);
+
   // Modal pro tisk uzávěrky
   const [showPrintModal, setShowPrintModal] = useState(false);
   // Zpět zavře tiskový náhled místo odchodu z historie.
@@ -154,6 +165,8 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
     if (!tiche) setLoading(true);
     // 📚 Archiv starých tabulek souběžně s ostatním: bez migrace nebo bez signálu prázdný, nic nespadne.
     const archivSlib = nactiArchivStatistik();
+    // 🏠 Odběratelé z tabulek → odběratelé v appce (katalog, naučené zkratky, rozhodnutí správce).
+    const odberateleSlib = Promise.all([nactiKatalogOdberatelu(), nactiRozhodnutiOdberatelu()]);
     const [{ data: bt }, { data: kg }, { data: fa }, { data: wo }, { data: ak }, { data: oi }, { data: ord }, { data: b }, { data: vsechnaPiva }, { data: pk }, { data: cen }, vyskrtnuteDotaz, { data: fp }] = await Promise.all([
       nactiSdilenouTabulku('bottling'),
       nactiSdilenouTabulku('kegging'),
@@ -175,6 +188,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
       nactiSdilenouTabulku('fasovani_private'),
     ]);
     const archivRadky = await archivSlib;
+    const [{ katalog: katalogOdberatelu, zkratky: zkratkyOdberatelu }, { rozhodnuti: rozhodnutiOdberatelu }] = await odberateleSlib;
     // Mezitím mohlo začít novější načtení, nebo už obrazovka není vidět.
     if (!smiZapsat()) return;
     const beerList = (b as Beer[]) ?? [];
@@ -200,6 +214,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
     setArchiv(archivProStatistiky(archivRadky, {
       piva: (vsechnaPiva as { id: string; name: string }[]) ?? [],
       obaly: ((pk as Package[]) ?? []) as unknown as { id: string; label: string; kind: string; volume_l: number | string | null }[],
+      odberatel: prirazovacOdberatelu(katalogOdberatelu, zkratkyOdberatelu, rozhodnutiOdberatelu),
     }));
     setCenik((cen as CenaPolozky[]) ?? []);
 
@@ -437,6 +452,20 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
     [archiv, prodejnaLimonady],
   );
   const pivaProdejny = useMemo(() => (archiv.pivaNavicProdejna.length ? [...vsechnaPivaStat, ...archiv.pivaNavicProdejna] : vsechnaPivaStat), [vsechnaPivaStat, archiv]);
+  // Statistika → Odběratelé: objednávky z tabulek s přiřazeným odběratelem vedle appky (3. 12. 2026).
+  const objednavkyOdberatelu = useMemo(() => {
+    const zArchivu = archiv.objednavky.filter((o) => o.prirazeni !== 'neprirazeno');
+    return zArchivu.length ? [...zArchivu, ...objednavkyStat] : objednavkyStat;
+  }, [archiv, objednavkyStat]);
+  const polozkyOdberatelu = useMemo(
+    () => (archiv.polozkyObjednavek.length ? [...archiv.polozkyObjednavek, ...polozkyVystav] : polozkyVystav),
+    [archiv, polozkyVystav],
+  );
+  // Stejně jako okno přiřazení: jedno jméno = jeden zápis bez háčků a velkých písmen.
+  const neprirazenychJmen = useMemo(
+    () => new Set(archiv.objednavky.filter((o) => o.prirazeni === 'neprirazeno').map((o) => normJmena(o.jmeno_tabulky ?? ''))).size,
+    [archiv],
+  );
   // Limonády zvlášť (2. 11. 2026: „do inventury a výstavu nikdy nepočítej limonády, počítej je zvlášť").
   const obalPodleId = useMemo(() => new Map(packages.map((p) => [p.id, p as { kind?: string | null; volume_l?: number | string | null }])), [packages]);
   const radkyLimonad = useMemo(() => [...limonadySudy, ...limonadyLahve], [limonadySudy, limonadyLahve]);
@@ -504,6 +533,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
           obaly={obalyStat as any}
           piva={pivaStat}
           archiv={archivVystav}
+          onPriradit={jeSpravce ? () => setOknoOdberatelu(true) : undefined}
           orders={objednavkyStat}
           orderItems={polozkyVystav}
           dnes={todayISO()}
@@ -558,7 +588,20 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
 
       {/* 🏠 Jeden odběratel podrobně (components/StatistikaOdberatelu.tsx, 2. 12. 2026). */}
       {activeTab === 'odberatele' && (
-        <StatistikaOdberatelu orders={objednavkyStat} orderItems={polozkyVystav} obaly={packages as any} piva={beers as any} dnes={todayISO()} />
+        <>
+          {neprirazenychJmen > 0 && (
+            <div className="card p-3 mb-3 flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="odberatele-z-tabulek">
+              <p className="text-udaj font-semibold text-neutral-600 flex-1 min-w-[12rem]">
+                Objednávky ze starých tabulek (do 30. 6. 2026) jsou tu u odběratelů, ke kterým je jméno z tabulky přiřazené.
+                {' '}{neprirazenychJmen === 1 ? 'Jedno jméno ještě přiřazené není — jeho objednávky tu chybí.' : neprirazenychJmen < 5 ? `${neprirazenychJmen} jména ještě přiřazená nejsou — jejich objednávky tu chybí.` : `${neprirazenychJmen} jmen ještě přiřazených není — jejich objednávky tu chybí.`}
+              </p>
+              {jeSpravce && (
+                <button type="button" className="btn-secondary btn-sm tap" onClick={() => setOknoOdberatelu(true)}>Přiřadit odběratele</button>
+              )}
+            </div>
+          )}
+          <StatistikaOdberatelu orders={objednavkyOdberatelu} orderItems={polozkyOdberatelu} obaly={obalyStat as any} piva={pivaStat as any} dnes={todayISO()} />
+        </>
       )}
 
       {/* 🛒 Prodejna: kolik, kdy a co se fasovalo do obchodu (components/StatistikaProdejny.tsx, 2. 12. 2026). */}
@@ -782,6 +825,11 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
         </div>
       )}
 
+      {oknoOdberatelu && (
+        <Suspense fallback={null}>
+          <ArchivOdberateleOkno open onClose={(zmeneno) => { setOknoOdberatelu(false); if (zmeneno) load(true); }} />
+        </Suspense>
+      )}
     </div>
   );
 }

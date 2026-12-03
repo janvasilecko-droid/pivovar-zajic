@@ -15,6 +15,8 @@ import { isAdminEmail } from '../lib/config';
 const ImportStaceniLahviExcel = lazy(() => import('../components/ImportStaceniLahviExcel'));
 // 📚 Starší data z tabulek do statistik (do 30. 6. 2026) — jen správce (2. 12. 2026).
 const ArchivTabulekNahrani = lazy(() => import('../components/ArchivTabulekNahrani'));
+// Jména odběratelů z tabulky objednávek → odběratelé v appce (3. 12. 2026).
+const ArchivOdberateleOkno = lazy(() => import('../components/ArchivOdberateleOkno'));
 
 type SouborExcelu = {
   id: string;
@@ -66,6 +68,7 @@ function Karta({ ikona: Ikona, soubor, onOtevrit }: { ikona: LucideIcon; soubor:
 export default function ImportExcelScreen() {
   const [otevrenoStaceniLahvi, setOtevrenoStaceniLahvi] = useState(false);
   const [otevrenArchiv, setOtevrenArchiv] = useState(false);
+  const [otevreniOdberatele, setOtevreniOdberatele] = useState(false);
   const { profile, user } = useAuth();
   // Kartu vidí správce; databáze nahrání pustí stejně jen roli „admin".
   const jeSpravce = profile?.role === 'admin' || isAdminEmail(user?.email);
@@ -109,9 +112,18 @@ export default function ImportExcelScreen() {
               </p>
             </div>
           </div>
-          <button type="button" onClick={() => setOtevrenArchiv(true)} className="btn-primary w-full min-h-[44px]">
-            Nahrát tabulky
-          </button>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={() => setOtevrenArchiv(true)} className="btn-primary w-full min-h-[44px]">
+              Nahrát tabulky
+            </button>
+            <button type="button" onClick={() => setOtevreniOdberatele(true)} className="btn-secondary w-full min-h-[44px]">
+              Odběratelé z tabulek
+            </button>
+          </div>
+          <p className="text-xs text-neutral-600">
+            Jména odběratelů v tabulce objednávek jsou psaná rukou. Appka je přiřadí k odběratelům v appce — stejné jméno
+            sama, ostatní navrhne a potvrdíš ty. Do žebříčku odběratelů jdou jen přiřazená jména.
+          </p>
         </section>
       )}
 
@@ -123,6 +135,7 @@ export default function ImportExcelScreen() {
 
       <Suspense fallback={null}>
         {otevrenArchiv && <ArchivTabulekNahrani open={otevrenArchiv} onClose={() => setOtevrenArchiv(false)} />}
+        {otevreniOdberatele && <ArchivOdberateleOkno open={otevreniOdberatele} onClose={() => setOtevreniOdberatele(false)} />}
         {otevrenoStaceniLahvi && (
           <ImportStaceniLahviExcel
             open={otevrenoStaceniLahvi}
