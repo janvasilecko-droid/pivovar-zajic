@@ -30,6 +30,14 @@ const kratkyDen = (d: string) => `${Number(d.slice(8, 10))}. ${Number(d.slice(5,
 
 const cz = (n: number) => n.toLocaleString('cs-CZ');
 
+/** „je označený 1 sud" / „jsou označené 3 sudy" / „je označených 7 sudů" / „není označený žádný". */
+function oznacenoVeta(n: number): string {
+  if (n <= 0) return 'zatím není označený žádný';
+  if (n === 1) return 'je označený 1 sud';
+  if (n < 5) return `jsou označené ${cz(n)} sudy`;
+  return `je označených ${cz(n)} sudů`;
+}
+
 export default function StatistikaMalychSudu({ orders, orderItems, obaly, piva, dnes, stoceni, vyskrtnute }: Props) {
   const [obdobi, setObdobi] = useState<Obdobi>('mesic');
   const [posun, setPosun] = useState(0);
@@ -79,6 +87,27 @@ export default function StatistikaMalychSudu({ orders, orderItems, obaly, piva, 
               <div className="font-display font-extrabold text-2xl text-neutral-900 tabular-nums">{cz(s.zavezeno)}</div>
             </div>
           </div>
+
+          {/* 🛢️ Sudy odběratelů s vlastními sudy — majitel 3. 12. 2026: „Jaktože je stočeno víc než objednáno
+              o tolik". Do Objednáno nejdou (nejsou to obaly pivovaru, 27. 11.), do Stočeno ano, dokud řádek
+              stáčení nemá značku „do sudů odběratele" (lib/sudyOdberatele.ts) — starší řádky ji nemají. */}
+          {(s.vlastniSudy.kusu > 0 || p.doSuduOdberatele > 0) && (
+            <div className="card p-3.5" data-testid="male-sudy-odberatele">
+              <div className="flex items-baseline justify-between gap-3">
+                <div className="text-udaj font-black uppercase tracking-wider text-neutral-500">Do sudů odběratelů</div>
+                <div className="font-display font-extrabold text-2xl text-neutral-900 tabular-nums">{cz(s.vlastniSudy.kusu)}</div>
+              </div>
+              <div className="text-udaj font-bold text-neutral-500">
+                objednali odběratelé s vlastními sudy
+                {s.vlastniSudy.poOdberatelich.length > 0 && `: ${s.vlastniSudy.poOdberatelich.map((o) => `${o.odberatel} ${cz(o.kusu)}`).join(', ')}`}
+                {s.vlastniSudy.poObalech.length > 0 && ` · ${s.vlastniSudy.poObalech.map((o) => `${o.obalL} l: ${cz(o.kusu)}`).join(', ')}`}
+              </div>
+              <p className="text-udaj font-semibold text-neutral-600 mt-1.5" data-testid="male-sudy-odberatele-veta">
+                Do „Objednáno" jejich sudy nejdou, do „Stočeno" ano — dokud řádek stáčení nemá značku „do sudů odběratele".
+                V tomhle období {oznacenoVeta(p.doSuduOdberatele)} (ve stočeném nejsou). Označíš je ve Stáčení KEG → Přehled → pivo → tužka → „Stočeno do sudů odběratele".
+              </p>
+            </div>
+          )}
 
           {/* Červeně to, co se neprodalo kvůli obalům nebo zrušení — a kolik se mohlo objednat. */}
           <div className="grid grid-cols-3 gap-2.5" data-testid="male-sudy-chybelo">

@@ -22,6 +22,7 @@ import { StaceniBezTanku } from '../src/components/StaceniBezTanku';
 import StatistikaOdberatelu from '../src/components/StatistikaOdberatelu';
 import StatistikaPoPivech from '../src/components/StatistikaPoPivech';
 import StatistikaProdejny from '../src/components/StatistikaProdejny';
+import StatistikaMalychSudu from '../src/components/StatistikaMalychSudu';
 import { KrokoveZadavani, PrepinacDne } from '../src/components/KrokoveZadavani';
 import { businessDateISO } from '../src/lib/businessDate';
 import CoStocitOkno from '../src/components/CoStocitOkno';
@@ -182,6 +183,8 @@ const OBRAZOVKY = {
     popis: 'Statistika s objednávkami z tabulek (žebříček, záložka Odběratelé)',
     vykresli: () => { nastavOdberateleZTabulek(); return <Statistika />; },
   },
+  // Malé sudy s odběrateli s vlastními sudy (3. 12. 2026): dlaždice „Do sudů odběratelů". Čísla vymyšlená.
+  maleSudyOdberatele: { popis: 'Statistika → Malé sudy (dlaždice Do sudů odběratelů)', vykresli: () => <NahledMalychSudu /> },
   // Po pivech s grafem vývoje piv v čase a mezi sebou (2. 12. 2026).
   poPivech: { popis: 'Statistika → Po pivech (graf vývoje piv)', vykresli: () => <PoPivechGrafy /> },
   importStaceni: {
@@ -295,6 +298,29 @@ function NahledProdejny() {
   // Limonády jdou zvlášť (jen součet pod souhrnem).
   const limonady = [{ entry_date: iso(new Date(Date.UTC(dnes.getUTCFullYear(), dnes.getUTCMonth(), 1))), beer_id: null, beer_name: 'Citron', package_id: 'p-lah05', quantity: 20 }];
   return <div style={{ maxWidth: 760 }}><StatistikaProdejny zapisy={zapisy} limonady={limonady} obaly={obalyNahled} piva={data.beers as any} dnes={businessDateISO()} /></div>;
+}
+
+function NahledMalychSudu() {
+  const dnes = businessDateISO();
+  const den = (n: number) => { const d = new Date(`${dnes}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
+  const obj = (id: string, misto: string, n: number) => ({ id, place_name: misto, delivery_date: den(n), order_date: den(n + 2), status: 'nova', is_delivered: n > 0 });
+  const orders = [obj('m1', 'Hospoda U Zajíce', 1), obj('m2', 'Duck and Dog', 2), obj('m3', 'MARTIN', 3), obj('m4', 'Kiosek u koupaliště', 4)];
+  const items = [
+    { order_id: 'm1', beer_id: 'b-12sv', package_id: 'p-keg20', quantity: 3 },
+    { order_id: 'm2', beer_id: 'b-11sv', package_id: 'p-keg20', quantity: 6 },
+    { order_id: 'm2', beer_id: 'b-11sv', package_id: 'p-keg15', quantity: 2 },
+    { order_id: 'm3', beer_id: 'b-10de', package_id: 'p-keg10', quantity: 3 },
+    { order_id: 'm4', beer_id: 'b-12sv', package_id: 'p-keg15', quantity: 2 },
+  ];
+  const stoceni = [
+    { entry_date: den(4), package_id: 'p-keg20', quantity: 8, note: null },
+    { entry_date: den(4), package_id: 'p-keg15', quantity: 4, note: null },
+    { entry_date: den(3), package_id: 'p-keg10', quantity: 3, note: null },
+    { entry_date: den(2), package_id: 'p-keg20', quantity: 1, note: 'do sudů odběratele (Duck and Dog)' },
+  ];
+  // Náhledová data mají jen 20 l — malé 15 l a 10 l se přidají jen sem.
+  const obaly = [...(data.packages as any[]), { id: 'p-keg15', label: 'KEG 15l', kind: 'keg', volume_l: 15 }, { id: 'p-keg10', label: 'KEG 10l', kind: 'keg', volume_l: 10 }];
+  return <div style={{ maxWidth: 760 }}><StatistikaMalychSudu orders={orders} orderItems={items} obaly={obaly} piva={data.beers as any} dnes={dnes} stoceni={stoceni} vyskrtnute={[]} /></div>;
 }
 
 function PoPivechGrafy() {

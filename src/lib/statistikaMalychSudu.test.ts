@@ -90,6 +90,35 @@ describe('statistikaMalychSudu — odběratel s vlastními sudy (DaD): objem ano
     expect(jenDad.poObalech).toEqual([]);
   });
 
+  it('vlastniSudy: kolik malých sudů objednali odběratelé s vlastními sudy — po velikostech a odběratelích; storno a mimo období ne (3. 12. 2026)', () => {
+    const v = statistikaMalychSudu({
+      orders: [
+        { id: 'd1', place_name: 'Duck and Dog', delivery_date: '2026-11-20', status: 'nova', is_delivered: true },
+        { id: 'd2', place_name: 'Duck and Dog', delivery_date: '2026-11-21', status: 'storno', is_delivered: false },
+        { id: 'm1', place_name: 'MARTIN', delivery_date: '2026-11-22', status: 'nova', is_delivered: false },
+        { id: 'm2', place_name: 'MARTIN', delivery_date: '2026-12-01', status: 'nova', is_delivered: false },
+        { id: 'r1', place_name: 'Radek', delivery_date: '2026-11-20', status: 'nova', is_delivered: true },
+      ],
+      items: [
+        { order_id: 'd1', beer_id: 'b10', package_id: 'k20', quantity: 4 },
+        { order_id: 'd1', beer_id: 'b12', package_id: 'k15', quantity: 2 },
+        { order_id: 'd2', beer_id: 'b10', package_id: 'k20', quantity: 9 }, // storno
+        { order_id: 'm1', beer_id: 'b10', package_id: 'k10', quantity: 3 },
+        { order_id: 'm2', beer_id: 'b10', package_id: 'k10', quantity: 7 }, // mimo období
+        { order_id: 'r1', beer_id: 'b10', package_id: 'k20', quantity: 5 }, // naše sudy
+      ],
+      obaly, piva, od: '2026-11-16', do: '2026-11-30',
+    });
+    expect(v.kusu).toBe(5);
+    expect(v.vlastniSudy).toEqual({
+      kusu: 9,
+      poObalech: [{ obalL: 20, kusu: 4 }, { obalL: 15, kusu: 2 }, { obalL: 10, kusu: 3 }],
+      poOdberatelich: [{ odberatel: 'Duck and Dog', kusu: 6 }, { odberatel: 'MARTIN', kusu: 3 }],
+    });
+    const bez = statistikaMalychSudu({ orders: [{ id: 'r1', place_name: 'Radek', delivery_date: '2026-11-20', status: 'nova' }], items: [{ order_id: 'r1', beer_id: 'b10', package_id: 'k20', quantity: 5 }], obaly, piva, od: '2026-11-16', do: '2026-11-30' });
+    expect(bez.vlastniSudy).toEqual({ kusu: 0, poObalech: [], poOdberatelich: [] });
+  });
+
   it('Michal Fojtovice a Martin (vlastní sudy ze seznamu) se chovají stejně jako DaD', () => {
     const v = statistikaMalychSudu({
       orders: [{ id: 'm', place_name: 'MARTIN', delivery_date: '2026-11-20', status: 'nova', is_delivered: false }],

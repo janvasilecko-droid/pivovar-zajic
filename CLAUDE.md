@@ -64,6 +64,11 @@
   Appka se na ni ptá při zápisu, u řezání a v úpravě záznamu je zaškrtávátko. Sklad, inventura, odečet manka ani
   plán se podle značky neřídí; začátek poznámky („Řez: …“, „Doplněno z inventury …“) čtou jiná pravidla, proto
   je značka vždy na konci. Starší řádky se samy neoznačují — označí je majitel (pravidlo „Data neopravuj“).
+- Statistika → Malé sudy: Objednáno je bez odběratelů s vlastními sudy (podle jména, `maVlastniObaly`), Stočeno bez řádků
+  se značkou — neoznačené stáčení do jejich sudů je tedy ve stočeném. Majitel 3. 12. 2026: „Jaktože je stočeno víc než
+  objednáno o tolik" — rozdíl byl skoro celý neoznačené stáčení do sudů odběratelů s vlastními sudy. Na jeho volbu
+  („Ukázat zvlášť") je tam dlaždice „Do sudů odběratelů" (`vlastniSudy` v `statistikaMalychSudu.ts`, označené
+  `doSuduOdberatele` v `poptavkaMalychSudu.ts`). Neodečítat od stočeného — majitel odhad nechtěl.
 
 ## Starší telefony (podlaha prohlížeče)
 - Majitel 25. 11. 2026: šéfovi nejde aplikace na starším Androidu — „zkus to udělat dostupnější“. Podlaha je

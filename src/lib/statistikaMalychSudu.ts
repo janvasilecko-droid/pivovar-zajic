@@ -46,6 +46,12 @@ export type SouhrnSudu = {
   poPivech: { pivo: string; kusu: number; zavezeno: number; litru: number }[];
   /** `kusu` a `zavezeno` jsou NAŠE sudy — u odběratele s vlastními sudy 0 (`vlastniObaly`), litry se počítají vždy. */
   poOdberatelich: { odberatel: string; kusu: number; zavezeno: number; litru: number; vlastniObaly: boolean; radky: RadekSudu[] }[];
+  /**
+   * Malé sudy, které si objednali odběratelé s VLASTNÍMI sudy (Duck and Dog, Martin…) — do `kusu` nejdou.
+   * Majitel 3. 12. 2026: „Jaktože je stočeno víc než objednáno o tolik" — stáčí se i do jejich sudů,
+   * a dokud řádek stáčení nemá značku „do sudů odběratele", počítá se mezi stočené (lib/poptavkaMalychSudu.ts).
+   */
+  vlastniSudy: { kusu: number; poObalech: { obalL: number; kusu: number }[]; poOdberatelich: { odberatel: string; kusu: number }[] };
 };
 
 const den = (o: ObjednavkaStat) => (o.delivery_date || o.order_date || '').slice(0, 10);
@@ -114,6 +120,20 @@ export function statistikaMalychSudu(p: {
     }))
     .sort((a, b) => b.kusu - a.kusu || a.odberatel.localeCompare(b.odberatel, 'cs'));
 
+  const vlastni = vsechny.filter((r) => r.vlastniObaly);
+  const sectiPodle = <K,>(klic: (r: RadekSudu) => K) => {
+    const m = new Map<K, number>();
+    for (const r of vlastni) m.set(klic(r), (m.get(klic(r)) ?? 0) + r.kusu);
+    return m;
+  };
+  const vlastniSudy = {
+    kusu: vlastni.reduce((s, r) => s + r.kusu, 0),
+    poObalech: [...sectiPodle((r) => r.obalL).entries()].map(([obalL, kusu]) => ({ obalL, kusu })).sort((a, b) => b.obalL - a.obalL),
+    poOdberatelich: [...sectiPodle((r) => r.odberatel).entries()]
+      .map(([odberatel, kusu]) => ({ odberatel, kusu }))
+      .sort((a, b) => b.kusu - a.kusu || a.odberatel.localeCompare(b.odberatel, 'cs')),
+  };
+
   return {
     kusu: vsechny.reduce((s, r) => s + r.kusu * naseSudy(r), 0),
     zavezeno: vsechny.reduce((s, r) => s + r.zavezeno * naseSudy(r), 0),
@@ -121,5 +141,6 @@ export function statistikaMalychSudu(p: {
     poObalech,
     poPivech,
     poOdberatelich,
+    vlastniSudy,
   };
 }

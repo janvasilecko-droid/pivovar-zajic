@@ -31,6 +31,23 @@ describe('poptavkaMalychSudu', () => {
     expect(p.poObalech).toEqual([{ obalL: 15, obal: '15 l', stoceno: 4, vyskrtnuto: 0, zruseno: 0 }]);
   });
 
+  it('doSuduOdberatele: kusy se značkou „do sudů odběratele" v období (jen malé sudy, záporné ne); do stočených nejdou', () => {
+    const p = poptavkaMalychSudu({
+      orders: [], items: [], obaly, piva, vyskrtnute: [],
+      stoceni: [
+        { entry_date: '2026-12-03', package_id: 'k20', quantity: 4, note: 'do sudů odběratele (Duck and Dog)' },
+        { entry_date: '2026-12-04', package_id: 'k15', quantity: 2, note: 'Řez: Tank 3 · do sudů odběratele (MARTIN)' },
+        { entry_date: '2026-12-05', package_id: 'k15', quantity: -1, note: 'do sudů odběratele (MARTIN)' },
+        { entry_date: '2026-12-05', package_id: 'k50', quantity: 6, note: 'do sudů odběratele (Duck and Dog)' }, // velký sud
+        { entry_date: '2026-11-28', package_id: 'k20', quantity: 3, note: 'do sudů odběratele (Duck and Dog)' }, // mimo období
+        { entry_date: '2026-12-06', package_id: 'k10', quantity: 5 },
+      ],
+      od: OD, do: DO,
+    });
+    expect(p.doSuduOdberatele).toBe(6);
+    expect(p.stoceno).toBe(5);
+  });
+
   it('vyškrtnuto ze záznamů tlačítka; mimo období ne', () => {
     const p = poptavkaMalychSudu({
       orders: [], items: [], obaly, piva, stoceni: [],
@@ -77,6 +94,6 @@ describe('poptavkaMalychSudu', () => {
 
   it('bez tabulky vyškrtnutých (migrace neběžela) je vyškrtnuto nula, nic nespadne', () => {
     const p = poptavkaMalychSudu({ orders: [], items: [], obaly, piva, stoceni: [], vyskrtnute: null, od: OD, do: DO });
-    expect(p).toEqual({ stoceno: 0, vyskrtnuto: 0, zruseno: 0, poObalech: [], radky: [] });
+    expect(p).toEqual({ stoceno: 0, doSuduOdberatele: 0, vyskrtnuto: 0, zruseno: 0, poObalech: [], radky: [] });
   });
 });
