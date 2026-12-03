@@ -299,8 +299,9 @@ describe('barvy grafu podle motivu', () => {
     );
     const karta = screen.getByRole('heading', { name: 'Stočeno vs. objednáno' }).closest('section')!;
     const radek = (mesic: string) => [...karta.querySelectorAll('tr')].find((r) => r.textContent?.startsWith(mesic))!;
-    // Závoz Hospody U Lípy 28. 8. → srpen, 0,9 hl.
-    expect(radek('srpen 2026').textContent).toContain('0,9 hl');
+    // Závoz Hospody U Lípy 28. 8. → srpen, 0,9 hl (jednotka je v popisku karty).
+    expect([...radek('srpen 2026').querySelectorAll('td')].map((td) => td.textContent)).toContain('0,9');
+    expect(karta.textContent).toContain('v hl');
     expect(karta.textContent).toContain('září 2026');
     fireEvent.click(screen.getByRole('button', { name: 'Předchozí měsíc' }));
     expect(karta.textContent).not.toContain('září 2026');

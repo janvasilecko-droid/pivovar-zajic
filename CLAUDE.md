@@ -205,6 +205,11 @@
   nesrovnávají); lahve mají vlastní začátek. Největší odběratelé: u běžícího období letos jen závozy do dneška proti
   stejným dnům loni (objednávky na později v měsíci by srovnání zkreslily), pokrytí z prvního dne objednávek (bez storna,
   i nepřiřazená jména z tabulek); nepřiřazená jména v loňském období řekne poznámka.
+- **Stočeno vs. objednáno** (Výstav): „6 měsíců / Rok / Vše" (`statistika.vystav.staceniRozsah`). Majitel 3. 12. 2026 viděl
+  jen červenec–prosinec a myslel si, že se Excel s objednávkami nenačetl („poslední objednávky ve statistice jsou za
+  červenec") — starší měsíce byly jen za šipkou. „Vše" = od prvního měsíce se stáčením nebo objednávkou (bez storna).
+  Když se majitel ptá, proč nějaká statistika začíná červencem: Tržby, Malé sudy a Tanky jsou jen z appky (od 1. 7. 2026),
+  odběratelé z tabulek jen s přiřazeným jménem — ověř v `archiv_tabulek_nahrani` / `archiv_odberatele`, nehádat.
 
 ## Procenta tanku
 - Majitel 3. 12. 2026: „U stavu tanku vždycky ukazuj procenta z 75 hl, což je kapacita tanku." Stav náplně (Plocha —
