@@ -106,6 +106,11 @@ export type VysledekTabulky = {
   radky: RadekArchivu[];
   /** Řádků s kusy po 30. 6. 2026 — ty jsou v appce, sem nejdou. */
   poMezi: number;
+  /**
+   * Obaly z řádků po 30. 6. 2026, přečtené stejně jako ostatní — jen pro porovnání „Excel × appka"
+   * v okně nahrání (majitel 3. 12. 2026). Neukládají se a sporná místa se u nich nehlásí.
+   */
+  poMeziRadky: RadekArchivu[];
   sporne: Spor[];
   od: string | null;
   do: string | null;
@@ -340,6 +345,7 @@ export function prectiTabulku(
   const sOdberatelem = zdroj === 'prodejna' || zdroj === 'objednavky';
 
   const radky: RadekArchivu[] = [];
+  const poMeziRadky: RadekArchivu[] = [];
   const sporne: Spor[] = [];
   // Napsaná data (číslem i textem „D.M"), jak jdou v tabulce. Text se nebere jako překlep v roce
   // (rok má podle data výš), ale do mezer patří: řádky pod ním jsou jeho a je to „další datum".
@@ -407,7 +413,11 @@ export function prectiTabulku(
       continue;
     }
     if (psana.length > 0) radkySKusyPod.set(psana.length - 1, (radkySKusyPod.get(psana.length - 1) ?? 0) + 1);
-    if (datum > MEZ_ARCHIVU) { poMezi++; continue; }
+    // Řádky po 30. 6. 2026 do archivu nejdou (jsou v appce); přečtou se jen pro porovnání s appkou,
+    // bez sporných míst — ta patří k tomu, co se ukládá.
+    const poHranici = datum > MEZ_ARCHIVU;
+    if (poHranici) poMezi++;
+    const spor = (s: Spor) => { if (!poHranici) sporne.push(s); };
 
     // 3) Pivo.
     const pivoBunka = textBunky(r[tvar.sloupecPiva]);
@@ -419,7 +429,7 @@ export function prectiTabulku(
       if (p) { pivo = p.pivo; limonada = p.limonada; }
       else {
         pivo = pivoBunka.slice(0, 120);
-        sporne.push({ radek: cislo, druh: 'nezname_pivo', text: `„${pivoBunka}"` });
+        spor({ radek: cislo, druh: 'nezname_pivo', text: `„${pivoBunka}"` });
       }
     } else {
       const poznamky = r.slice(tvar.poznamkyOd).map(textBunky).filter((t): t is string => !!t && t !== 'Zapíš!');
@@ -433,11 +443,11 @@ export function prectiTabulku(
         pivo = nalez.pivo;
         limonada = nalez.limonada;
         pivoText = nalez.t;
-        sporne.push({ radek: cislo, druh: 'pivo_odjinud', text: `${nalez.pivo} — z ${nalez.odkud} „${nalez.t}"` });
+        spor({ radek: cislo, druh: 'pivo_odjinud', text: `${nalez.pivo} — z ${nalez.odkud} „${nalez.t}"` });
       } else {
         pivo = NEUVEDENE_PIVO;
         pivoText = poznamky[0] ?? null;
-        sporne.push({ radek: cislo, druh: 'neuvedene_pivo', text: poznamky.length ? `poznámka „${poznamky.join(' ')}"` : 'bez piva i poznámky' });
+        spor({ radek: cislo, druh: 'neuvedene_pivo', text: poznamky.length ? `poznámka „${poznamky.join(' ')}"` : 'bez piva i poznámky' });
       }
     }
 
@@ -447,12 +457,12 @@ export function prectiTabulku(
       const lahveL = kusy.reduce((s, k) => s + k.kusu * k.obal.objemL, 0);
       // 20 % rezerva: drobné rozdíly (zbytek z akce, přelité lahve) nejsou spor.
       if (zeSuduL > 0 && lahveL > zeSuduL * 1.2) {
-        sporne.push({ radek: cislo, druh: 'vic_lahvi', text: `${zaokr(lahveL)} l v lahvích, ze sudů jen ${zaokr(zeSuduL)} l` });
+        spor({ radek: cislo, druh: 'vic_lahvi', text: `${zaokr(lahveL)} l v lahvích, ze sudů jen ${zaokr(zeSuduL)} l` });
       }
     }
 
     for (const k of kusy) {
-      radky.push({
+      (poHranici ? poMeziRadky : radky).push({
         zdroj,
         den: datum,
         radek: cislo,
@@ -504,7 +514,7 @@ export function prectiTabulku(
 
   sporne.sort((a, b) => a.radek - b.radek);
   const dny = radky.map((x) => x.den).sort();
-  return { zdroj, radky, poMezi, sporne, od: dny[0] ?? null, do: dny[dny.length - 1] ?? null };
+  return { zdroj, radky, poMezi, poMeziRadky, sporne, od: dny[0] ?? null, do: dny[dny.length - 1] ?? null };
 }
 
 const zaokr = (n: number) => Math.round(n * 100) / 100;

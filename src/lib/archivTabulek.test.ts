@@ -113,6 +113,25 @@ describe('prectiTabulku — Stáčení KEG', () => {
     expect(v.radky.every((r) => r.odberatelText === null && !r.limonada && r.druhObalu === 'keg')).toBe(true);
   });
 
+  it('řádky po 30. 6. se přečtou zvlášť (jen k porovnání s appkou) a sporná místa u nich nejsou', () => {
+    const v = prectiTabulku(tabulka());
+    expect(v.poMeziRadky.map((r) => [r.radek, r.den, r.pivo, r.objemL, r.kusu, r.litry])).toEqual([
+      [24, '2026-07-06', '12° Světlá', 50, 9, 450],
+      [25, '2026-07-06', '10° Desítka', 50, 9, 450],
+    ]);
+    expect(v.radky.some((r) => r.den > MEZ_ARCHIVU)).toBe(false);
+    const sp = prectiTabulku([
+      ...hlavickaKeg(),
+      [s('2026-06-29'), 'Pivo z Marsu', 1],
+      [s('2026-07-02'), 'Pivo z Venuše', 2],
+      [null, null, 1, null, null, null, null, null, null, 'Tutti'],
+      [null, null, 1],
+    ]);
+    expect(sp.sporne.map((x) => [x.radek, x.druh])).toEqual([[16, 'nezname_pivo']]);
+    expect(sp.poMeziRadky.map((r) => [r.radek, r.pivo, r.kusu])).toEqual([[17, 'Pivo z Venuše', 2], [18, NEUVEDENE_PIVO, 1], [19, NEUVEDENE_PIVO, 1]]);
+    expect([sp.poMezi, sp.radky.length, sp.od, sp.do]).toEqual([3, 1, '2026-06-29', '2026-06-29']);
+  });
+
   it('sporná místa s čísly řádků: před prvním datem, pivo z poznámky, neuvedené, neznámé', () => {
     const v = prectiTabulku(tabulka());
     expect(v.sporne.map((x) => [x.radek, x.druh, x.text])).toEqual([
@@ -315,6 +334,20 @@ describe('prectiTabulku — Stáčení lahví', () => {
       [21, 'vic_lahvi'], [22, 'neuvedene_pivo'], [23, 'pivo_odjinud'], [24, 'pivo_odjinud'],
     ]);
     expect(v.sporne[0].text).toBe('61 l v lahvích, ze sudů jen 50 l');
+  });
+
+  it('po 30. 6. stejné řádky bez sporných míst — jdou jen do porovnání s appkou', () => {
+    const v = prectiTabulku([
+      ...hlavickaLahve(),
+      [s('2026-07-06'), 'Desítka', 1, null, null, null, null, null, 61],
+      [null, null, null, null, null, null, null, null, 6, null, null, null, null, null, null, 'zbytek z akce'],
+      [null, null, 1, null, null, null, null, null, 40, null, null, null, null, null, null, 'vosma'],
+    ]);
+    expect(v.sporne).toEqual([]);
+    expect(v.radky).toEqual([]);
+    expect(v.poMeziRadky.map((r) => [r.radek, r.pivo, r.objemL, r.kusu])).toEqual([
+      [19, '10° Desítka', 1, 61], [20, NEUVEDENE_PIVO, 1, 6], [21, 'Osma', 1, 40],
+    ]);
   });
 });
 
