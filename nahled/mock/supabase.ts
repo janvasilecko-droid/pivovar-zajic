@@ -331,19 +331,38 @@ export const supabase = {
       n.aktivovano_at = new Date().toISOString();
       return Promise.resolve({ data: { stav: 'dokonceno', radku: n.radku_ocekavano, litry: n.souhrn?.litry ?? 0 }, error: null });
     }
+    // 🏠 Odběratelé z tabulek — rozhodnutí správce jako v databázi (archiv_odberatele_uloz).
+    if (nazev === 'archiv_odberatele_uloz') {
+      const zmeny = (args.p_zmeny ?? []) as Radek[];
+      let tab = [...(db.archiv_odberatele ?? [])];
+      for (const z of zmeny) {
+        tab = tab.filter((x) => x.jmeno_norm !== z.jmeno_norm);
+        if (z.smazat) continue;
+        tab.push({
+          jmeno_norm: z.jmeno_norm, jmeno: z.jmeno ?? z.jmeno_norm, place_id: z.place_id ?? null, vlastni_jmeno: z.vlastni_jmeno ?? null,
+          neuvedeny: !!z.neuvedeny, nastavil_jmeno: 'Náhled', updated_at: new Date().toISOString(),
+        });
+      }
+      db.archiv_odberatele = tab;
+      zaznamenej('archiv_odberatele', `rpc ${nazev}`, []);
+      return Promise.resolve({ data: zmeny.length, error: null });
+    }
     return Promise.resolve({ data: null, error: null });
   },
 };
 
 /** V náhledu není co stránkovat — tabulky jsou v paměti. */
 export function fetchAllRows(tabulka: string, _select?: string) {
+  const filtry: Filtr[] = [];
   const api: any = {
     then: (splneno: (v: { data: Radek[]; error: null }) => any) =>
-      Promise.resolve(splneno({ data: db[tabulka] ?? [], error: null })),
+      Promise.resolve(splneno({ data: pouzijFiltry(db[tabulka] ?? [], filtry), error: null })),
   };
-  for (const m of ['order', 'eq', 'gte', 'lte', 'neq', 'lt', 'gt', 'is', 'not', 'or', 'filter', 'in']) {
+  for (const m of ['order', 'gte', 'lte', 'neq', 'lt', 'gt', 'is', 'not', 'or', 'filter', 'in']) {
     api[m] = () => api;
   }
+  // Okno „Odběratelé z tabulek" čte z archivu jen objednávky (.eq('zdroj', 'objednavky')).
+  api.eq = (col: string, val: any) => { filtry.push({ typ: 'eq', col, val }); return api; };
   return api;
 }
 

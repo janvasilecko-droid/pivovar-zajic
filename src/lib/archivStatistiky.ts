@@ -10,11 +10,13 @@
 //  • Výstav = stočené sudy: Stáčení KEG + Řezání.
 //  • Lahve se plní ze sudů → zvlášť, jako „přestočeno do lahví".
 //  • Limonády nikdy do výstavu ani do čísel piva (majitel 2. 11. 2026) — zvlášť.
-//  • Objednávky z tabulek se do Výstavu počítají jen do srovnání „stočeno ×
-//    objednáno" (objem). Do žebříčku odběratelů a rozpočtu sudů ne — jména
-//    odběratelů z tabulek ještě nejsou přiřazená k odběratelům v appce.
+//  • Objednávky z tabulek jdou do srovnání „stočeno × objednáno" (objem) vždy.
+//    Do žebříčku a statistiky odběratelů jen ty, jejichž jméno je přiřazené
+//    k odběrateli (lib/archivOdberatele.ts: stejné jméno, naučená zkratka nebo
+//    rozhodnutí správce, 3. 12. 2026). Do rozpočtu sudů ne.
 import { fetchAllRows } from './supabase';
 import { MEZ_ARCHIVU, normalizuj, type DruhObalu, type ZdrojArchivu } from './archivTabulek';
+import type { Vysledek } from './archivOdberatele';
 import type { Obal, Pivo, VyrobniRadek } from './statistika';
 import type { ZapisProdejny } from './statistikaProdejny';
 
@@ -39,8 +41,11 @@ export type ArchivProStatistiky = {
   /** Fasování prodejna bez limonád / jen limonády. */
   prodejna: ZapisProdejny[];
   prodejnaLimonady: ZapisProdejny[];
-  /** Výdej objednávek jako objednávky (jen pro srovnání stočeno × objednáno). */
-  objednavky: { id: string; place_name: string | null; delivery_date: string | null; order_date: string; status: string }[];
+  /**
+   * Výdej objednávek jako objednávky. `place_name` = odběratel z appky (nebo vlastní jméno),
+   * když je jméno z tabulky přiřazené; `prirazeni` říká, jestli se smí do žebříčku odběratelů.
+   */
+  objednavky: ObjednavkaArchivu[];
   polozkyObjednavek: { order_id: string; beer_id: string | null; package_id: string | null; quantity: number }[];
   /** Piva ze sudů a lahví, která v katalogu appky nejsou (13 Hazy Bunny, IPL, Vánoční, Neuvedené pivo…). */
   pivaNavic: Pivo[];
@@ -55,6 +60,18 @@ export type ArchivProStatistiky = {
   do: string | null;
 };
 
+export type PrirazeniOdberatele = 'prirazeno' | 'neuvedeny' | 'neprirazeno';
+export type ObjednavkaArchivu = {
+  id: string;
+  place_name: string | null;
+  delivery_date: string | null;
+  order_date: string;
+  status: string;
+  prirazeni: PrirazeniOdberatele;
+  /** Jméno, jak je v tabulce (k počítání nepřiřazených jmen). */
+  jmeno_tabulky: string | null;
+};
+
 export const PRAZDNY_ARCHIV: ArchivProStatistiky = {
   sudy: [], lahve: [], prodejna: [], prodejnaLimonady: [], objednavky: [], polozkyObjednavek: [],
   pivaNavic: [], pivaNavicProdejna: [], obalyNavic: [], pivaVArchivu: new Set(), od: null, do: null,
@@ -66,7 +83,12 @@ const popisObalu = (objem: number) => `${objem}l`;
 /** Řádky archivu → řádky Statistiky; piva a obaly z katalogu appky (podle id, jména, druhu a objemu). */
 export function archivProStatistiky(
   radky: RadekArchivuDb[],
-  katalog: { piva: { id: string; name: string | null }[]; obaly: Obal[] },
+  katalog: {
+    piva: { id: string; name: string | null }[];
+    obaly: Obal[];
+    /** Jméno odběratele z tabulky → odběratel v appce (lib/archivOdberatele.ts prirazovacOdberatelu). */
+    odberatel?: (jmeno: string | null) => Vysledek;
+  },
 ): ArchivProStatistiky {
   const pivaPodleId = new Set(katalog.piva.map((p) => p.id));
   const pivaPodleJmena = new Map<string, string>();
@@ -128,7 +150,18 @@ export function archivProStatistiky(
       else { out.prodejna.push(z); zapamatuj(pivaNavicProdejna, false); }
     } else if (r.zdroj === 'objednavky' && !r.limonada) {
       const id = `archiv:obj:${i}`;
-      out.objednavky.push({ id, place_name: r.odberatel_text, delivery_date: den, order_date: den, status: 'archiv' });
+      const v: Vysledek = katalog.odberatel
+        ? katalog.odberatel(r.odberatel_text)
+        : (r.odberatel_text ?? '').trim() ? { stav: 'neprirazeno' } : { stav: 'neuvedeny', jak: 'bez_jmena' };
+      out.objednavky.push({
+        id,
+        place_name: v.stav === 'prirazeno' ? v.nazev : v.stav === 'neuvedeny' ? null : r.odberatel_text,
+        delivery_date: den,
+        order_date: den,
+        status: 'archiv',
+        prirazeni: v.stav,
+        jmeno_tabulky: r.odberatel_text,
+      });
       out.polozkyObjednavek.push({ order_id: id, beer_id: beerId, package_id: packageId, quantity: kusu });
     }
   });

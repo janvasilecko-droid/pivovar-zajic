@@ -1,12 +1,18 @@
 // Statistika se staršími daty z tabulek (do 30. 6. 2026, majitel 2. 12. 2026):
 // Výstav, Po pivech a Prodejna dostanou archiv vedle dat appky. Data jsou vymyšlená.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { RadekArchivuDb } from '../lib/archivStatistiky';
 
 const tabulky = vi.hoisted(() => ({} as Record<string, unknown[]>));
-const archiv = vi.hoisted(() => ({ radky: [] as RadekArchivuDb[] }));
-const props = vi.hoisted(() => ({ vystav: null as null | Record<string, any>, piva: null as null | Record<string, any>, prodejna: null as null | Record<string, any> }));
+const archiv = vi.hoisted(() => ({ radky: [] as RadekArchivuDb[], nacteni: 0 }));
+const props = vi.hoisted(() => ({
+  vystav: null as null | Record<string, any>, piva: null as null | Record<string, any>, prodejna: null as null | Record<string, any>,
+  odberatele: null as null | Record<string, any>,
+}));
+const auth = vi.hoisted(() => ({ stav: {} as Record<string, unknown> }));
+
+vi.mock('../lib/auth', () => ({ useAuth: () => auth.stav }));
 
 vi.mock('../lib/sdilenaData', () => ({
   nactiSdilenouTabulku: async (t: string) => ({ data: tabulky[t] ?? [], error: null }),
@@ -22,13 +28,17 @@ vi.mock('../lib/supabase', () => {
   };
   return {
     supabase: { from: (t: string) => ({ select: () => dotaz(tabulky[`db_${t}`] ?? []) }) },
-    fetchAllRows: () => ({ order: () => Promise.resolve({ data: [], error: null }), then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok) }),
+    // Po stránkách se tu čtou jen naučené zkratky a rozhodnutí o odběratelích z tabulek; ostatní prázdné jako dřív.
+    fetchAllRows: (t: string) => {
+      const data = ['place_aliases', 'archiv_odberatele'].includes(t) ? (tabulky[`db_${t}`] ?? []) : [];
+      return { order: () => Promise.resolve({ data, error: null }), then: (ok: (v: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok) };
+    },
     useRealtime: () => {},
   };
 });
 vi.mock('../lib/archivStatistiky', async (orig) => ({
   ...(await orig<object>()),
-  nactiArchivStatistik: async () => archiv.radky,
+  nactiArchivStatistik: async () => { archiv.nacteni += 1; return archiv.radky; },
 }));
 vi.mock('../components/StatistikaVystav', async (orig) => ({
   ...(await orig<object>()),
@@ -40,7 +50,13 @@ vi.mock('../components/StatistikaTrzby', () => ({ default: () => null }));
 vi.mock('../components/StatistikaTanku', () => ({ default: () => null }));
 vi.mock('../components/StatistikaMalychSudu', () => ({ default: () => null }));
 vi.mock('../components/StatistikaTrendy', () => ({ default: () => null }));
-vi.mock('../components/StatistikaOdberatelu', () => ({ default: () => null }));
+vi.mock('../components/StatistikaOdberatelu', () => ({ default: (p: Record<string, any>) => { props.odberatele = p; return <div data-testid="odberatele" />; } }));
+// Okno přiřazení: jen náhrada, která po „uložení" řekne, že se něco změnilo.
+vi.mock('../components/ArchivOdberateleOkno', () => ({
+  default: ({ onClose }: { onClose: (zmeneno: boolean) => void }) => (
+    <div data-testid="okno-odberatelu"><button type="button" onClick={() => onClose(true)}>Uložit a zavřít</button></div>
+  ),
+}));
 
 import History from './History';
 
@@ -52,7 +68,12 @@ const r = (o: Partial<RadekArchivuDb>): RadekArchivuDb => ({
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
   vi.setSystemTime(new Date('2026-12-02T10:00:00+01:00'));
-  props.vystav = null; props.piva = null; props.prodejna = null;
+  props.vystav = null; props.piva = null; props.prodejna = null; props.odberatele = null;
+  auth.stav = {};
+  archiv.nacteni = 0;
+  tabulky.db_places = [];
+  tabulky.db_place_aliases = [];
+  tabulky.db_archiv_odberatele = [];
   tabulky.db_beers = [
     { id: 'b12', name: '12° Světlá', is_active: true, sort_order: 1 },
     { id: 'bsa', name: 'Summer Ale', is_active: false, sort_order: 5 },
@@ -116,6 +137,45 @@ describe('Statistika: starší data z tabulek', () => {
     expect(props.vystav!.archiv.sudy).toEqual([]);
     expect(props.vystav!.archiv.objednavkyDo).toBeNull();
     expect(screen.getByText(/Tady jen zápisy v appce/)).toBeTruthy();
+  });
+
+  it('odběratelé z tabulek: stejné jméno a rozhodnutí správce přiřadí, ostatní čekají (Výstav i záložka Odběratelé)', async () => {
+    tabulky.db_places = [{ id: 'p-man', name: 'Maneo' }, { id: 'p-lok', name: 'Lokálka Říčany' }];
+    tabulky.db_archiv_odberatele = [{ jmeno_norm: 'lokalka', jmeno: 'Lokálka', place_id: 'p-lok', vlastni_jmeno: null, neuvedeny: false }];
+    archiv.radky = [
+      ...archiv.radky,
+      r({ zdroj: 'objednavky', odberatel_text: 'Trilobit', den: '2026-05-05' }),
+      r({ zdroj: 'objednavky', odberatel_text: null, den: '2026-05-06' }),
+    ];
+    const { unmount } = render(<History />);
+    await waitFor(() => expect(props.vystav?.archiv?.orders?.length).toBe(4));
+    expect(props.vystav!.archiv.orders.map((o: any) => [o.prirazeni, o.place_name])).toEqual([
+      ['prirazeno', 'Maneo'], ['prirazeno', 'Lokálka Říčany'], ['neprirazeno', 'Trilobit'], ['neuvedeny', null],
+    ]);
+    // Bez práva správce není čím přiřazovat.
+    expect(props.vystav!.onPriradit).toBeUndefined();
+    unmount();
+
+    render(<History initialSubTab="odberatele" />);
+    await waitFor(() => expect(props.odberatele?.orders?.length).toBe(3));
+    // Záložka Odběratelé: přiřazené a „bez odběratele" z tabulek vedle appky, nepřiřazené ne.
+    expect(props.odberatele!.orders.map((o: any) => o.place_name)).toEqual(['Maneo', 'Lokálka Říčany', null]);
+    expect(props.odberatele!.orderItems.map((p: any) => p.order_id)).toEqual(['archiv:obj:6', 'archiv:obj:7', 'archiv:obj:8', 'archiv:obj:9']);
+    expect(screen.getByTestId('odberatele-z-tabulek').textContent).toContain('Jedno jméno ještě přiřazené není — jeho objednávky tu chybí.');
+    expect(screen.queryByRole('button', { name: 'Přiřadit odběratele' })).toBeNull();
+  });
+
+  it('správce: „Přiřadit odběratele" otevře okno; po uložení se Statistika načte znovu', async () => {
+    auth.stav = { profile: { role: 'admin' }, user: { email: 'nekdo@example.cz' } };
+    archiv.radky = [...archiv.radky, r({ zdroj: 'objednavky', odberatel_text: 'Trilobit', den: '2026-05-05' })];
+    render(<History initialSubTab="odberatele" />);
+    const tlacitko = await screen.findByRole('button', { name: 'Přiřadit odběratele' });
+    expect(screen.getByTestId('odberatele-z-tabulek').textContent).toContain('3 jména ještě přiřazená nejsou');
+    const predtim = archiv.nacteni;
+    fireEvent.click(tlacitko);
+    fireEvent.click(await screen.findByRole('button', { name: 'Uložit a zavřít' }));
+    await waitFor(() => expect(archiv.nacteni).toBe(predtim + 1));
+    expect(screen.queryByTestId('okno-odberatelu')).toBeNull();
   });
 
   it('bez archivu (migrace ještě neběžela) je všechno jako dřív', async () => {

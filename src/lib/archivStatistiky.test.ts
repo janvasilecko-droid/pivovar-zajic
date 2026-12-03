@@ -1,6 +1,7 @@
 // Archiv starých tabulek → řádky Statistiky. Data jsou vymyšlená.
 import { describe, expect, it } from 'vitest';
 import { archivProStatistiky, pivaSArchivem, type RadekArchivuDb } from './archivStatistiky';
+import { prirazovacOdberatelu } from './archivOdberatele';
 
 const PIVA = [
   { id: 'b12', name: '12° Světlá' },
@@ -50,12 +51,44 @@ describe('archivProStatistiky', () => {
     expect(a.prodejna).toEqual([{ entry_date: '2025-05-05', beer_id: 'b12', package_id: 'l1', quantity: 10, beer_name: '12° Světlá' }]);
     // Limonáda bez id z katalogu dostane id podle jména („Grep " v katalogu s mezerou).
     expect(a.prodejnaLimonady).toEqual([{ entry_date: '2025-05-05', beer_id: 'bgr', package_id: 'l1', quantity: 4, beer_name: 'Grep' }]);
-    expect(a.objednavky).toEqual([{ id: 'archiv:obj:4', place_name: 'Lokálka', delivery_date: '2025-05-05', order_date: '2025-05-05', status: 'archiv' }]);
+    // Bez přiřazovače (starší volání) je každé napsané jméno nepřiřazené.
+    expect(a.objednavky).toEqual([{
+      id: 'archiv:obj:4', place_name: 'Lokálka', delivery_date: '2025-05-05', order_date: '2025-05-05', status: 'archiv',
+      prirazeni: 'neprirazeno', jmeno_tabulky: 'Lokálka',
+    }]);
     expect(a.polozkyObjednavek).toEqual([{ order_id: 'archiv:obj:4', beer_id: 'b12', package_id: 'k50', quantity: -1 }]);
     // Limonády se nedostanou ani do seznamů piv (Výstav a Po pivech by měly prázdnou volbu).
     expect(a.pivaVArchivu.has('bgr')).toBe(false);
     expect(a.pivaNavic).toEqual([]);
     expect(a.pivaNavicProdejna).toEqual([]);
+  });
+
+  it('odběratel objednávky z tabulky: přiřazený má jméno z appky, „bez odběratele" žádné, nepřiřazený jméno z tabulky', () => {
+    const katalog = [{ id: 'p-rad', name: 'Radek' }, { id: 'p-lok', name: 'Lokálka Říčany' }];
+    const rozhodnuti = [
+      { jmeno_norm: 'lokal', jmeno: 'Lokal', place_id: 'p-lok', vlastni_jmeno: null, neuvedeny: false },
+      { jmeno_norm: 'akce', jmeno: 'Akce', place_id: null, vlastni_jmeno: null, neuvedeny: true },
+      { jmeno_norm: 'stara hospoda', jmeno: 'Stará hospoda', place_id: null, vlastni_jmeno: 'Stará hospoda (zavřená)', neuvedeny: false },
+    ];
+    const o = (odberatel_text: string | null) => r({ zdroj: 'objednavky', odberatel_text });
+    const a = archivProStatistiky(
+      [o('RADEK '), o('Lokal'), o('akce'), o('Stará hospoda'), o('Trilobit'), o(null), o('  ')],
+      { piva: PIVA, obaly: OBALY, odberatel: prirazovacOdberatelu(katalog, [], rozhodnuti) },
+    );
+    expect(a.objednavky.map((x) => [x.prirazeni, x.place_name, x.jmeno_tabulky])).toEqual([
+      ['prirazeno', 'Radek', 'RADEK '], // stejné jméno jako v katalogu
+      ['prirazeno', 'Lokálka Říčany', 'Lokal'], // rozhodnutí správce
+      ['neuvedeny', null, 'akce'],
+      ['prirazeno', 'Stará hospoda (zavřená)', 'Stará hospoda'], // vlastní jméno (v appce není)
+      ['neprirazeno', 'Trilobit', 'Trilobit'],
+      ['neuvedeny', null, null], // prázdná buňka
+      ['neuvedeny', null, '  '],
+    ]);
+    // Položky drží id objednávky (žebříček je spáruje).
+    expect(a.polozkyObjednavek.map((p) => p.order_id)).toEqual(a.objednavky.map((x) => x.id));
+    // Bez přiřazovače: prázdná buňka je „bez odběratele", napsané jméno čeká na přiřazení.
+    const bez = archivProStatistiky([o(null), o('  '), o('Trilobit')], { piva: PIVA, obaly: OBALY });
+    expect(bez.objednavky.map((x) => [x.prirazeni, x.place_name])).toEqual([['neuvedeny', null], ['neuvedeny', null], ['neprirazeno', 'Trilobit']]);
   });
 
   it('pivo mimo katalog jen z prodejny je v seznamu prodejny, ne Výstavu', () => {

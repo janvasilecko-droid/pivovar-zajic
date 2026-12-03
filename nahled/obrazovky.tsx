@@ -36,6 +36,7 @@ import InventoryScreen from '../src/screens/InventoryScreen';
 import Orders from '../src/screens/Orders';
 import { nastavTabulku } from './mock/supabase';
 import ArchivTabulekNahrani from '../src/components/ArchivTabulekNahrani';
+import ArchivOdberateleOkno from '../src/components/ArchivOdberateleOkno';
 import ImportStaceniLahviExcel from '../src/components/ImportStaceniLahviExcel';
 import ImportExcelScreen from '../src/screens/ImportExcelScreen';
 import * as data from './mock/data';
@@ -170,6 +171,17 @@ const OBRAZOVKY = {
       return <ArchivTabulekNahrani open onClose={() => {}} />;
     },
   },
+  // Okno „Odběratelé z tabulek" (3. 12. 2026): jména z tabulky objednávek → odběratelé v appce.
+  // Katalog i jména jsou VYMYŠLENÁ (obsah skutečných tabulek do gitu nesmí).
+  archivOdberatele: {
+    popis: 'Statistika / Excel → Import → Odběratelé z tabulek (přiřazení jmen)',
+    vykresli: () => { nastavOdberateleZTabulek(); return <ArchivOdberateleOkno open onClose={() => {}} />; },
+  },
+  // Statistika se staršími objednávkami z tabulek: žebříček odběratelů a poznámka s „Přiřadit odběratele".
+  statistikaTabulky: {
+    popis: 'Statistika s objednávkami z tabulek (žebříček, záložka Odběratelé)',
+    vykresli: () => { nastavOdberateleZTabulek(); return <Statistika />; },
+  },
   // Po pivech s grafem vývoje piv v čase a mezi sebou (2. 12. 2026).
   poPivech: { popis: 'Statistika → Po pivech (graf vývoje piv)', vykresli: () => <PoPivechGrafy /> },
   importStaceni: {
@@ -189,6 +201,38 @@ const OBRAZOVKY = {
   inventura: { popis: 'Inventura (měsíc) — počítání v poli 58+17×12+2', vykresli: () => <InventoryScreen setPage={() => {}} /> },
   exportExcel: { popis: 'Export do Excelu (+ e-mailem)', vykresli: () => { falesnyPosliExport(); return <ExportExcelScreen />; } },
 } as const;
+
+/** Vymyšlený katalog odběratelů a archiv objednávek z tabulek (do 30. 6. 2026) pro okno přiřazení a Statistiku. */
+function nastavOdberateleZTabulek() {
+  nastavTabulku('places', [
+    { id: 'pl-zaj', name: 'Hospoda U Zajíce' }, { id: 'pl-kop', name: 'Restaurace Na Kopci' }, { id: 'pl-sud', name: 'Pivnice Sud' },
+    { id: 'pl-chm', name: 'Bistro Chmel' }, { id: 'pl-sla', name: 'Kavárna Slad' }, { id: 'pl-mlyn', name: 'Penzion Mlýn' },
+  ]);
+  nastavTabulku('place_aliases', [{ wrong_name: 'mlynek', correct_name: 'Penzion Mlýn', place_id: 'pl-mlyn' }]);
+  nastavTabulku('archiv_odberatele', [{
+    jmeno_norm: 'stara posta', jmeno: 'Stará pošta', place_id: null, vlastni_jmeno: 'Stará pošta (zavřená)', neuvedeny: false,
+    nastavil_jmeno: 'Majitel', updated_at: '2026-12-03T08:00:00Z',
+  }]);
+  const jmena: [string | null, number][] = [
+    ['Hospoda U Zajíce', 9], ['U Zajice', 4], ['na kopci', 5], ['Pivnice Sut', 3], ['Chmel + Slad', 2], ['Kavarna', 3],
+    ['Akce hasiči — ples v sokolovně, pivo na účet sboru', 1], ['Stará pošta', 3], ['mlynek', 2], [null, 1], ['Restaurace Na Kopci', 6],
+  ];
+  const radky: Record<string, unknown>[] = [];
+  jmena.forEach(([jmeno, pocet], i) => {
+    for (let k = 0; k < pocet; k++) {
+      const mesic = String(1 + ((i + k) % 6)).padStart(2, '0');
+      radky.push({
+        zdroj: 'objednavky', den: `2026-${mesic}-${String(3 + k * 2).padStart(2, '0')}`, pivo: '12° Světlý ležák', beer_id: 'b-12sv',
+        limonada: false, odberatel_text: jmeno, druh_obalu: 'keg', objem_l: 50, kusu: 2 + (k % 3), litry: 50 * (2 + (k % 3)),
+      });
+    }
+  });
+  for (let m = 1; m <= 6; m++) {
+    radky.push({ zdroj: 'keg', den: `2026-0${m}-10`, pivo: '12° Světlý ležák', beer_id: 'b-12sv', limonada: false, odberatel_text: null, druh_obalu: 'keg', objem_l: 50, kusu: 20 + m, litry: 50 * (20 + m) });
+  }
+  // `litry` v databázi dopočítává sloupec GENERATED (kusu × objem_l).
+  nastavTabulku('archiv_tabulek', radky);
+}
 
 /** Vymyšlená edge funkce posli-export pro náhled: správce, e-mail nastavený, odeslání projde. */
 function falesnyPosliExport() {
