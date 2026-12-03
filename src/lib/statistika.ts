@@ -147,6 +147,29 @@ export function predchoziKeSrovnani(obdobi: Obdobi, den: string, dnes: string): 
   return bezi ? predchoziStejnaCast(obdobi, dnes) : predchoziRozsah(obdobi, den);
 }
 
+/**
+ * Stejné období loni — srovnání „proti loňsku" (majitel 3. 12. 2026: „I tyhle
+ * statistiky udělej tak, ať si můžu porovnávat s loňským rokem").
+ *  • měsíc → týž měsíc loni (únor 29 → 28),
+ *  • rok → loňský rok,
+ *  • týden → týden o 52 týdnů dřív (pondělí až neděle zůstanou pondělím až nedělí).
+ * Období, ve kterém je dnešek, se srovnává se STEJNOU ČÁSTÍ loňského (do téhož
+ * dne), ne s celým — jinak by začátek měsíce vypadal jako propad.
+ */
+export function stejneObdobiLoni(obdobi: Obdobi, den: string, dnes: string): { od: string; do: string } | null {
+  if (obdobi === 'vse') return null;
+  const r = rozsahObdobi(obdobi, den);
+  const konec = dnes >= r.od && dnes <= r.do ? dnes : r.do;
+  if (obdobi === 'tyden') return { od: posunDnu(r.od, -364), do: posunDnu(konec, -364) };
+  const loni = (iso: string) => {
+    const rok = Number(iso.slice(0, 4)) - 1;
+    const mesic = Number(iso.slice(5, 7));
+    const posledni = new Date(Date.UTC(rok, mesic, 0)).getUTCDate();
+    return `${rok}-${iso.slice(5, 7)}-${String(Math.min(Number(iso.slice(8, 10)), posledni)).padStart(2, '0')}`;
+  };
+  return { od: loni(r.od), do: loni(konec) };
+}
+
 const objem = (o: Obal | undefined): number => Number(o?.volume_l ?? 0);
 
 /** Litry jednoho výrobního řádku. */

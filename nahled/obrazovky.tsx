@@ -228,6 +228,11 @@ function nastavOdberateleZTabulek() {
       });
     }
   });
+  // Tabulka objednávek začíná jako ostatní v listopadu 2024 — ať jde odběratele srovnat i za rok proti loňsku.
+  radky.push({
+    zdroj: 'objednavky', den: '2024-11-05', pivo: '12° Světlý ležák', beer_id: 'b-12sv', limonada: false,
+    odberatel_text: 'Hospoda U Zajíce', druh_obalu: 'keg', objem_l: 50, kusu: 2, litry: 100,
+  });
   // Stáčení, lahve a prodejna z tabulek od 4. 11. 2024 do 30. 6. 2026 (jako skutečné tabulky — rok 2024 jen
   // listopad a prosinec), ať je vidět porovnání let. Čísla jsou VYMYŠLENÁ: léto víc, zima míň.
   const sezona = [0.7, 0.65, 0.85, 0.95, 1.1, 1.35, 1.3, 1.2, 1.0, 0.8, 0.75, 0.8];

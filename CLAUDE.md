@@ -197,6 +197,14 @@
   loni (1. 1. až dnešní den). Změna v % jen proti roku pokrytému od 1. ledna — tabulky z Disku začínají 4. 11. 2024, rok
   2024 je jen listopad a prosinec a v % se s ním nesrovnává. Malé sudy, Tanky a Tržby jsou jen z appky (od července
   2026); malé sudy z tabulek se nepočítají, protože v nich nejde poznat sudy odběratele (DaD).
+- **Karty za období ve Výstavu proti loňsku** (majitel 3. 12. 2026: „I tyhle statistiky udělej tak, ať si můžu porovnávat
+  s loňským rokem"): přepínač „Srovnat: S minulým … / S loňskem" u Týden a Měsíc (`statistika.vystav.srovnani` v paměti
+  telefonu), rok se srovnává s loňskem vždy. Stejné období loni = `stejneObdobiLoni` v `src/lib/statistika.ts` (měsíc →
+  týž měsíc, týden → o 364 dní, běžící jen do téhož dne). Srovnává se jen s obdobím, které zápisy pokrývají celé (začíná
+  v den prvního zápisu nebo později) — platí i pro „minulé období" (prosinec 2024 × listopad 2024 ani rok 2025 × 2024 se
+  nesrovnávají); lahve mají vlastní začátek. Největší odběratelé: u běžícího období letos jen závozy do dneška proti
+  stejným dnům loni (objednávky na později v měsíci by srovnání zkreslily), pokrytí z prvního dne objednávek (bez storna,
+  i nepřiřazená jména z tabulek); nepřiřazená jména v loňském období řekne poznámka.
 
 ## Procenta tanku
 - Majitel 3. 12. 2026: „U stavu tanku vždycky ukazuj procenta z 75 hl, což je kapacita tanku." Stav náplně (Plocha —

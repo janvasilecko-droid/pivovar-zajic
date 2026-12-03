@@ -35,10 +35,13 @@ import {
   obalyVCislech, obalyVDatech, pivaVCislech,
   podleOdberatelu, pondeliTydne, posunDnu,
   prumernaPotrebaKegu, popisRozsahu, denObdobi, rozpocetSudu, rozsahObdobi, zmenaProcent, podilSudyLahve, odberatelPoMesicich,
-  posunMesicu, staceniAObjednavkyPoMesicich, predchoziKeSrovnani, predchoziStejnaCast,
+  posunMesicu, staceniAObjednavkyPoMesicich, predchoziKeSrovnani, predchoziStejnaCast, stejneObdobiLoni,
   type CisloRadek, type Obal, type Obdobi, type Pivo, type VyrobniRadek,
 } from '../lib/statistika';
 import { RADA_SVETLA } from '../lib/barvyGrafu';
+import { nactiJson, ulozJson } from '../lib/uloziste';
+import { popisDatumu, popisDneVRoce, prvniDen } from '../lib/porovnaniLet';
+import { prvniDenObjednavek } from '../lib/statistikaOdberatele';
 import { normJmena } from '../lib/archivOdberatele';
 import {
   OKNO_TRENDU_MESICE, SLOVA_MESICE, SLOVA_TYDNY, popisTrendu, radaProTrend, trendRady,
@@ -186,6 +189,9 @@ const VOLBY_OBDOBI = [
   ['tyden', 'Týden'], ['mesic', 'Měsíc'], ['rok', 'Rok'], ['vse', 'Celkem'],
 ] as const satisfies readonly (readonly [Obdobi, string])[];
 
+/** Zapamatovaná volba „Srovnat: s minulým / s loňskem" u týdne a měsíce (3. 12. 2026). */
+const LS_SROVNANI = 'statistika.vystav.srovnani';
+
 const POPIS_PREDCHOZI: Record<Obdobi, string> = {
   tyden: 'minulý týden', mesic: 'minulý měsíc', rok: 'loni', vse: '',
 };
@@ -301,8 +307,8 @@ function SkupinaObalu({ nazev, radky, barvy, maZmenu }: {
           </td>
           <td className="text-right tabular-nums font-black text-neutral-900">{r.kusy.toLocaleString('cs-CZ')}</td>
           <td className="text-right tabular-nums font-semibold text-neutral-700">{formatHl(r.litry)}</td>
-          <td className="text-right tabular-nums font-semibold text-neutral-500">{(r.podil * 100).toFixed(0)} %</td>
-          {maZmenu && <td className="text-right"><Trend zmena={r.zmena} /></td>}
+          <td className="text-right tabular-nums font-semibold text-neutral-500 whitespace-nowrap">{(r.podil * 100).toFixed(0)} %</td>
+          {maZmenu && <td className="text-right whitespace-nowrap"><Trend zmena={r.zmena} /></td>}
         </tr>
       ))}
       <tr className="border-b-2 border-neutral-200">
@@ -438,6 +444,23 @@ export function indexyPopisku(hodnoty: number[], pocitane: boolean[], bezi: numb
   return out;
 }
 
+/** Kolik objemu z tabulek v období čeká na přiřazení odběratele a kolik je to jmen. */
+function neprirazenoVRozsahu(archiv: Props['archiv'], mapaObalu: Map<string, Obal>, odDne: string, doDne: string) {
+  const nepr = new Map<string, string>();
+  for (const o of archiv?.orders ?? []) {
+    if (o.prirazeni !== 'neprirazeno') continue;
+    const den = o.delivery_date || o.order_date;
+    if (!den || den < odDne || den > doDne) continue;
+    nepr.set(o.id, normJmena(o.jmeno_tabulky ?? o.place_name ?? ''));
+  }
+  let litry = 0;
+  for (const p of archiv?.orderItems ?? []) {
+    if (!nepr.has(p.order_id)) continue;
+    litry += Number(p.quantity || 0) * Number(mapaObalu.get(p.package_id ?? '')?.volume_l ?? 0);
+  }
+  return { litry, jmen: new Set(nepr.values()).size };
+}
+
 export default function StatistikaVystav({
   bottlingRows, keggingRows, fasovaniRows, writeoffRows, obaly, piva, orders, orderItems,
   dnes, obdobi, onObdobi, archiv, onPriradit, poMesicich,
@@ -489,6 +512,10 @@ export default function StatistikaVystav({
   // Posouvají se jím jen ROZPADY pod přepínačem; dlaždice a grafy nahoře
   // ukazují pořád aktuální stav.
   const [posun, setPosun] = useState(0);
+  // S čím karty za období (obaly, piva, „Které pivo táhne") srovnávají: s minulým obdobím,
+  // nebo se stejným obdobím loni (majitel 3. 12. 2026: „ať si můžu porovnávat s loňským rokem").
+  const [srovnaniS, setSrovnaniS] = useState<'predchozi' | 'loni'>(() => (nactiJson<string>(LS_SROVNANI, 'predchozi') === 'loni' ? 'loni' : 'predchozi'));
+  const zvolSrovnani = (s: 'predchozi' | 'loni') => { setSrovnaniS(s); ulozJson(LS_SROVNANI, s); };
   // Grafy umí dva pohledy: souhrn (a proti loňsku) a rozpad na konkrétní
   // obaly. Přepínač je společný pro oba grafy — jinak by šlo přepnout jeden
   // a druhý ne a člověk by porovnával dvě různé věci.
@@ -653,18 +680,41 @@ export default function StatistikaVystav({
     return out;
   }, [vyroba, lahvovani, mapaObalu, dnes]);
 
+  // 📅 S čím se srovnává: s minulým obdobím, nebo (přepínač u týdne a měsíce) se stejným obdobím
+  // loni — běžící období jen do téhož dne. Rok se proti loňsku srovnává vždy.
+  // Srovnává se jen s obdobím, které má zápisy CELÉ (začíná v den prvního zápisu nebo později):
+  // tabulky z Disku začínají 4. 11. 2024, prosinec 2024 proti listopadu nebo rok 2025 proti
+  // roku 2024 by ukázaly nesmyslný nárůst. Chybějící data nejsou nula. Lahve mají vlastní začátek.
+  const loniRozsah = useMemo(() => stejneObdobiLoni(obdobi, denProObdobi, dnes), [obdobi, denProObdobi, dnes]);
+  const protiLonsku = srovnaniS === 'loni' && (obdobi === 'tyden' || obdobi === 'mesic');
+  const kandidat = protiLonsku ? loniRozsah : predchozi;
+  const prvniLahve = useMemo(() => prvniDen(lahvovani) ?? '', [lahvovani]);
+  const srovnani = kandidat && prvniZaznam !== '' && kandidat.od >= prvniZaznam ? kandidat : null;
+  const srovnaniLahve = kandidat && prvniLahve !== '' && kandidat.od >= prvniLahve ? kandidat : null;
+  // Loňské období přesně: běžící jen do téhož dne („1. 12. – 3. 12. 2025"), ukončené celé („prosinec 2025").
+  const rozsahLoni = srovnani && protiLonsku
+    ? srovnavaCast ? `${popisDneVRoce(srovnani.od)} – ${popisDatumu(srovnani.do)}` : popisRozsahu(obdobi, srovnani.od)
+    : '';
+  const popisSrovnani = srovnani
+    ? protiLonsku
+      ? ` · změna proti stejnému období loni (${rozsahLoni})`
+      : ` · změna proti období ${POPIS_PREDCHOZI[obdobi]}${srovnavaCast ? ' (jeho stejná část)' : ''}`
+    : kandidat && prvniZaznam
+      ? ` · ${protiLonsku ? 's loňskem' : `s obdobím ${POPIS_PREDCHOZI[obdobi]}`} srovnat nejde — zápisy jsou až od ${popisDatumu(prvniZaznam)}`
+      : '';
+  const lahveBezSrovnani = srovnani !== null && srovnaniLahve === null && prvniLahve !== '';
   const podlePiv = useMemo(
-    () => pivaVCislech(vyroba, mapaObalu, piva, od, doKdy, predchozi),
-    [vyroba, mapaObalu, piva, od, doKdy, predchozi],
+    () => pivaVCislech(vyroba, mapaObalu, piva, od, doKdy, srovnani),
+    [vyroba, mapaObalu, piva, od, doKdy, srovnani],
   );
   const podleObalu = useMemo(
-    () => obalyVCislech(vyroba, mapaObalu, od, doKdy, predchozi),
-    [vyroba, mapaObalu, od, doKdy, predchozi],
+    () => obalyVCislech(vyroba, mapaObalu, od, doKdy, srovnani),
+    [vyroba, mapaObalu, od, doKdy, srovnani],
   );
   // Kam pivo z výstavu putovalo — lahve a PET. Do výstavu se to nepřičítá.
   const podleLahvi = useMemo(
-    () => obalyVCislech(lahvovani, mapaObalu, od, doKdy, predchozi),
-    [lahvovani, mapaObalu, od, doKdy, predchozi],
+    () => obalyVCislech(lahvovani, mapaObalu, od, doKdy, srovnaniLahve),
+    [lahvovani, mapaObalu, od, doKdy, srovnaniLahve],
   );
   const litryDoLahvi = useMemo(
     () => litryVRozsahu(lahvovani, mapaObalu, od, doKdy),
@@ -691,21 +741,38 @@ export default function StatistikaVystav({
     [objednavkyOdberatelu, polozkyOdberatelu, mapaObalu, rozsahOdberatelu.od, rozsahOdberatelu.do],
   );
   // Kolik objemu z tabulek v tomhle období čeká na přiřazení odběratele.
-  const neprirazeno = useMemo(() => {
-    const nepr = new Map<string, string>();
-    for (const o of archiv?.orders ?? []) {
-      if (o.prirazeni !== 'neprirazeno') continue;
-      const den = o.delivery_date || o.order_date;
-      if (!den || den < rozsahOdberatelu.od || den > rozsahOdberatelu.do) continue;
-      nepr.set(o.id, normJmena(o.jmeno_tabulky ?? o.place_name ?? ''));
-    }
-    let litry = 0;
-    for (const p of archiv?.orderItems ?? []) {
-      if (!nepr.has(p.order_id)) continue;
-      litry += Number(p.quantity || 0) * Number(mapaObalu.get(p.package_id ?? '')?.volume_l ?? 0);
-    }
-    return { litry, jmen: new Set(nepr.values()).size };
-  }, [archiv, mapaObalu, rozsahOdberatelu.od, rozsahOdberatelu.do]);
+  const neprirazeno = useMemo(
+    () => neprirazenoVRozsahu(archiv, mapaObalu, rozsahOdberatelu.od, rozsahOdberatelu.do),
+    [archiv, mapaObalu, rozsahOdberatelu.od, rozsahOdberatelu.do],
+  );
+
+  // 📅 Odběratelé proti loňsku (majitel 3. 12. 2026): stejné období loni. Běžící měsíc / rok se
+  // srovnává jen do dneška — objednávky na později v měsíci se do srovnání nepočítají, loni se
+  // taky bere jen do téhož dne. Srovnává se jen s obdobím, které objednávky pokrývají celé
+  // (tabulky z Disku nezačínají 1. ledna); nepřiřazená jména z tabulek se nepočítají ani loni.
+  const loniOdberatelu = useMemo(() => stejneObdobiLoni(obdobiOdberatelu, denOdberatelu, dnes), [obdobiOdberatelu, denOdberatelu, dnes]);
+  const prvniObjednavka = useMemo(() => prvniDenObjednavek(objednavkySrovnani) ?? '', [objednavkySrovnani]);
+  const odberateleBezi = dnes >= rozsahOdberatelu.od && dnes <= rozsahOdberatelu.do;
+  const srovnaniOdberatelu = useMemo(() => {
+    if (!loniOdberatelu || prvniObjednavka === '' || loniOdberatelu.od < prvniObjednavka) return null;
+    const litryPodle = (odDne: string, doDne: string) => new Map(
+      podleOdberatelu(objednavkyOdberatelu, polozkyOdberatelu, mapaObalu, odDne, doDne).map((o) => [o.nazev, o.litry] as const),
+    );
+    return {
+      letos: litryPodle(rozsahOdberatelu.od, odberateleBezi ? dnes : rozsahOdberatelu.do),
+      loni: litryPodle(loniOdberatelu.od, loniOdberatelu.do),
+      rozsah: loniOdberatelu,
+    };
+  }, [loniOdberatelu, prvniObjednavka, objednavkyOdberatelu, polozkyOdberatelu, mapaObalu, rozsahOdberatelu.od, rozsahOdberatelu.do, odberateleBezi, dnes]);
+  const neprirazenoLoni = useMemo(
+    () => (srovnaniOdberatelu ? neprirazenoVRozsahu(archiv, mapaObalu, srovnaniOdberatelu.rozsah.od, srovnaniOdberatelu.rozsah.do) : { litry: 0, jmen: 0 }),
+    [srovnaniOdberatelu, archiv, mapaObalu],
+  );
+  const popisLoniOdberatelu = srovnaniOdberatelu
+    ? ` · proti loňsku: ${odberateleBezi ? `${popisDneVRoce(srovnaniOdberatelu.rozsah.od)} – ${popisDatumu(srovnaniOdberatelu.rozsah.do)}` : popisRozsahu(obdobiOdberatelu, srovnaniOdberatelu.rozsah.od)}`
+    : loniOdberatelu && prvniObjednavka
+      ? ` · s loňskem srovnat nejde — objednávky jsou až od ${popisDatumu(prvniObjednavka)}`
+      : '';
 
   // 🛢️ Kolik sudů průměrně padne za týden a za měsíc — podklad pro to, kolik
   // jich mít doma umytých. Počítá se z ukončených období (viz lib/statistika).
@@ -732,6 +799,12 @@ export default function StatistikaVystav({
 
   const litryObdobi = litryVRozsahu(vyroba, mapaObalu, od, doKdy);
   const sudyVsLahve = podilSudyLahve(litryObdobi, litryDoLahvi);
+  // Podíl v období ke srovnání — jen když jsou v něm celé zápisy sudů i lahví.
+  const podilDrive = srovnani && srovnaniLahve
+    ? podilSudyLahve(litryVRozsahu(vyroba, mapaObalu, srovnani.od, srovnani.do), litryVRozsahu(lahvovani, mapaObalu, srovnani.od, srovnani.do))
+    : null;
+  const ukazPodilDrive = podilDrive !== null && podilDrive.sudyL + podilDrive.lahveL > 0;
+  const kdyDrive = protiLonsku ? 'loni' : POPIS_PREDCHOZI[obdobi];
   const kusuLahvi = podleLahvi.reduce((s, p) => s + p.kusy, 0);
 
   return (
@@ -998,6 +1071,19 @@ export default function StatistikaVystav({
             )}
           </div>
         )}
+
+        {/* S čím srovnávat — majitel 3. 12. 2026: „I tyhle statistiky udělej tak, ať si můžu
+            porovnávat s loňským rokem". Rok se proti loňsku srovnává vždy, u Celkem není s čím. */}
+        {(obdobi === 'tyden' || obdobi === 'mesic') && (
+          <div className="flex items-center gap-2" data-testid="srovnani-prepinac">
+            <span className="text-udaj font-black uppercase tracking-wider text-neutral-500">Srovnat</span>
+            <Prepinac
+              volby={[['predchozi', obdobi === 'tyden' ? 'S minulým týdnem' : 'S minulým měsícem'], ['loni', 'S loňskem']] as const}
+              vybrano={srovnaniS}
+              onZmena={zvolSrovnani}
+            />
+          </div>
+        )}
       </div>
 
       {/* 🛢️🍾 KEG vs lahve — zadání 26. 9. 2026: „dej ať je tam určitě podíl
@@ -1007,7 +1093,7 @@ export default function StatistikaVystav({
       <section className="card p-3.5 sm:p-5">
         <Nadpis
           text="KEG vs lahve"
-          popis={`${popisVybraneho} — kolik stočeného piva zůstalo v sudech a kolik šlo do lahví`}
+          popis={`${popisVybraneho} — kolik stočeného piva zůstalo v sudech a kolik šlo do lahví${!ukazPodilDrive ? '' : protiLonsku ? ` · pod tím loni (${rozsahLoni})` : ` · pod tím ${POPIS_PREDCHOZI[obdobi]}${srovnavaCast ? ' (jeho stejná část)' : ''}`}`}
         />
         {sudyVsLahve.sudyL + sudyVsLahve.lahveL === 0 ? (
           <p className="text-sm text-neutral-500 font-semibold py-4 text-center">V tomhle období se nic nestočilo.</p>
@@ -1032,6 +1118,11 @@ export default function StatistikaVystav({
                   {(sudyVsLahve.podilSudy * 100).toFixed(0)} %
                 </div>
                 <div className="text-xs font-semibold text-neutral-500 tabular-nums">{formatHl(sudyVsLahve.sudyL)} hl</div>
+                {ukazPodilDrive && (
+                  <div className="text-udaj font-semibold text-neutral-500 tabular-nums mt-0.5" data-testid="podil-drive-sudy">
+                    {kdyDrive} {(podilDrive.podilSudy * 100).toFixed(0)} % · {formatHl(podilDrive.sudyL)} hl
+                  </div>
+                )}
               </div>
               <div>
                 <div className="flex items-center gap-2 text-udaj font-black uppercase tracking-wider text-neutral-500">
@@ -1042,6 +1133,11 @@ export default function StatistikaVystav({
                   {(sudyVsLahve.podilLahve * 100).toFixed(0)} %
                 </div>
                 <div className="text-xs font-semibold text-neutral-500 tabular-nums">{formatHl(sudyVsLahve.lahveL)} hl · {kusuLahvi} ks</div>
+                {ukazPodilDrive && (
+                  <div className="text-udaj font-semibold text-neutral-500 tabular-nums mt-0.5" data-testid="podil-drive-lahve">
+                    {kdyDrive} {(podilDrive.podilLahve * 100).toFixed(0)} % · {formatHl(podilDrive.lahveL)} hl
+                  </div>
+                )}
               </div>
             </div>
             <p className="text-udaj text-neutral-400 font-semibold mt-2">
@@ -1064,7 +1160,7 @@ export default function StatistikaVystav({
         <section className="card p-3.5 sm:p-5">
           <Nadpis
             text="Obaly v číslech"
-            popis={`${popisVybraneho}${predchozi ? ` · změna proti období ${POPIS_PREDCHOZI[obdobi]}${srovnavaCast ? ' (jeho stejná část)' : ''}` : ''}`}
+            popis={`${popisVybraneho}${popisSrovnani}`}
           />
           <div className="overflow-x-auto -mx-1 px-1">
             <table className="table-drzi-prvni-sloupec w-full text-sm">
@@ -1074,7 +1170,7 @@ export default function StatistikaVystav({
                   <th scope="col" className="text-right py-2">Kusů</th>
                   <th scope="col" className="text-right py-2">Hektolitrů</th>
                   <th scope="col" className="text-right py-2">Podíl</th>
-                  {predchozi && <th scope="col" className="text-right py-2">Změna</th>}
+                  {srovnani && <th scope="col" className="text-right py-2">Změna</th>}
                 </tr>
               </thead>
               <tbody>
@@ -1082,17 +1178,22 @@ export default function StatistikaVystav({
                   nazev="Sudy (výstav)"
                   radky={podleObalu}
                   barvy={barvaObalu}
-                  maZmenu={!!predchozi}
+                  maZmenu={!!srovnani}
                 />
                 <SkupinaObalu
                   nazev="Lahve a PET (přestočeno ze sudů)"
                   radky={podleLahvi}
                   barvy={barvaObalu}
-                  maZmenu={!!predchozi}
+                  maZmenu={!!srovnani}
                 />
               </tbody>
             </table>
           </div>
+          {lahveBezSrovnani && podleLahvi.length > 0 && (
+            <p className="text-udaj font-semibold text-neutral-500 mt-2" data-testid="lahve-bez-srovnani">
+              Lahve se srovnat nedají — jejich zápisy jsou až od {popisDatumu(prvniLahve)}.
+            </p>
+          )}
         </section>
       )}
 
@@ -1100,7 +1201,7 @@ export default function StatistikaVystav({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Podíl piv */}
         <section className="card p-3.5 sm:p-5">
-          <Nadpis text="Které pivo táhne" popis={`Podíl na výstavu ${popisVybraneho} · celkem ${formatHl(litryObdobi)} hl`} />
+          <Nadpis text="Které pivo táhne" popis={`Podíl na výstavu ${popisVybraneho} · celkem ${formatHl(litryObdobi)} hl${popisSrovnani}`} />
           {podlePiv.length === 0 ? (
             <p className="text-sm text-neutral-500 font-semibold py-8 text-center">V tomhle období se nic nestočilo.</p>
           ) : (
@@ -1123,6 +1224,7 @@ export default function StatistikaVystav({
                     <span className="flex-1 min-w-0 truncate font-bold text-neutral-800">{p.nazev}</span>
                     <span className="tabular-nums font-black text-neutral-900">{formatHl(p.litry)} hl</span>
                     <span className="tabular-nums font-semibold text-neutral-400 w-11 text-right">{(p.podil * 100).toFixed(0)} %</span>
+                    {srovnani && <span className="w-16 text-right shrink-0" data-testid="pivo-zmena"><Trend zmena={p.zmena} /></span>}
                   </div>
                 ))}
               </div>
@@ -1134,7 +1236,7 @@ export default function StatistikaVystav({
         <section className="card p-3.5 sm:p-5">
           <Nadpis
             text="Největší odběratelé"
-            popis={`Podle objednaného množství ${obdobiOdberatelu === 'rok' ? 'za rok' : 'za měsíc'} ${popisRozsahu(obdobiOdberatelu, denOdberatelu)} — rozhoduje den závozu`}
+            popis={`Podle objednaného množství ${obdobiOdberatelu === 'rok' ? 'za rok' : 'za měsíc'} ${popisRozsahu(obdobiOdberatelu, denOdberatelu)} — rozhoduje den závozu${popisLoniOdberatelu}`}
           />
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Prepinac
@@ -1188,6 +1290,17 @@ export default function StatistikaVystav({
               )}
             </div>
           )}
+          {srovnaniOdberatelu && neprirazenoLoni.jmen > 0 && (
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="odberatele-loni-neprirazeno">
+              <p className="text-udaj font-semibold text-neutral-500">
+                Loni ve stejném období {neprirazenoLoni.jmen === 1 ? 'je v tabulkách 1 nepřiřazené jméno' : neprirazenoLoni.jmen < 5 ? `jsou v tabulkách ${neprirazenoLoni.jmen} nepřiřazená jména` : `je v tabulkách ${neprirazenoLoni.jmen} nepřiřazených jmen`}
+                {' '}({formatHl(neprirazenoLoni.litry)} hl) — srovnání s loňskem je nepočítá.
+              </p>
+              {onPriradit && !(archiv?.objednavkyDo && neprirazeno.jmen > 0) && (
+                <button type="button" className="btn-secondary btn-sm tap" onClick={onPriradit}>Přiřadit odběratele</button>
+              )}
+            </div>
+          )}
           {odberatele.length === 0 ? (
             <EmptyState text="V tomhle období není žádná objednávka." icon={Store} />
           ) : (
@@ -1222,6 +1335,17 @@ export default function StatistikaVystav({
                           {o.kusy} ks · {o.objednavek} {o.objednavek === 1 ? 'objednávka' : o.objednavek < 5 ? 'objednávky' : 'objednávek'}
                           {!rozbaleno && o.obaly.length > 0 && <span className="text-neutral-400">· do čeho ▸</span>}
                         </div>
+                        {srovnaniOdberatelu && (() => {
+                          const letosL = srovnaniOdberatelu.letos.get(o.nazev) ?? 0;
+                          const loniL = srovnaniOdberatelu.loni.get(o.nazev) ?? 0;
+                          return (
+                            <div className="text-udaj font-semibold text-neutral-500 mt-0.5 flex flex-wrap items-center gap-x-1.5" data-testid="odberatel-loni">
+                              {odberateleBezi && <><span className="tabular-nums">do {popisDneVRoce(dnes)}: letos {formatHl(letosL)} hl ·</span>{' '}</>}
+                              <span className="tabular-nums">loni {loniL > 0 ? `${formatHl(loniL)} hl` : 'nic'}</span>{' '}
+                              <Trend zmena={zmenaProcent(letosL, loniL)} />
+                            </div>
+                          );
+                        })()}
                       </div>
                     </button>
                     {rozbaleno && (
@@ -1443,7 +1567,7 @@ export default function StatistikaVystav({
         {/* Piva v číslech — tabulka jako alternativa ke grafu */}
         {podlePiv.length > 0 && (
           <section className="card p-3.5 sm:p-5">
-            <Nadpis text="Piva v číslech" popis={`${popisVybraneho}${predchozi ? ` · srovnání s obdobím ${POPIS_PREDCHOZI[obdobi]}` : ''}`} />
+            <Nadpis text="Piva v číslech" popis={`${popisVybraneho}${popisSrovnani}`} />
             <div className="overflow-x-auto -mx-1 px-1">
               <table className="table-drzi-prvni-sloupec w-full text-sm">
                 <thead>
@@ -1452,7 +1576,7 @@ export default function StatistikaVystav({
                     <th scope="col" className="text-right py-2">Kusů</th>
                     <th scope="col" className="text-right py-2">Hektolitrů</th>
                     <th scope="col" className="text-right py-2">Podíl</th>
-                    {predchozi && <th scope="col" className="text-right py-2">Změna</th>}
+                    {srovnani && <th scope="col" className="text-right py-2">Změna</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -1468,7 +1592,7 @@ export default function StatistikaVystav({
                         <td className="text-right tabular-nums font-semibold text-neutral-700">{p.kusy}</td>
                         <td className="text-right tabular-nums font-black text-neutral-900">{formatHl(p.litry)}</td>
                         <td className="text-right tabular-nums font-semibold text-neutral-500">{(p.podil * 100).toFixed(0)} %</td>
-                        {predchozi && <td className="text-right"><Trend zmena={p.zmena} /></td>}
+                        {srovnani && <td className="text-right"><Trend zmena={p.zmena} /></td>}
                       </tr>
                     );
                   })}
