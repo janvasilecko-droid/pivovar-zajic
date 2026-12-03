@@ -195,6 +195,7 @@
     "20261231500000_predem_objednane_push.sql",
     "20261231510000_male_sudy_vyskrtnute.sql",
     "20261231520000_tank_opravy_objemu.sql",
-    "20261231530000_archiv_tabulek.sql"
+    "20261231530000_archiv_tabulek.sql",
+    "20261231540000_archiv_odberatele.sql"
   ]
 }

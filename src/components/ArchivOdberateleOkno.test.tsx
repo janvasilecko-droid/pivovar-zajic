@@ -88,7 +88,7 @@ describe('Odběratelé z tabulek', () => {
       { jmeno_norm: 'radek zizkov', jmeno: 'Radek + žižkov', place_id: 'p-ziz' },
       { jmeno_norm: 'winter ale', jmeno: 'winter ale', neuvedeny: true },
     ]);
-    expect(await screen.findByTestId('odberatele-ulozeno')).toBeTruthy();
+    expect((await screen.findByTestId('odberatele-ulozeno')).textContent).toContain('Uloženo 5 jmen — Statistika s nimi počítá');
     await waitFor(() => expect(h.nacteni).toBe(2));
   });
 

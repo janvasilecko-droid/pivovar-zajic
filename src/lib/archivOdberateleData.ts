@@ -41,12 +41,15 @@ export type PodkladyOdberatelu = {
   chyba: string | null;
 };
 
+const SLOUPCE_ROZHODNUTI = 'jmeno_norm,jmeno,place_id,vlastni_jmeno,neuvedeny,nastavil_jmeno,updated_at';
+
+/** Rozhodnutí po stránkách — jmen z tabulek může být víc než 1000 a server by zbytek tiše zahodil. */
+const dotazRozhodnuti = () => fetchAllRows<RozhodnutiOdberatele>('archiv_odberatele', SLOUPCE_ROZHODNUTI).order('jmeno_norm');
+
 /** Jen rozhodnutí správce (pro Statistiku). Bez migrace nebo bez signálu prázdné. */
 export async function nactiRozhodnutiOdberatelu(): Promise<{ rozhodnuti: RozhodnutiOdberatele[]; chybiMigrace: boolean }> {
   try {
-    const { data, error } = await supabase
-      .from('archiv_odberatele')
-      .select('jmeno_norm,jmeno,place_id,vlastni_jmeno,neuvedeny,nastavil_jmeno,updated_at');
+    const { data, error } = await dotazRozhodnuti();
     if (error) return { rozhodnuti: [], chybiMigrace: chybiMigraceOdberatelu(error) };
     return { rozhodnuti: (data ?? []) as RozhodnutiOdberatele[], chybiMigrace: false };
   } catch {
@@ -59,7 +62,8 @@ export async function nactiKatalogOdberatelu(): Promise<{ katalog: MistoKatalogu
   try {
     const [mista, zkratky] = await Promise.all([
       supabase.from('places').select('id,name'),
-      supabase.from('place_aliases').select('wrong_name,correct_name,place_id'),
+      // Naučené zkratky rostou s každou opravou — po stránkách (pojistka strankovaniDotazu.test.ts).
+      fetchAllRows<ZkratkaOdberatele>('place_aliases', 'wrong_name,correct_name,place_id').order('wrong_name'),
     ]);
     return {
       katalog: ((mista.data ?? []) as { id: string; name: string | null }[])
@@ -76,7 +80,7 @@ export async function nactiKatalogOdberatelu(): Promise<{ katalog: MistoKatalogu
 export async function nactiPodkladyOdberatelu(): Promise<PodkladyOdberatelu> {
   const [{ katalog, zkratky }, roz, archiv] = await Promise.all([
     nactiKatalogOdberatelu(),
-    supabase.from('archiv_odberatele').select('jmeno_norm,jmeno,place_id,vlastni_jmeno,neuvedeny,nastavil_jmeno,updated_at'),
+    dotazRozhodnuti(),
     fetchAllRows<RadekJmena>('archiv_tabulek', 'odberatel_text,litry,den,limonada').eq('zdroj', 'objednavky'),
   ]);
   const chybiMigrace = !!roz.error && chybiMigraceOdberatelu(roz.error);

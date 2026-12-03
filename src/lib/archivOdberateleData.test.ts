@@ -16,8 +16,10 @@ vi.mock('./supabase', () => ({
     },
     from: (t: string) => ({ select: (s: string) => { db.dotazy.push([t, s]); return Promise.resolve(db.tabulky[t] ?? { data: [], error: null }); } }),
   },
+  // Po stránkách: .eq(…) u archivu, .order(…) u rozhodnutí a naučených zkratek.
   fetchAllRows: (t: string, s: string) => ({
     eq: (k: string, v: unknown) => { db.dotazy.push([t, s, k, v]); return Promise.resolve(db.tabulky[t] ?? { data: [], error: null }); },
+    order: (k: string) => { db.dotazy.push([t, s, 'order', k]); return Promise.resolve(db.tabulky[t] ?? { data: [], error: null }); },
   }),
 }));
 
@@ -84,8 +86,10 @@ describe('načtení', () => {
     expect(p.rozhodnuti.map((r) => r.jmeno_norm)).toEqual(['eadek']);
     expect(p.radky).toHaveLength(1);
     expect([p.chybiMigrace, p.chyba]).toEqual([false, null]);
-    // Z archivu jen objednávky.
+    // Z archivu jen objednávky; rozhodnutí i naučené zkratky po stránkách (jinak by server nad 1000 řádků tiše ořezal).
     expect(db.dotazy).toContainEqual(['archiv_tabulek', 'odberatel_text,litry,den,limonada', 'zdroj', 'objednavky']);
+    expect(db.dotazy).toContainEqual(['archiv_odberatele', 'jmeno_norm,jmeno,place_id,vlastni_jmeno,neuvedeny,nastavil_jmeno,updated_at', 'order', 'jmeno_norm']);
+    expect(db.dotazy).toContainEqual(['place_aliases', 'wrong_name,correct_name,place_id', 'order', 'wrong_name']);
   });
 
   it('bez migrace: rozhodnutí prázdná, okno to řekne; chyba archivu se ukáže', async () => {

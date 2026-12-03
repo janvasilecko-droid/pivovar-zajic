@@ -180,7 +180,7 @@ export default function ArchivOdberateleOkno({ open, onClose }: { open: boolean;
     if (!lzeUlozit) return;
     const seznam = zmeny.filter((z): z is ZmenaOdberatele => z !== null);
     const jmena = new Set(seznam.map((z) => z.jmeno_norm));
-    if (await uloz(seznam, `Uloženo ${seznam.length} ${seznam.length === 1 ? 'jméno' : seznam.length < 5 ? 'jména' : 'jmen'} — v Statistice se projeví po otevření.`)) {
+    if (await uloz(seznam, `Uloženo ${seznam.length} ${seznam.length === 1 ? 'jméno' : seznam.length < 5 ? 'jména' : 'jmen'} — Statistika s nimi počítá (otevřená se načte znovu po zavření okna).`)) {
       setOznaceno((p) => new Set([...p].filter((k) => !jmena.has(k))));
       setUpravit((p) => new Set([...p].filter((k) => !jmena.has(k))));
       await nacti();

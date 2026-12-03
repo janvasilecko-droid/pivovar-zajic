@@ -94,6 +94,25 @@ describe('StatistikaOdberatelu', () => {
     expect(screen.getByRole('button', { name: 'Týdny' }).getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('starší objednávky ze starých tabulek (status „archiv"): po rocích i s nimi a popis řekne odkud', () => {
+    const zTabulek = [
+      { id: 'archiv:obj:1', place_name: 'Lokálka Říčany', delivery_date: '2025-03-04', order_date: '2025-03-04', status: 'archiv' },
+      { id: 'archiv:obj:2', place_name: 'Lokálka Říčany', delivery_date: '2026-02-03', order_date: '2026-02-03', status: 'archiv' },
+    ];
+    const polozkyZTabulek = [
+      { order_id: 'archiv:obj:1', beer_id: 'b12', package_id: 'k50', quantity: 4 },
+      { order_id: 'archiv:obj:2', beer_id: 'b12', package_id: 'k50', quantity: 2 },
+    ];
+    render(<StatistikaOdberatelu orders={[...zTabulek, ...orders]} orderItems={[...polozkyZTabulek, ...items]} obaly={OBALY} piva={PIVA} dnes={DNES} />);
+    fireEvent.change(vyber(), { target: { value: 'Lokálka Říčany' } });
+    const roky = screen.getByTestId('odberatel-roky');
+    expect(roky.textContent).toContain('Starší objednávky jsou ze starých tabulek (od března 2025 do 30. 6. 2026, jen jména přiřazená k odběrateli), novější z appky');
+    expect(roky.textContent).not.toContain('Objednávky jsou v appce');
+    // 2025 jen z tabulky (4 × 50 l), 2026 tabulka (2 × 50 l) + appka.
+    const radky = within(roky).getAllByRole('row').map((r) => r.textContent);
+    expect(radky).toEqual(['RokhlObjednávek', '20269,67', '202521']);
+  });
+
   it('bez objednávek prázdný stav', () => {
     render(<StatistikaOdberatelu orders={[]} orderItems={[]} obaly={OBALY} piva={PIVA} dnes={DNES} />);
     expect(screen.getByText('Zatím tu nejsou žádné objednávky.')).toBeTruthy();

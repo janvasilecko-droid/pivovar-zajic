@@ -86,6 +86,9 @@ describe('archivProStatistiky', () => {
     ]);
     // Položky drží id objednávky (žebříček je spáruje).
     expect(a.polozkyObjednavek.map((p) => p.order_id)).toEqual(a.objednavky.map((x) => x.id));
+    // Bez přiřazovače: prázdná buňka je „bez odběratele", napsané jméno čeká na přiřazení.
+    const bez = archivProStatistiky([o(null), o('  '), o('Trilobit')], { piva: PIVA, obaly: OBALY });
+    expect(bez.objednavky.map((x) => [x.prirazeni, x.place_name])).toEqual([['neuvedeny', null], ['neuvedeny', null], ['neprirazeno', 'Trilobit']]);
   });
 
   it('pivo mimo katalog jen z prodejny je v seznamu prodejny, ne Výstavu', () => {

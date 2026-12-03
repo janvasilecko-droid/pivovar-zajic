@@ -28,7 +28,11 @@ vi.mock('../lib/supabase', () => {
   };
   return {
     supabase: { from: (t: string) => ({ select: () => dotaz(tabulky[`db_${t}`] ?? []) }) },
-    fetchAllRows: () => ({ order: () => Promise.resolve({ data: [], error: null }), then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok) }),
+    // Po stránkách se tu čtou jen naučené zkratky a rozhodnutí o odběratelích z tabulek; ostatní prázdné jako dřív.
+    fetchAllRows: (t: string) => {
+      const data = ['place_aliases', 'archiv_odberatele'].includes(t) ? (tabulky[`db_${t}`] ?? []) : [];
+      return { order: () => Promise.resolve({ data, error: null }), then: (ok: (v: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok) };
+    },
     useRealtime: () => {},
   };
 });

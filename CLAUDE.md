@@ -167,6 +167,19 @@
 - Odběratel: prázdná buňka patří k objednávce nad ním, i když je na řádku znovu napsané stejné datum (část tabulky
   objednávek má datum na každém řádku, odběratele jen u prvního). Opraveno 3. 12. 2026 — dřív se u 468 řádků (283 hl)
   jméno zahodilo; tabulku objednávek nahranou před opravou je potřeba nahrát znovu.
+- **Odběratelé z tabulek → odběratelé v appce** (majitel 3. 12. 2026: „Tak to udělej" a „co ty neznámý nebo nejasný
+  položky"): jméno z tabulky objednávek je psané rukou. Samo se přiřadí jen stejné jméno (bez háčků a velkých písmen) nebo
+  naučená zkratka (`place_aliases`); všechno ostatní (překlep, stejné slovo, začátek, písmena…) je jen **návrh**, který
+  potvrdí správce v okně „Odběratelé z tabulek" (Excel → Import i Statistika, `src/components/ArchivOdberateleOkno.tsx`).
+  Víc odběratelů na řádku nebo víc možností = appka nic nevybere. Návrhy: `src/lib/archivOdberatele.ts` (čisté funkce),
+  databáze `src/lib/archivOdberateleData.ts`, rozhodnutí v tabulce `archiv_odberatele` (migrace 20261231540000, zápis jen
+  funkcí `archiv_odberatele_uloz` pro správce): odběratel z katalogu / vlastní jméno (bývalý odběratel) / bez odběratele.
+  Do žebříčku odběratelů (Výstav) a do Statistika → Odběratelé jdou objednávky z tabulek jen přiřazené; nepřiřazené řekne
+  poznámka s počtem jmen. Srovnání stočeno × objednáno je bere vždy. **Nehádat:** pravidla návrhů měň jen s přehráním na
+  skutečných jménech u sebe (nic necommitovat); přiřazení dělá správce, ne Claude (pravidlo „Data neopravuj").
+  **Když majitel hlásí špatného odběratele z tabulek:** podívej se do `archiv_odberatele` (rozhodnutí, `nastavil_jmeno`,
+  `updated_at`) a do `place_aliases` (naučená zkratka, ta se přiřadí sama) — nehádat; opraví to majitel v okně
+  („Přiřazeno" → Změnit / Zrušit), zkratku v Odběratelé, piva, obaly → Odběratelé → „Naučení odběratelé".
 - **Když majitel hlásí, že čísla ze starších tabulek nesedí:** podívej se do `archiv_tabulek_nahrani` (zdroj, soubor,
   počet řádků, `souhrn` s litry, měsíci a počtem sporných míst, kdo a kdy nahrál) — nehádat. Sporná místa ukáže okno
   nahrání po vybrání téhož souboru.
