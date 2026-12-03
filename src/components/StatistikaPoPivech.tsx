@@ -8,6 +8,7 @@
 import { useMemo, useState } from 'react';
 import { Nadpis, Prepinac, SipkyObdobi, Trend } from './StatistikaVystav';
 import VyvojPiv from './VyvojPiv';
+import { PivoPoLetech, VsechnaPivaPoLetech } from './PivaPoLetech';
 import {
   denObdobi, formatHl, obdobiPoPivech, popisRozsahu, staceniPivaPoObdobich, zmenaProcent,
   type Obal, type Obdobi, type Pivo, type SkupinaPoPivech, type VyrobniRadek,
@@ -19,6 +20,8 @@ type Props = {
   obaly: Obal[];
   piva: Pivo[];
   dnes: string;
+  /** V řádcích jsou i starší data z tabulek na Disku (do 30. 6. 2026). */
+  sArchivem?: boolean;
 };
 
 type Druh = 'tyden' | 'mesic' | 'rok';
@@ -103,7 +106,7 @@ function KartaSkupiny({ nazev, data, ted, minule, popisTed, popisMinule, proti, 
   );
 }
 
-export default function StatistikaPoPivech({ sudy, lahve, obaly, piva, dnes }: Props) {
+export default function StatistikaPoPivech({ sudy, lahve, obaly, piva, dnes, sArchivem = false }: Props) {
   const mapaObalu = useMemo(() => new Map(obaly.map((o) => [o.id, o])), [obaly]);
   const obdobiDnes = useMemo(() => obdobiPoPivech(dnes), [dnes]);
   const [druh, setDruh] = useState<Druh>('mesic');
@@ -196,6 +199,9 @@ export default function StatistikaPoPivech({ sudy, lahve, obaly, piva, dnes }: P
         <KartaSkupiny nazev="Lahve a PET" data={data.lahve} ted={ted} minule={minule} popisTed={popisTed} popisMinule={popisMinule} proti={PROTI[druh]} rok={rozsah(LETOS)} />
       </div>
 
+      {/* 📅 Vybrané pivo po letech (3. 12. 2026: „jak letos oproti loňsku atd."). */}
+      <PivoPoLetech sudy={sudy} lahve={lahve} obaly={obaly} pivo={pivo} dnes={dnes} sArchivem={sArchivem} />
+
       <section className="card p-3.5 sm:p-5">
         <Nadpis text={`Všechna piva — ${popisTed.toLowerCase()}`} popis={`${rozsah(ted)} · klepnutím na pivo ho zobrazíš nahoře`} />
         {vsechna.length === 0 ? (
@@ -237,6 +243,9 @@ export default function StatistikaPoPivech({ sudy, lahve, obaly, piva, dnes }: P
           </table>
         )}
       </section>
+
+      {/* 📅 Všechna piva po letech, letošek proti stejnému období loni. */}
+      <VsechnaPivaPoLetech sudy={sudy} lahve={lahve} obaly={obaly} piva={piva} dnes={dnes} vybrane={pivoId} onVyber={setVybrane} />
 
       <p className="text-udaj font-semibold text-neutral-400 px-1">
         Sudy = zápisy stáčení KEG, lahve = zápisy stáčení lahví. Lahve se plní ze stočených sudů, proto se sudy a lahve nesčítají. Opravy z inventury (manko) se odečítají, ale stočeno nikdy nejde pod nulu.

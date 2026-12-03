@@ -18,7 +18,9 @@ import { EmptyState } from './ui';
 import {
   MAX_SLOUPEC, Nadpis, Prepinac, TabulkaObdobi, TrendVeta, barvaZMotivu, barvyGrafu, indexyPopisku, popisekSloupcu,
 } from './StatistikaVystav';
-import { objemObaluProdejny, prehledProdejny, type ZapisProdejny } from '../lib/statistikaProdejny';
+import { litryProdejnyPoDnech, objemObaluProdejny, prehledProdejny, type ZapisProdejny } from '../lib/statistikaProdejny';
+import { prvniDen } from '../lib/porovnaniLet';
+import PorovnaniLet from './PorovnaniLet';
 import { odMesice, popisMesice, vycet } from '../lib/statistikaOdberatele';
 import { OKNO_TRENDU_MESICE, SLOVA_MESICE, SLOVA_TYDNY, radaProTrend, trendRady } from '../lib/trendRady';
 import { popisDne } from '../lib/denZapisu';
@@ -57,6 +59,9 @@ export default function StatistikaProdejny({ zapisy, limonady = [], obaly, piva,
   const [miera, setMiera] = useState<'litry' | 'kusy'>('litry');
 
   const mapaObalu = useMemo(() => new Map(obaly.map((o) => [o.id, o])), [obaly]);
+  // 📅 Porovnání let (3. 12. 2026): litry po dnech a odkdy jsou zápisy vůbec.
+  const poDnechLet = useMemo(() => litryProdejnyPoDnech(zapisy, mapaObalu), [zapisy, mapaObalu]);
+  const pokrytiLet = useMemo(() => prvniDen(zapisy), [zapisy]);
   const mapaPiv = useMemo(() => new Map(piva.map((b) => [b.id, b.name])), [piva]);
   const p = useMemo(() => prehledProdejny({ zapisy, obaly: mapaObalu, piva: mapaPiv, dnes }), [zapisy, mapaObalu, mapaPiv, dnes]);
   // Limonády za stejné okno jako čísla výš (12 měsíců včetně běžícího).
@@ -197,6 +202,17 @@ export default function StatistikaProdejny({ zapisy, limonady = [], obaly, piva,
           jednotka={jednotka}
         />
       </section>
+
+      {/* 📅 Porovnání let — každý rok jedna čára, letošek proti stejnému období loni. */}
+      <PorovnaniLet
+        nadpis="Porovnání let"
+        popis="Litry vyfasované do prodejny po měsících — každý rok jedna čára."
+        poDnech={poDnechLet}
+        pokrytiOd={pokrytiLet}
+        dnes={dnes}
+        testId="prodejna-po-letech"
+        poznamka={sArchivem ? 'Do 30. 6. 2026 ze staré tabulky Fasování prodejna, od 1. 7. 2026 z appky.' : undefined}
+      />
 
       <section className="card p-3.5 sm:p-5" data-testid="prodejna-kdy">
         <Nadpis text="Kdy se fasuje" popis="Z posledních 12 měsíců; nejvíc a nejmíň jen z ukončených měsíců." />

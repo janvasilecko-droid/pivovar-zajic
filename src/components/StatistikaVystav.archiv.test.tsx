@@ -135,6 +135,19 @@ describe('Výstav se staršími daty z tabulek', () => {
     expect(screen.getByText('Lokálka Říčany')).toBeTruthy();
   });
 
+  it('vložená karta (porovnání let) je pod grafem po měsících, před týdny', () => {
+    render(
+      <StatistikaVystav
+        bottlingRows={[]} keggingRows={[sud('2026-11-10', 2)]} fasovaniRows={[]} writeoffRows={[]}
+        obaly={OBALY} piva={PIVA} orders={[]} orderItems={[]} dnes="2026-12-02" obdobi="rok" onObdobi={vi.fn()}
+        poMesicich={<section data-testid="vlozena-karta">roky</section>}
+      />,
+    );
+    const vlozena = screen.getByTestId('vlozena-karta');
+    const tydny = screen.getByText('Posledních 12 týdnů').closest('section') as HTMLElement;
+    expect(vlozena.compareDocumentPosition(tydny) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('bez archivu je všechno jako dřív', () => {
     vykresli('2026-12-02', null);
     expect(dlazdice('Letos')).toContain('1 hl');

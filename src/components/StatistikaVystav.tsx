@@ -20,7 +20,7 @@
 // klesá / drží se" (lib/trendRady.ts). Období, které ještě běží, je světlejší
 // a do trendu se nepočítá; dlaždice nahoře ho srovnávají se STEJNOU ČÁSTÍ
 // předchozího období, ne s celým.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   Bar, BarChart, CartesianGrid, Cell, ComposedChart, LabelList, Legend, Line, Pie, PieChart,
   ResponsiveContainer, Tooltip, XAxis, YAxis,
@@ -175,6 +175,8 @@ type Props = {
   };
   /** Správce: otevře okno „Odběratelé z tabulek" (poznámka u žebříčku odběratelů). */
   onPriradit?: () => void;
+  /** Karta vložená pod graf po měsících — porovnání let (VystavPoLetech, vkládá History.tsx). */
+  poMesicich?: ReactNode;
 };
 
 const POPIS_OBDOBI: Record<Obdobi, string> = {
@@ -438,7 +440,7 @@ export function indexyPopisku(hodnoty: number[], pocitane: boolean[], bezi: numb
 
 export default function StatistikaVystav({
   bottlingRows, keggingRows, fasovaniRows, writeoffRows, obaly, piva, orders, orderItems,
-  dnes, obdobi, onObdobi, archiv, onPriradit,
+  dnes, obdobi, onObdobi, archiv, onPriradit, poMesicich,
 }: Props) {
   // Barvy grafu podle motivu. Přepočítají se při každém vykreslení, takže
   // přepnutí světlý/tmavý v Nastavení se projeví bez znovunačtení stránky.
@@ -880,6 +882,9 @@ export default function StatistikaVystav({
           radky={dataMesice.filter((d) => d.maData).map((d) => ({ popis: d.mesic, hodnota: d.letos, bezi: d.bezi }))}
         />
       </section>
+
+      {/* 📅 Porovnání let (3. 12. 2026) — každý rok jedna čára, tabulka po letech. */}
+      {poMesicich}
 
       {/* Týdny — výstav a přímka trendu; běžící týden je světlejší. */}
       <section className="card p-3.5 sm:p-5">

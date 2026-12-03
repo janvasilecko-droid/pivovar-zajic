@@ -221,14 +221,30 @@ function nastavOdberateleZTabulek() {
   jmena.forEach(([jmeno, pocet], i) => {
     for (let k = 0; k < pocet; k++) {
       const mesic = String(1 + ((i + k) % 6)).padStart(2, '0');
+      const rok = k % 2 === 0 ? 2026 : 2025;
       radky.push({
-        zdroj: 'objednavky', den: `2026-${mesic}-${String(3 + k * 2).padStart(2, '0')}`, pivo: '12° Světlý ležák', beer_id: 'b-12sv',
+        zdroj: 'objednavky', den: `${rok}-${mesic}-${String(3 + k * 2).padStart(2, '0')}`, pivo: '12° Světlý ležák', beer_id: 'b-12sv',
         limonada: false, odberatel_text: jmeno, druh_obalu: 'keg', objem_l: 50, kusu: 2 + (k % 3), litry: 50 * (2 + (k % 3)),
       });
     }
   });
-  for (let m = 1; m <= 6; m++) {
-    radky.push({ zdroj: 'keg', den: `2026-0${m}-10`, pivo: '12° Světlý ležák', beer_id: 'b-12sv', limonada: false, odberatel_text: null, druh_obalu: 'keg', objem_l: 50, kusu: 20 + m, litry: 50 * (20 + m) });
+  // Stáčení, lahve a prodejna z tabulek od 4. 11. 2024 do 30. 6. 2026 (jako skutečné tabulky — rok 2024 jen
+  // listopad a prosinec), ať je vidět porovnání let. Čísla jsou VYMYŠLENÁ: léto víc, zima míň.
+  const sezona = [0.7, 0.65, 0.85, 0.95, 1.1, 1.35, 1.3, 1.2, 1.0, 0.8, 0.75, 0.8];
+  const archivRadek = (zdroj: string, den: string, beer: string, pivo: string, druh: string, objem: number, kusu: number) => ({
+    zdroj, den, pivo, beer_id: beer, limonada: false, odberatel_text: null, druh_obalu: druh, objem_l: objem, kusu, litry: objem * kusu,
+  });
+  for (let i = 0; i < 20; i++) {
+    const rok = 2024 + Math.floor((10 + i) / 12);
+    const m = ((10 + i) % 12) + 1;
+    const mm = String(m).padStart(2, '0');
+    const s = sezona[m - 1] * (rok === 2026 ? 1.08 : 1);
+    radky.push(archivRadek('keg', `${rok}-${mm}-${m === 11 && rok === 2024 ? '04' : '10'}`, 'b-12sv', '12° Světlý ležák', 'keg', 50, Math.round(22 * s)));
+    radky.push(archivRadek('keg', `${rok}-${mm}-17`, 'b-11sv', '11° Světlá', 'keg', 30, Math.round(14 * s)));
+    radky.push(archivRadek('rezani', `${rok}-${mm}-20`, 'b-10de', '10° Desítka', 'keg', 30, Math.round(9 * s)));
+    if (rok > 2024 && m >= 5 && m <= 9) radky.push(archivRadek('keg', `${rok}-${mm}-24`, 'b-summ', 'Summer Ale', 'keg', 30, Math.round(6 * s)));
+    radky.push(archivRadek('lahve', `${rok}-${mm}-12`, 'b-12sv', '12° Světlý ležák', 'bottle', 0.5, Math.round(300 * s)));
+    radky.push(archivRadek('prodejna', `${rok}-${mm}-14`, 'b-12sv', '12° Světlý ležák', 'bottle', 0.5, Math.round(60 * s)));
   }
   // `litry` v databázi dopočítává sloupec GENERATED (kusu × objem_l).
   nastavTabulku('archiv_tabulek', radky);

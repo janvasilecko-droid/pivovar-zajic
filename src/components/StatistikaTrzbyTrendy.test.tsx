@@ -58,4 +58,26 @@ describe('StatistikaTrendy', () => {
     expect(piva.textContent).toMatch(/\+100 %/);
     expect(screen.getByText(/Letos odepsáno 1 ks/)).toBeTruthy();
   });
+
+  it('piva proti loňsku: se staršími daty z tabulek srovná, bez nich (zápisy až od července) „nové" netvrdí', () => {
+    const zAppky = [{ entry_date: '2026-07-10', beer_id: 'b11', package_id: 'keg30', quantity: 4 }];
+    const { unmount } = render(
+      <StatistikaTrendy sudy={zAppky} odpisy={[]} obaly={OBALY} piva={PIVA} orders={[]} dnes="2026-09-30" />,
+    );
+    let piva = screen.getByRole('heading', { name: 'Piva letos proti loňsku' }).closest('section')!;
+    expect(piva.textContent).not.toMatch(/nové/);
+    expect(screen.getByTestId('mezirocni-bez-lonska').textContent).toContain('Zápisy jsou až od 10. 7. 2026');
+    unmount();
+    // S tabulkami z Disku (od listopadu 2024) je loňský úsek celý: 4 sudy letos proti 2 loni = +100 %.
+    render(
+      <StatistikaTrendy
+        sudy={zAppky}
+        sudyRoky={[{ entry_date: '2024-11-04', beer_id: 'b11', package_id: 'keg30', quantity: 1 }, { entry_date: '2025-08-01', beer_id: 'b11', package_id: 'keg30', quantity: 2 }, ...zAppky]}
+        odpisy={[]} obaly={OBALY} piva={PIVA} orders={[]} dnes="2026-09-30"
+      />,
+    );
+    piva = screen.getByRole('heading', { name: 'Piva letos proti loňsku' }).closest('section')!;
+    expect(piva.textContent).toMatch(/\+100 %/);
+    expect(screen.queryByTestId('mezirocni-bez-lonska')).toBeNull();
+  });
 });

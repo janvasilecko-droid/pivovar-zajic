@@ -549,6 +549,10 @@ const ODDILY: Oddil[] = [
         jak: 'Nad grafem „Výstav po měsících“ i „Posledních 12 týdnů“ je věta „Trend: roste / klesá / drží se“ a o kolik hektolitrů za měsíc nebo týden; v grafu je to čárkovaná čára. Počítá se jen z ukončených období (u měsíců z posledních šesti) — sloupec období, které ještě běží, je světlejší a do trendu se nebere. Dlaždice nahoře srovnávají se stejnou částí předchozího období (pondělí až dnešek proti pondělí až témuž dni minulého týdne, 1.–2. v měsíci proti 1.–2. minulého měsíce, letošek proti loňsku ke stejnému dni), takže začátek týdne ani měsíce nevypadá jako propad. Pod grafem jde rozbalit „Čísla po měsících / po týdnech“ — hodnoty a změna proti předchozímu období.',
       },
       {
+        co: 'Porovnání let (letos proti loňsku a starším rokům)',
+        jak: 'Ve Výstavu (pod grafem po měsících), v Po pivech („… po letech“ pro vybrané pivo a tabulka „Všechna piva po letech“), u odběratele („Po letech“) a v Prodejně je karta „Porovnání let“: graf po měsících, každý rok jedna čára (letos modrá, loni oranžová, předloni zelená) — klepnutím na rok ho přidáš nebo odebereš, najednou nejvýš 4. Pod grafem tabulka: celkem za rok, „Do 3. 12.“ (od 1. ledna do dnešního dne v každém roce) a „Proti loňsku“ — letošek proti stejně dlouhému úseku loni, ne proti celému loňskému roku. Měsíce, kdy se ještě nic nezapisovalo, jsou v grafu prázdné, ne nula. Tabulky z Disku začínají 4. 11. 2024 — rok 2024 je proto jen listopad a prosinec a v % se s ním nesrovnává. Žebříčky → „Piva letos proti loňsku“ počítají i se staršími tabulkami.',
+      },
+      {
         co: 'Statistika → Po pivech: vývoj piv',
         jak: 'Nahoře graf „Vývoj piv“: hektolitry každého piva po měsících nebo týdnech (posledních 12), zvlášť sudy a zvlášť lahve. Klepnutím na piva vybereš až 4 a porovnáš je mezi sebou — barva u piva v tlačítku je jeho čára. U jednoho piva je i čárkovaná čára trendu a věta, jestli roste nebo klesá; pod grafem je tabulka všech piv s trendem.',
       },

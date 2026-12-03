@@ -116,6 +116,18 @@ describe('StatistikaProdejny', () => {
     expect(screen.getByTestId('prodejna-poznamka').textContent).toBe('Do 30. 6. 2026 data z tabulky na Disku (Excel → Import → Starší data do statistik), od 1. 7. 2026 z appky.');
   });
 
+  it('porovnání let: letošek po letech; s tabulkou z Disku i odkud data jsou', () => {
+    // Zápisy od 20. 12. 2024 → rok 2025 je celý a dá se s ním srovnat; 2024 ne.
+    const sLoni = [z('2024-12-20', 'p12', 'b1', 2), z('2025-03-06', 'p12', 'b1', 15), z('2025-12-30', 'p12', 'b1', 5), ...ZAPISY];
+    render(<StatistikaProdejny zapisy={sLoni} obaly={OBALY} piva={PIVA} dnes={DNES} sArchivem />);
+    const karta = screen.getByTestId('prodejna-po-letech');
+    // 2026: 10 + 20 + 30 + 40 + 30 + 20 + 4 = 154 l; do 2. 12. loni 15 l (30. 12. ještě ne) → +927 %.
+    expect(within(karta).getAllByRole('row').map((r) => r.textContent)).toEqual([
+      'RokCelkemDo 2. 12.Proti loňsku', '2026zatím1,5 hl1,5 hl+927 %', '20250,2 hl0,2 hl–', '2024od 20. 12.0 hl0 hl–',
+    ]);
+    expect(within(karta).getByTestId('porovnani-let-poznamka').textContent).toContain('Do 30. 6. 2026 ze staré tabulky Fasování prodejna, od 1. 7. 2026 z appky.');
+  });
+
   it('bez zápisů jen řekne, že se nic nefasovalo', () => {
     vykresli([]);
     expect(screen.getByText('Do prodejny se zatím nic nefasovalo (Fasování → Prodejna).')).toBeTruthy();

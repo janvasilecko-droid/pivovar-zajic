@@ -1,6 +1,6 @@
 // Statistika jednoho odběratele (majitel 2. 12. 2026).
 import { describe, expect, it } from 'vitest';
-import { hledejOdberatele, odMesice, odberateleKVyberu, popisMesice, prehledOdberatele, vycet } from './statistikaOdberatele';
+import { hledejOdberatele, odMesice, odberateleKVyberu, popisMesice, prehledOdberatele, vycet, litryOdberatelePoDnech, prvniDenObjednavek } from './statistikaOdberatele';
 
 const obaly = new Map([
   ['k50', { id: 'k50', label: 'KEG 50l', kind: 'keg', volume_l: 50 }],
@@ -178,5 +178,26 @@ describe('odMesice a vycet (věty pod grafem)', () => {
     expect(vycet(['úterý'])).toBe('úterý');
     expect(vycet(['úterý', 'pátek'])).toBe('úterý a pátek');
     expect(vycet(['úterý', 'pátek', 'neděle'])).toBe('úterý, pátek a neděle');
+  });
+});
+
+describe('porovnání let u odběratele', () => {
+  const obaly = new Map([['k50', { id: 'k50', label: '50l', kind: 'keg', volume_l: 50 }]]);
+  const orders = [
+    { id: 'a', place_name: 'Maneo', delivery_date: '2025-03-03', order_date: '2025-03-01', status: 'nova' },
+    { id: 'b', place_name: 'Maneo', delivery_date: null, order_date: '2025-04-04', status: 'nova' }, // bez závozu = den objednávky
+    { id: 'c', place_name: 'Maneo', delivery_date: '2024-10-01', order_date: '2024-09-30', status: 'storno' }, // zrušená se nepočítá
+    { id: 'd', place_name: 'Lokálka', delivery_date: '2025-02-02', order_date: '2025-02-01', status: 'nova' },
+  ];
+  const polozky = [
+    { order_id: 'a', package_id: 'k50', quantity: 2 }, { order_id: 'b', package_id: 'k50', quantity: 1 },
+    { order_id: 'c', package_id: 'k50', quantity: 9 }, { order_id: 'd', package_id: 'k50', quantity: 4 },
+  ];
+  it('litry po dnech jen pro odběratele, bez storna, den závozu nebo objednávky', () => {
+    expect(litryOdberatelePoDnech('Maneo', orders, polozky, obaly as never)).toEqual(new Map([['2025-03-03', 100], ['2025-04-04', 50]]));
+  });
+  it('odkdy jsou objednávky: první den bez storna, ze všech odběratelů', () => {
+    expect(prvniDenObjednavek(orders)).toBe('2025-02-02');
+    expect(prvniDenObjednavek([])).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ const archiv = vi.hoisted(() => ({ radky: [] as RadekArchivuDb[], nacteni: 0 }))
 const props = vi.hoisted(() => ({
   vystav: null as null | Record<string, any>, piva: null as null | Record<string, any>, prodejna: null as null | Record<string, any>,
   odberatele: null as null | Record<string, any>,
+  trendy: null as null | Record<string, any>,
 }));
 const auth = vi.hoisted(() => ({ stav: {} as Record<string, unknown> }));
 
@@ -49,7 +50,7 @@ vi.mock('../components/StatistikaProdejny', () => ({ default: (p: Record<string,
 vi.mock('../components/StatistikaTrzby', () => ({ default: () => null }));
 vi.mock('../components/StatistikaTanku', () => ({ default: () => null }));
 vi.mock('../components/StatistikaMalychSudu', () => ({ default: () => null }));
-vi.mock('../components/StatistikaTrendy', () => ({ default: () => null }));
+vi.mock('../components/StatistikaTrendy', () => ({ default: (p: Record<string, any>) => { props.trendy = p; return null; } }));
 vi.mock('../components/StatistikaOdberatelu', () => ({ default: (p: Record<string, any>) => { props.odberatele = p; return <div data-testid="odberatele" />; } }));
 // Okno přiřazení: jen náhrada, která po „uložení" řekne, že se něco změnilo.
 vi.mock('../components/ArchivOdberateleOkno', () => ({
@@ -68,7 +69,7 @@ const r = (o: Partial<RadekArchivuDb>): RadekArchivuDb => ({
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
   vi.setSystemTime(new Date('2026-12-02T10:00:00+01:00'));
-  props.vystav = null; props.piva = null; props.prodejna = null; props.odberatele = null;
+  props.vystav = null; props.piva = null; props.prodejna = null; props.odberatele = null; props.trendy = null;
   auth.stav = {};
   archiv.nacteni = 0;
   tabulky.db_places = [];
@@ -115,6 +116,18 @@ describe('Statistika: starší data z tabulek', () => {
     // Aktivní piva napřed, neaktivní Summer Ale (má data v tabulce) a IPL z tabulky za nimi; Grep (limonáda jen v prodejně) ne.
     expect(p.piva.map((b: any) => b.id)).toEqual(['b12', 'bsa', 'archiv:IPL']);
     expect(screen.getByText(/Tady jen zápisy v appce \(od 1\. 7\. 2026\); starší tabulky z Disku jsou ve Výstavu výš\./)).toBeTruthy();
+    // 📅 Porovnání let pod grafem po měsících: sudy i lahve z tabulek + appky (3. 12. 2026).
+    expect(p.poMesicich.props.sudy.map((x: any) => x.entry_date)).toEqual(['2026-03-03', '2026-03-03', '2025-01-28', '2026-11-10']);
+    expect(p.poMesicich.props.lahve.map((x: any) => x.quantity)).toEqual([30]);
+    expect(p.poMesicich.props.sArchivem).toBe(true);
+  });
+
+  it('Žebříčky: „Piva letos proti loňsku" i se staršími daty z tabulek, odpisy dál jen z appky', async () => {
+    render(<History initialSubTab="stats" />);
+    await waitFor(() => expect(props.trendy?.sudyRoky?.length).toBe(4));
+    expect(props.trendy!.sudy.map((x: any) => x.entry_date)).toEqual(['2026-11-10']);
+    // Piva i obaly včetně těch z tabulek (IPL), ať má pivo z tabulky jméno.
+    expect(props.trendy!.piva.map((b: any) => b.id)).toContain('archiv:IPL');
   });
 
   it('Po pivech a Prodejna dostanou tabulky i appku dohromady; limonády zvlášť', async () => {
@@ -122,6 +135,7 @@ describe('Statistika: starší data z tabulek', () => {
     await waitFor(() => expect(props.piva?.sudy?.length).toBe(4));
     expect(props.piva!.sudy.map((x: any) => x.entry_date)).toEqual(['2026-03-03', '2026-03-03', '2025-01-28', '2026-11-10']);
     expect(props.piva!.lahve.map((x: any) => x.quantity)).toEqual([30]);
+    expect(props.piva!.sArchivem).toBe(true);
     unmount();
     render(<History initialSubTab="prodejna" />);
     await waitFor(() => expect(props.prodejna?.zapisy?.length).toBe(2));
