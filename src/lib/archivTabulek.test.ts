@@ -143,6 +143,30 @@ describe('prectiTabulku — objednávky a prodejna', () => {
     ['31.9', 'Maneo', 'Jantar', null, 1],
   ];
 
+  it('datum na každém řádku, odběratel jen u prvního řádku objednávky: prázdný patří k objednávce nad ním', () => {
+    const v = prectiTabulku([
+      ...hlavickaVydej('Výdej objednávky Whatsapp'),
+      [s('2025-01-07'), 'Lokálka', '12 Světlá', 10],
+      [s('2025-01-07'), null, '13 Hazy Bunny', null, 1], // stejné datum znovu = tatáž objednávka
+      [s('2025-01-07'), 'Kvelb', 'Desítka', null, 4],
+      [s('2025-01-07'), null, '12 Světlá', null, 1, null, null, null, null, 12],
+      [s('2025-01-13'), 'Radek', '12 Světlá', null, 15],
+      [s('2025-01-13'), null, 'Jantar', 8],
+      [s('2025-01-14'), null, 'Desítka', 1], // jiný den bez odběratele = neuvedený
+    ]);
+    expect(v.radky.map((r) => [r.radek, r.den, r.odberatelText, r.pivo, r.objemL])).toEqual([
+      [19, '2025-01-07', 'Lokálka', '12° Světlá', 50],
+      [20, '2025-01-07', 'Lokálka', '13 Hazy Bunny', 30],
+      [21, '2025-01-07', 'Kvelb', '10° Desítka', 30],
+      [22, '2025-01-07', 'Kvelb', '12° Světlá', 30],
+      [22, '2025-01-07', 'Kvelb', '12° Světlá', 1],
+      [23, '2025-01-13', 'Radek', '12° Světlá', 30],
+      [24, '2025-01-13', 'Radek', 'Jantar', 50],
+      [25, '2025-01-14', null, '10° Desítka', 50],
+    ]);
+    expect(v.sporne).toEqual([]);
+  });
+
   it('odběratel výš platí pro řádky bez data i bez odběratele; nový den bez odběratele = neuvedený', () => {
     const v = prectiTabulku(tabulka());
     expect(v.radky.map((r) => [r.radek, r.den, r.odberatelText, r.pivo, r.druhObalu, r.objemL, r.kusu])).toEqual([

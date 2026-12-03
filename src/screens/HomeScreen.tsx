@@ -1116,7 +1116,7 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
   // Sklepa a hned zpátky.
   // Od 28. 9. 2026 VŠECHNY tanky, i prázdné („dlaždici sklep udělej tak, aby
   // šly vidět všechny tanky") — Spilka nejdřív, pak Tanky podle čísla.
-  const [tankyNaPlochu, setTankyNaPlochu] = useState<{ id: string; label: string; pivo: string; barva: string | null; litry: number; vystav: number; staci: boolean; prazdny: boolean; faze: FazeTanku | null }[]>([]);
+  const [tankyNaPlochu, setTankyNaPlochu] = useState<{ id: string; label: string; pivo: string; barva: string | null; litry: number; kapacita: number; staci: boolean; prazdny: boolean; faze: FazeTanku | null }[]>([]);
   // Barvy piv z nastavení piv — přehledové dlaždice podle nich barví jednotlivá
   // piva, ať je na první pohled vidět rozdíl (28. 9. 2026). Klíč je id i jméno
   // (malými písmeny), protože řádky objednávek nesou jméno piva.

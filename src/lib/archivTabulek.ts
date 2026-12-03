@@ -7,7 +7,9 @@
 //
 // Pravidla, která majitel 2. 12. 2026 schválil:
 //  • Prázdné datum = platí datum nad ním. U objednávek a prodejny totéž
-//    odběratel (řádek bez data i bez odběratele patří k objednávce nad ním).
+//    odběratel: prázdný patří k objednávce nad ním — i když je na řádku
+//    znovu napsané stejné datum (část tabulky má datum na každém řádku,
+//    odběratele jen u prvního). Nový jiný den bez odběratele = neuvedený.
 //  • Z tabulek jen do 30. 6. 2026 — od 1. 7. 2026 jsou data v appce.
 //  • Tabulka se bere, jak je napsaná. Sporná místa (datum jako text,
 //    překlep v roce, dlouhá mezera v datech, pivo jen v poznámce…) appka jen
@@ -353,6 +355,7 @@ export function prectiTabulku(
 
     // 1) Datum (a s novým datem případně odběratel).
     const bunka = r[tvar.sloupecData];
+    const predchoziDen: string | null = datum;
     let noveDatum = false;
     if (typeof bunka === 'number' && bunka > 20000) {
       const iso = serialNaIso(bunka, volby.system1904);
@@ -382,7 +385,9 @@ export function prectiTabulku(
     if (sOdberatelem && tvar.sloupecOdberatele !== null) {
       const o = textBunky(r[tvar.sloupecOdberatele]);
       if (o) odberatel = o;
-      else if (noveDatum) odberatel = null; // nový den bez odběratele = neuvedený
+      // Jiný den bez odběratele = neuvedený. Stejné datum napsané znovu na dalším řádku
+      // (část tabulky ho opakuje na každém řádku) je pořád tatáž objednávka.
+      else if (noveDatum && datum !== predchoziDen) odberatel = null;
     }
 
     // 2) Kusy.

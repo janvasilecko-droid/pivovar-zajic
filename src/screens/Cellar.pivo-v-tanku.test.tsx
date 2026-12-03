@@ -117,6 +117,18 @@ describe('Sklep — pivo v tanku', () => {
     expect(within(t8).getByTestId('pivo-v-tanku').style.backgroundColor).toBe('rgb(245, 158, 11)');
   });
 
+  // Majitel 3. 12. 2026: „U stavu tanku vždycky ukazuj procenta z 75 hl, což je kapacita tanku."
+  it('stav náplně je v procentech z kapacity tanku (75 hl), ne z výstavu várky', async () => {
+    await otevri();
+    const t7 = kartaTanku('Tank 7'); // 1 900 l ze 7 500 l = 25 % (z výstavu 3 700 l by to bylo 51 %)
+    expect(within(t7).getByText('Stav náplně:').parentElement!.textContent).toContain('25 %');
+    expect(within(t7).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('25');
+    expect(within(t7).getByText(/^Výstav 37\.0 hl$/)).toBeTruthy();
+    expect(within(t7).queryByText(/= 100 %/)).toBeNull();
+    const t8 = kartaTanku('Tank 8'); // 4 200 l ze 7 500 l = 56 %
+    expect(within(t8).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('56');
+  });
+
   it('jméno piva už není podruhé v drobném textu pod plaketou; zbývá objem a „Změnit pivo"', async () => {
     await otevri();
     const t8 = kartaTanku('Tank 8');

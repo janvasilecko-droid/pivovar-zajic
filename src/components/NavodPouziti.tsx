@@ -342,7 +342,7 @@ const ODDILY: Oddil[] = [
       },
       {
         co: 'Přehled na úvodní stránce',
-        jak: 'Úplně nahoře na ploše jsou ležácké tanky 1–8 (pivo v barvě z nastavení piv, hl a pruh plnosti) — klepnutí otevře Sklep. Pod nimi okno „Co stočit" — po otevření je sbalené na jeden řádek s počty, klepnutím se rozbalí. Ukazuje celý týden; klepnutý den si pamatuje, dokud nevybereš jiný, a den dalšího závozu je šedý s autíčkem. Objednávka zadaná aspoň týden předem (třeba „Na 18. 12.“ z konce listopadu) se v týdnu, kdy se vozí, ukáže žlutým upozorněním „Předem objednané“ hned pod nadpisem okna — vidět je i při sbaleném okně, „Rozumím“ ho do konce týdne schová. V pondělí ráno na to přijde i upozornění na telefon (kdo má zapnutá upozornění). Přehled nakládky — okno Nakládka závoz (tabulka jako Co stočit: řádek = pivo, sloupce = obaly, kusy na nejbližší závoz; klepnutím na nadpis se sbalí) — si dáš na plochu zaškrtnutím „Přehled na plochu" v Rozvozu (vedle „Skrýt zavezené"), nebo přes úpravu plochy → Přidat dlaždici. Rozmístění dlaždic, jak ho máš poskládané, se tím nemění (dokud je okno na ploše, kreslí se dlaždice pod ním bez mezer). Odškrtnutím téhož pole okno z plochy zmizí — appka se napřed zeptá, ať se to nestane omylem. Tlačítko „Otevřít rozvoz“ otevře Rozvoz rovnou na „Co naložit do auta" pro ten den.',
+        jak: 'Úplně nahoře na ploše jsou ležácké tanky 1–8 (pivo v barvě z nastavení piv, hl a pruh plnosti s procenty z kapacity tanku — 75 hl = 100 %) — klepnutí otevře Sklep. Pod nimi okno „Co stočit" — po otevření je sbalené na jeden řádek s počty, klepnutím se rozbalí. Ukazuje celý týden; klepnutý den si pamatuje, dokud nevybereš jiný, a den dalšího závozu je šedý s autíčkem. Objednávka zadaná aspoň týden předem (třeba „Na 18. 12.“ z konce listopadu) se v týdnu, kdy se vozí, ukáže žlutým upozorněním „Předem objednané“ hned pod nadpisem okna — vidět je i při sbaleném okně, „Rozumím“ ho do konce týdne schová. V pondělí ráno na to přijde i upozornění na telefon (kdo má zapnutá upozornění). Přehled nakládky — okno Nakládka závoz (tabulka jako Co stočit: řádek = pivo, sloupce = obaly, kusy na nejbližší závoz; klepnutím na nadpis se sbalí) — si dáš na plochu zaškrtnutím „Přehled na plochu" v Rozvozu (vedle „Skrýt zavezené"), nebo přes úpravu plochy → Přidat dlaždici. Rozmístění dlaždic, jak ho máš poskládané, se tím nemění (dokud je okno na ploše, kreslí se dlaždice pod ním bez mezer). Odškrtnutím téhož pole okno z plochy zmizí — appka se napřed zeptá, ať se to nestane omylem. Tlačítko „Otevřít rozvoz“ otevře Rozvoz rovnou na „Co naložit do auta" pro ten den.',
       },
       {
         co: 'Malé sudy',
@@ -505,7 +505,7 @@ const ODDILY: Oddil[] = [
       },
       {
         co: 'Sklep a tanky',
-        jak: 'Kvasné tanky na spilce a ležácké tanky, průběh kvašení a varné listy. U tanku je vidět, na kolik sudů zbývající objem vyjde.',
+        jak: 'Kvasné tanky na spilce a ležácké tanky, průběh kvašení a varné listy. U tanku je vidět, na kolik sudů zbývající objem vyjde. Stav náplně je vždy v procentech z kapacity tanku (ležácký tank 75 hl, spilka 80 hl); výstav várky je údaj vedle a v obrázku tanku ho ukazuje čárkovaná čára.',
       },
       {
         co: 'Sklep → Opravit objem (výtrata)',
