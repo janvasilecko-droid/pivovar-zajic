@@ -6,8 +6,8 @@ import type { FazeTanku } from '../lib/fazeTanku';
 
 describe('PrehledTankuPlocha', () => {
   const tanky = [
-    { id: 't1', label: 'Tank 1', pivo: '12° Světlá', barva: '#f4c430', litry: 3750, vystav: 7500, prazdny: false },
-    { id: 't2', label: 'C7', pivo: '', barva: null, litry: 0, vystav: 7500, prazdny: true },
+    { id: 't1', label: 'Tank 1', pivo: '12° Světlá', barva: '#f4c430', litry: 3750, kapacita: 7500, prazdny: false },
+    { id: 't2', label: 'C7', pivo: '', barva: null, litry: 0, kapacita: 7500, prazdny: true },
   ];
 
   it('ukáže číslo tanku, hl a pivo; klepnutí na C7 předá jeho id', () => {
@@ -21,19 +21,26 @@ describe('PrehledTankuPlocha', () => {
     expect(onOtevrit).toHaveBeenCalledWith('t2');
   });
 
-  it('pruh ukazuje, kolik zbývá z výstavu (100 % = počáteční objem), ne z celého tanku', () => {
+  // Majitel 3. 12. 2026: „U stavu tanku vždycky ukazuj procenta z 75 hl, což je kapacita tanku."
+  it('pruh i číslo ukazují procenta z kapacity tanku (75 hl), ne z výstavu várky', () => {
     const { container } = render(<PrehledTankuPlocha
-      tanky={[{ id: 't2', label: 'Tank 2', pivo: '12 Hazy Bunny', barva: null, litry: 2855, vystav: 3700, prazdny: false }]}
+      tanky={[
+        { id: 't3', label: 'Tank 3', pivo: 'Osma', barva: null, litry: 1550, kapacita: 7500, prazdny: false },
+        { id: 't5', label: 'Tank 5', pivo: '12° Světlá', barva: null, litry: 7500, kapacita: 7500, prazdny: false },
+        { id: 't9', label: 'Tank 9', pivo: 'Jantar', barva: null, litry: 60, kapacita: 7500, prazdny: false },
+      ]}
       onOtevrit={() => {}}
     />);
-    const pruh = container.querySelector('.h-2 > div') as HTMLElement;
-    expect(pruh.style.width).toBe('77%');
+    const pruhy = [...container.querySelectorAll('.h-2 > div')] as HTMLElement[];
+    expect(pruhy.map((p) => p.style.width)).toEqual(['21%', '100%', '2%']);
+    // Číslo je skutečné (1 %), pruh aspoň 2 %, ať je dojezd vidět.
+    expect(screen.getAllByTestId('procenta-tanku').map((s) => s.textContent)).toEqual(['21 %', '100 %', '1 %']);
   });
 
   // 18. 11. 2026: „ať se ukáže, že je tank uzavřený, prázdný, po oplachu, vysanitovaný."
   it('tank bez piva ukáže, v jaké je fázi: uzavřený, po oplachu, po louhu, vysanitovaný, jinak prázdný', () => {
     const t = (id: string, label: string, faze: FazeTanku | null, extra: object = {}) =>
-      ({ id, label, pivo: '', barva: null, litry: 0, vystav: 7500, prazdny: true, faze, ...extra });
+      ({ id, label, pivo: '', barva: null, litry: 0, kapacita: 7500, prazdny: true, faze, ...extra });
     const { container } = render(<PrehledTankuPlocha
       tanky={[
         t('t2', 'Tank 2', 'uzavreny'),
@@ -57,12 +64,13 @@ describe('PrehledTankuPlocha', () => {
 
   it('tank v sanitaci s nezapsaným zbytkem litrů ukáže fázi, ne pivo a pruh', () => {
     const { container } = render(<PrehledTankuPlocha
-      tanky={[{ id: 't7', label: 'Tank 7', pivo: '12° Světlá', barva: '#f4c430', litry: 600, vystav: 7500, prazdny: false, faze: 'po_louhu' }]}
+      tanky={[{ id: 't7', label: 'Tank 7', pivo: '12° Světlá', barva: '#f4c430', litry: 600, kapacita: 7500, prazdny: false, faze: 'po_louhu' }]}
       onOtevrit={() => {}}
     />);
     expect(screen.getByText('po louhu')).toBeTruthy();
     expect(screen.queryByText('12° Světlá')).toBeNull();
     expect((container.querySelector('.h-2 > div') as HTMLElement).style.width).toBe('0%');
+    expect(screen.queryByTestId('procenta-tanku')).toBeNull();
   });
 
   it('bez tanků nic nevykreslí', () => {

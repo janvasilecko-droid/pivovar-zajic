@@ -6,7 +6,7 @@ import { kapacitaTanku } from './tankPlnost';
 
 export type RadekTankuNaPlose = {
   id: string; label: string; pivo: string; barva: string | null;
-  litry: number; vystav: number; staci: boolean; prazdny: boolean; faze: FazeTanku | null;
+  litry: number; kapacita: number; staci: boolean; prazdny: boolean; faze: FazeTanku | null;
 };
 
 type TankZDb = {
@@ -45,9 +45,9 @@ export function sestavTankyNaPlochu(vstup: { tanky: TankZDb[]; piva: PivoZDb[]; 
         pivo: jmenoPiva.get(beerId) ?? '',
         barva: barvy.get(beerId) ?? null,
         litry,
-        // Pruh = kolik zbývá z VÝSTAVU (počáteční objem = 100 %), ne z celého
-        // tanku (30. 10. 2026, viz Cellar.tsx). Bez zapsaného výstavu z nominálu nádoby.
-        vystav: Number(t.initial_volume_l) > 0 ? Number(t.initial_volume_l) : kapacitaTanku(String(t.label ?? '')),
+        // Pruh a procenta = z kapacity nádoby (majitel 3. 12. 2026: „vždycky ukazuj
+        // procenta z 75 hl, což je kapacita tanku"), ne z výstavu várky.
+        kapacita: kapacitaTanku(String(t.label ?? '')),
         // Tank, ze kterého se právě stáčí — označí se.
         staci: !!t.kegging_active,
         faze: fazeTanku(t, posledniSanitace.get(String(t.id))),

@@ -164,9 +164,18 @@
   řádku a majitel ho opraví v tabulce a nahraje znovu.
 - Pravidla čtení (piva, data, sporná místa) měň jen s **přehráním na skutečných tabulkách** u sebe (starý × nový kód
   vedle sebe, nic neukládat ani necommitovat). 2. 12. sedělo s ručním rozborem roků i sporných míst.
+- Odběratel: prázdná buňka patří k objednávce nad ním, i když je na řádku znovu napsané stejné datum (část tabulky
+  objednávek má datum na každém řádku, odběratele jen u prvního). Opraveno 3. 12. 2026 — dřív se u 468 řádků (283 hl)
+  jméno zahodilo; tabulku objednávek nahranou před opravou je potřeba nahrát znovu.
 - **Když majitel hlásí, že čísla ze starších tabulek nesedí:** podívej se do `archiv_tabulek_nahrani` (zdroj, soubor,
   počet řádků, `souhrn` s litry, měsíci a počtem sporných míst, kdo a kdy nahrál) — nehádat. Sporná místa ukáže okno
   nahrání po vybrání téhož souboru.
+
+## Procenta tanku
+- Majitel 3. 12. 2026: „U stavu tanku vždycky ukazuj procenta z 75 hl, což je kapacita tanku." Stav náplně (Plocha —
+  `PrehledTankuPlocha.tsx`, Sklep — `Cellar.tsx`, `UkazatelPlnosti`) je vždy z kapacity nádoby (`kapacitaTanku` v
+  `src/lib/tankPlnost.ts`: ležácký tank 7 500 l, spilka 8 000 l). 30. 10.–2. 12. se počítal z výstavu várky — neměnit zpět
+  bez majitele. Z výstavu zůstává jen „% vystočeno" a výtrata (to jsou údaje o várce, ne o tanku).
 
 ## Ruční oprava objemu tanku (výtrata)
 - Majitel 2. 12. 2026: „U sklepa dej možnost ručně opravit objem. Ty pak z toho můžeš počítat výtraty." Ve Sklepě je

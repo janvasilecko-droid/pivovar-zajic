@@ -49,15 +49,16 @@ describe('sestavTankyNaPlochu', () => {
     expect(jeden('Tank 5').prazdny).toBe(true);
   });
 
-  it('tank s pivem má pivo, barvu, litry a výstav a žádnou fázi; stáčející se je označený', () => {
+  it('tank s pivem má pivo, barvu, litry a kapacitu a žádnou fázi; stáčející se je označený', () => {
     const t8 = jeden('Tank 8');
-    expect(t8).toMatchObject({ pivo: '12° Světlá', barva: '#f4c430', litry: 4750, vystav: 6000, staci: true, prazdny: false, faze: null });
-    expect(jeden('Tank 10')).toMatchObject({ pivo: '12° Tmavá', vystav: 7500, faze: null, staci: false });
+    expect(t8).toMatchObject({ pivo: '12° Světlá', barva: '#f4c430', litry: 4750, kapacita: 7500, staci: true, prazdny: false, faze: null });
+    expect(jeden('Tank 10')).toMatchObject({ pivo: '12° Tmavá', kapacita: 7500, faze: null, staci: false });
   });
 
-  it('bez zapsaného výstavu se bere nominál nádoby', () => {
-    expect(jeden('Tank 10').vystav).toBeGreaterThan(0);
-    expect(jeden('Tank 7').vystav).toBeGreaterThan(0);
+  // Majitel 3. 12. 2026: „vždycky ukazuj procenta z 75 hl, což je kapacita tanku" — ne z výstavu (Tank 8 má výstav 6 000 l).
+  it('100 % = kapacita nádoby (75 hl), i když je výstav várky menší', () => {
+    expect(jeden('Tank 8').kapacita).toBe(7500);
+    expect(jeden('Tank 7').kapacita).toBe(7500);
   });
 
   it('bez deníku (chyba čtení) zůstane prázdný tank prázdný a nic nespadne', () => {

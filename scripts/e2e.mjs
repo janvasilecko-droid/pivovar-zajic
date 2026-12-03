@@ -691,6 +691,14 @@ try {
     const orizle = await tanky.evaluate(() => [...document.querySelectorAll('[data-faze-tanku]')]
       .filter((el) => el.scrollWidth > el.clientWidth + 0.5).map((el) => el.textContent));
     overit(orizle.length === 0, `${sirka} px: štítky fáze tanku se vejdou celé${orizle.length ? ` — oříznuté: ${[...new Set(orizle)].join(', ')}` : ''}`);
+    // Procenta z kapacity tanku (3. 12. 2026) vedle pruhu: celá a pruh pořád vidět.
+    const procenta = await tanky.evaluate(() => [...document.querySelectorAll('[data-testid="procenta-tanku"]')].map((el) => {
+      const dlazdice = el.closest('button').getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      return { text: el.textContent, venku: r.right > dlazdice.right + 0.5 || el.scrollWidth > el.clientWidth + 0.5, pruh: el.previousElementSibling.getBoundingClientRect().width };
+    }));
+    overit(procenta.length > 0 && procenta.every((p) => !p.venku), `${sirka} px: procenta tanků se vejdou celá (${procenta.map((p) => p.text).join(', ')})`);
+    overit(procenta.every((p) => p.pruh >= 30), `${sirka} px: pruh plnosti vedle procent zůstane vidět (nejužší ${Math.round(Math.min(...procenta.map((p) => p.pruh)))} px)`);
     const sirkaStranky = await tanky.evaluate(() => ({ doc: document.documentElement.scrollWidth, okno: window.innerWidth }));
     overit(sirkaStranky.doc <= sirkaStranky.okno + 1, `${sirka} px: tanky se nerolují do stran (${sirkaStranky.doc} ≤ ${sirkaStranky.okno})`);
     overit(chybyTanky.length === 0, `${sirka} px: tanky nevyhodily chybu${chybyTanky.length ? ': ' + chybyTanky[0] : ''}`);

@@ -682,15 +682,13 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
                 : Math.max(initialVol, 0);
               // Tank bez piva (prázdný nebo ve fázi sanitace) — pruh plnosti se nekreslí
               const isEmpty = t.status === 'empty' || t.status === 'sanitizing' || t.status === 'rinsing' || t.status === 'cleaning';
-              // Procenta náplně z VÝSTAVU (počáteční objem várky = 100 %), ne
-              // z celého tanku. 30. 10. 2026: „když tam bude mít jen 3 700 l…
-              // nepočítej procenta z celýho tanku, ale 100 % je 3 700, jen
-              // zobraz, kolik objemu na obrázku je 3 700 z plného tanku."
-              // (Mění zadání z 6. 10. „počítej vždy procenta z 7 500 l".)
-              // Obrázek tanku dál kreslí skutečnou výšku hladiny v nádobě
-              // (7 500 l, spilka 8 000 l) a čárou ukáže, kde je výstav.
+              // Procenta náplně z KAPACITY NÁDOBY (ležácký tank 7 500 l, spilka
+              // 8 000 l). Majitel 3. 12. 2026: „U stavu tanku vždycky ukazuj
+              // procenta z 75 hl, což je kapacita tanku." (30. 10.–2. 12. se
+              // počítala z výstavu várky.) Obrázek tanku kreslí skutečnou výšku
+              // hladiny v nádobě a čárou ukáže, kde byl výstav.
               const kapacitaNadoby = kapacitaTanku(t.label);
-              const naplnPct = isEmpty ? 0 : plnostTanku(remaining, initialVol).procent;
+              const naplnPct = isEmpty ? 0 : plnostTanku(remaining, kapacitaNadoby).procent;
               const vystavPctNadoby = Math.round(Math.min(1, Math.max(0, initialVol / kapacitaNadoby)) * 100);
               const sizeKeys = Object.keys(s.bySize).map(Number).sort((a, b) => b - a);
               const isLow = t.status === 'active' && remaining > 0 && remaining < LOW_VOLUME_THRESHOLD;
@@ -821,7 +819,7 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
                       v hlavě. Kreslí se jen u tanku, ve kterém něco je: u
                       prázdného nebo sanitovaného by prázdný pruh nic neřekl. */}
                   {!isEmpty && t.capacity_l > 0 && (
-                    <UkazatelPlnosti zbyvaLitru={remaining} kapacitaLitru={initialVol > 0 ? initialVol : Number(t.capacity_l)} />
+                    <UkazatelPlnosti zbyvaLitru={remaining} kapacitaLitru={kapacitaNadoby} />
                   )}
 
                   {t.started_at && (
@@ -908,7 +906,7 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
                           );
                         })()}
 
-                        {/* Čára výstavu — kam sahala várka na začátku (= 100 %). */}
+                        {/* Čára výstavu — kam sahala várka na začátku. */}
                         {!isEmpty && initialVol > 0 && (
                           <line
                             data-testid="cara-vystavu"
@@ -953,7 +951,7 @@ export default function CellarScreen({ setPage, initialSubTab }: { setPage?: (p:
                         />
                       </div>
                       <div className="flex items-center justify-between text-udaj text-neutral-300 font-medium pt-0.5">
-                        <span>Výstav {t.current_beer_name ? `${(initialVol / 100).toFixed(1)} hl = 100 %` : `z ${t.capacity_l.toLocaleString('cs-CZ')} l`}</span>
+                        <span>{t.current_beer_name ? `Výstav ${(initialVol / 100).toFixed(1)} hl` : `Kapacita ${(kapacitaNadoby / 100).toFixed(0)} hl`}</span>
                         {t.current_beer_name && initialVol > 0 && (
                           <span className="text-neutral-400">{`${vystavPctNadoby} % tanku (${(kapacitaNadoby / 100).toFixed(0)} hl)`}</span>
                         )}

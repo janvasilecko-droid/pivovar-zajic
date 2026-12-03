@@ -4,8 +4,9 @@
 // normálně bílé pozadí, ten ukazatel naplněnosti udělej horizontálně."
 //
 // U každého tanku: číslo, hl, pivo (v barvě z nastavení piv, ať je rozdíl
-// mezi pivy vidět na první pohled) a vodorovný pruh plnosti v barvě piva —
-// kolik zbývá z výstavu várky (výstav = 100 %).
+// mezi pivy vidět na první pohled) a vodorovný pruh plnosti v barvě piva
+// s procenty z kapacity tanku (majitel 3. 12. 2026: „U stavu tanku vždycky
+// ukazuj procenta z 75 hl, což je kapacita tanku").
 // Klepnutí na jeden tank otevře Sklep rovnou na detailu toho tanku.
 import { beerBg, beerText } from '../lib/supabase';
 import { POPIS_FAZE, type FazeTanku } from '../lib/fazeTanku';
@@ -16,8 +17,8 @@ export type TankNaPlose = {
   pivo: string;
   barva: string | null;
   litry: number;
-  /** Výstav várky v litrech = 100 % pruhu (30. 10. 2026: procenta z výstavu, ne z celého tanku). */
-  vystav: number;
+  /** Kapacita nádoby v litrech = 100 % (ležácký tank 7 500 l, lib/tankPlnost.ts). */
+  kapacita: number;
   prazdny: boolean;
   /**
    * Tank bez piva v sanitaci: uzavřený → po oplachu → po louhu → vysanitovaný
@@ -43,7 +44,10 @@ export function PrehledTankuPlocha({ tanky, onOtevrit }: { tanky: TankNaPlose[];
       <div className="grid grid-cols-4 gap-x-1.5 gap-y-2 p-2 select-none">
         {tanky.map((t) => {
           const faze = t.faze ?? null;
-          const pct = t.prazdny || faze || !(t.vystav > 0) ? 0 : Math.min(100, Math.max(2, Math.round((t.litry / t.vystav) * 100)));
+          const sPivem = !t.prazdny && !faze && t.kapacita > 0 && t.litry > 0;
+          const procent = sPivem ? Math.min(100, Math.round((t.litry / t.kapacita) * 100)) : 0;
+          // Pruh aspoň 2 %, ať je i dojezd vidět; číslo vedle je skutečné.
+          const pct = sPivem ? Math.max(2, procent) : 0;
           const pivo = { beer_color: t.barva };
           const pismoPiva = beerText(pivo);
           // Pivo bez nastavené barvy by mělo pruh šedý na šedém — dostane jantarovou.
@@ -59,7 +63,7 @@ export function PrehledTankuPlocha({ tanky, onOtevrit }: { tanky: TankNaPlose[];
             >
               <div className="flex items-baseline justify-between gap-1 text-xs font-black text-neutral-900 leading-none">
                 <span>{kratce(t.label)}</span>
-                <span className="tabular-nums">{t.prazdny || !(t.litry > 0) ? '—' : `${(t.litry / 100).toFixed(t.litry < 1000 ? 1 : 0)} hl`}</span>
+                <span className="tabular-nums">{t.prazdny || !(t.litry > 0) ? '—' : `${(t.litry / 100).toFixed(t.litry < 1000 ? 1 : 0).replace('.', ',')} hl`}</span>
               </div>
               {faze ? (
                 <div
@@ -78,9 +82,14 @@ export function PrehledTankuPlocha({ tanky, onOtevrit }: { tanky: TankNaPlose[];
                   {t.pivo || '—'}
                 </div>
               )}
-              {/* Vodorovný pruh plnosti v barvě piva. */}
-              <div className="h-2 w-full rounded-full bg-neutral-200 overflow-hidden">
-                <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: barvaPruhu }} />
+              {/* Vodorovný pruh plnosti v barvě piva a procenta z kapacity tanku. */}
+              <div className="flex items-center gap-1">
+                <div className="h-2 flex-1 min-w-0 rounded-full bg-neutral-200 overflow-hidden">
+                  <div className="h-full rounded-full" style={{ width: `${pct}%`, backgroundColor: barvaPruhu }} />
+                </div>
+                {sPivem && (
+                  <span className="text-udaj font-bold tabular-nums text-neutral-600 leading-none" data-testid="procenta-tanku">{procent} %</span>
+                )}
               </div>
             </button>
           );

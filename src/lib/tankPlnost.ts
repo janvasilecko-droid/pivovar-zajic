@@ -56,11 +56,12 @@ export function popisPlnosti(p: Plnost): string {
  * Nominál nádoby: ležácký tank 7 500 l, spilka 8 000 l — bez ohledu na
  * kapacitu zapsanou u tanku (6. 10. 2026: „u tanků jsem to zadal…").
  *
- * PROCENTA náplně se od 30. 10. 2026 počítají z VÝSTAVU (počáteční objem
- * várky = 100 %): „nepočítej procenta z celýho tanku, ale 100 % je 3 700,
- * jen zobraz, kolik objemu na obrázku je 3 700 z plného tanku." Nominál
- * zůstává pro obrázek tanku (skutečná výška hladiny) a jako náhrada, když
- * výstav zapsaný není.
+ * PROCENTA náplně se počítají z KAPACITY NÁDOBY: majitel 3. 12. 2026
+ * „U stavu tanku vždycky ukazuj procenta z 75 hl, což je kapacita tanku".
+ * (30. 10.–2. 12. 2026 se počítala z výstavu várky; 3. 12. vráceno zpět
+ * na kapacitu — jako 6. 10. „počítej vždy procenta z 7 500 l".) Výstav
+ * zůstává jako údaj (čára v obrázku tanku, „Výstav 37,0 hl") a pro
+ * „% vystočeno" a výtratu, které jsou z várky.
  */
 export const KAPACITA_LEZACKY_L = 7500;
 export const KAPACITA_SPILKA_L = 8000;
