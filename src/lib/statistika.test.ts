@@ -1,12 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  pondeliTydne, posunMesicu, rozsahObdobi, predchoziRozsah,
-  litryVRozsahu, litryPoMesicich, litryPoTydnech,
-  podilPodlePiva, podilPodleObalu, podleOdberatelu, zmenaProcent, formatHl,
-  prumernaPotrebaKegu, denObdobi, popisRozsahu,
-  obalyVCislech, pivaVCislech, litryPoObdobiAObalech, obalyVDatech,
-  kdoPrestalObjednavat, rozpocetSudu, pondeliTydne as pondeli, odberatelPoMesicich,
-  type Obal, type VyrobniRadek,
+  pondeliTydne, posunMesicu, rozsahObdobi, predchoziRozsah, litryVRozsahu, litryPoMesicich, litryPoTydnech, podilPodlePiva, podilPodleObalu, podleOdberatelu, zmenaProcent, formatHl, prumernaPotrebaKegu, denObdobi, popisRozsahu, obalyVCislech, pivaVCislech, litryPoObdobiAObalech, obalyVDatech, kdoPrestalObjednavat, rozpocetSudu, pondeliTydne as pondeli, odberatelPoMesicich, type Obal, type VyrobniRadek, stejneObdobiLoni,
 } from './statistika';
 
 const OBALY = new Map<string, Obal>([
@@ -683,5 +677,28 @@ describe('staceniAObjednavkyPoMesicich', () => {
       { mesic: '2026-08', stocenoL: 200, objednanoL: 0 },
       { mesic: '2026-09', stocenoL: 50, objednanoL: 200 },
     ]);
+  });
+});
+
+describe('stejneObdobiLoni — srovnání proti loňsku (3. 12. 2026)', () => {
+  it('běžící měsíc: týž měsíc loni do stejného dne; ukončený celý', () => {
+    expect(stejneObdobiLoni('mesic', '2026-12-03', '2026-12-03')).toEqual({ od: '2025-12-01', do: '2025-12-03' });
+    expect(stejneObdobiLoni('mesic', '2026-11-15', '2026-12-03')).toEqual({ od: '2025-11-01', do: '2025-11-30' });
+  });
+  it('únor přestupného roku: 29. → 28. loni', () => {
+    expect(stejneObdobiLoni('mesic', '2028-02-10', '2028-03-05')).toEqual({ od: '2027-02-01', do: '2027-02-28' });
+    expect(stejneObdobiLoni('rok', '2028-02-29', '2028-02-29')).toEqual({ od: '2027-01-01', do: '2027-02-28' });
+  });
+  it('rok: letos do dneška proti loňsku do téhož dne; minulý rok celý', () => {
+    expect(stejneObdobiLoni('rok', '2026-12-03', '2026-12-03')).toEqual({ od: '2025-01-01', do: '2025-12-03' });
+    expect(stejneObdobiLoni('rok', '2025-06-01', '2026-12-03')).toEqual({ od: '2024-01-01', do: '2024-12-31' });
+  });
+  it('týden: o 52 týdnů dřív, pondělí zůstane pondělím; běžící jen do stejného dne', () => {
+    // Čtvrtek 3. 12. 2026 → týden 30. 11.–6. 12.; o 364 dní dřív 1. 12. 2025 (pondělí) až čtvrtek 4. 12. 2025.
+    expect(stejneObdobiLoni('tyden', '2026-12-03', '2026-12-03')).toEqual({ od: '2025-12-01', do: '2025-12-04' });
+    expect(stejneObdobiLoni('tyden', '2026-11-20', '2026-12-03')).toEqual({ od: '2025-11-17', do: '2025-11-23' });
+  });
+  it('za celou dobu se nesrovnává', () => {
+    expect(stejneObdobiLoni('vse', '2026-12-03', '2026-12-03')).toBeNull();
   });
 });
