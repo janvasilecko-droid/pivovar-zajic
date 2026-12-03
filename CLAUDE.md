@@ -156,8 +156,8 @@
   `_dokonci` (migrace 20261231530000): nové nahrání tabulky nahradí předchozí až po dokončení, do té doby platí staré.
   Statistika: `src/lib/archivStatistiky.ts` (Výstav, Po pivech, Prodejna).
 - Pravidla jako v appce: výstav = Stáčení KEG + Řezání, lahve zvlášť (přestočené ze sudů), limonády nikdy do výstavu
-  ani piv (Prodejna je ukáže zvlášť). Objednávky z tabulek jen ve srovnání „stočeno × objednáno"; žebříček odběratelů
-  a rozpočet sudů jen z appky — jména odběratelů z tabulek ještě nejsou přiřazená k odběratelům v appce (další krok).
+  ani piv (Prodejna je ukáže zvlášť). Objednávky z tabulek jdou vždy do srovnání „stočeno × objednáno"; do žebříčku
+  odběratelů a do Statistika → Odběratelé jen s přiřazeným jménem (viz „Odběratelé z tabulek" níž); rozpočet sudů jen z appky.
   Archiv má jen dny do 30. 6. 2026, appka od 1. 7.; nepřekrývají se, nic se neodečítá.
 - **Obsah tabulek (čísla, jména, řádky) nesmí do gitu, testů, logů ani PR** — repo je veřejné; testy jen na vymyšlených
   tabulkách. Data v tabulkách ani v archivu se neopravují (pravidlo „Data neopravuj"): sporné místo ukáže okno s číslem
