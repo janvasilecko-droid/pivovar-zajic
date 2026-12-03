@@ -41,7 +41,7 @@ import {
 import { RADA_SVETLA } from '../lib/barvyGrafu';
 import { nactiJson, ulozJson } from '../lib/uloziste';
 import { popisDatumu, popisDneVRoce, prvniDen } from '../lib/porovnaniLet';
-import { prvniDenObjednavek } from '../lib/statistikaOdberatele';
+import { odMesice, prvniDenObjednavek } from '../lib/statistikaOdberatele';
 import { normJmena } from '../lib/archivOdberatele';
 import {
   OKNO_TRENDU_MESICE, SLOVA_MESICE, SLOVA_TYDNY, popisTrendu, radaProTrend, trendRady,
@@ -191,6 +191,10 @@ const VOLBY_OBDOBI = [
 
 /** Zapamatovaná volba „Srovnat: s minulým / s loňskem" u týdne a měsíce (3. 12. 2026). */
 const LS_SROVNANI = 'statistika.vystav.srovnani';
+/** Zapamatovaný rozsah karty „Stočeno vs. objednáno" (6 měsíců / rok / vše). */
+const LS_ROZSAH_SROVNANI = 'statistika.vystav.staceniRozsah';
+type RozsahSrovnani = '6' | '12' | 'vse';
+const VOLBY_ROZSAHU_SROVNANI = [['6', '6 měsíců'], ['12', 'Rok'], ['vse', 'Vše']] as const satisfies readonly (readonly [RozsahSrovnani, string])[];
 
 const POPIS_PREDCHOZI: Record<Obdobi, string> = {
   tyden: 'minulý týden', mesic: 'minulý měsíc', rok: 'loni', vse: '',
@@ -503,10 +507,31 @@ export default function StatistikaVystav({
   const objednavkySrovnani = useMemo(() => (archiv?.orders.length ? [...archiv.orders, ...orders] : orders), [archiv, orders]);
   const polozkySrovnani = useMemo(() => (archiv?.orderItems.length ? [...archiv.orderItems, ...orderItems] : orderItems), [archiv, orderItems]);
   const [posunSrovnani, setPosunSrovnani] = useState(0);
-  const staceniVsObjednavky = useMemo(
-    () => staceniAObjednavkyPoMesicich(vyroba, objednavkySrovnani, polozkySrovnani, mapaObalu, posunMesicu(dnes.slice(0, 7), posunSrovnani), 6),
-    [vyroba, objednavkySrovnani, polozkySrovnani, mapaObalu, dnes, posunSrovnani],
-  );
+  // Kolik měsíců karta „Stočeno vs. objednáno" ukazuje. Majitel 3. 12. 2026 viděl jen
+  // červenec–prosinec a myslel si, že se objednávky z Excelu nenačetly — starší měsíce byly
+  // jen za šipkou. „Vše" ukáže celou dobu od prvního zápisu (tabulky z Disku od listopadu 2024).
+  const [rozsahSrovnani, setRozsahSrovnani] = useState<RozsahSrovnani>(() => {
+    const v = nactiJson<string>(LS_ROZSAH_SROVNANI, '6');
+    return v === '12' || v === 'vse' ? v : '6';
+  });
+  const zvolRozsahSrovnani = (r: RozsahSrovnani) => { setRozsahSrovnani(r); setPosunSrovnani(0); ulozJson(LS_ROZSAH_SROVNANI, r); };
+  // První měsíc, ve kterém je stočeno nebo objednáno (storno se nepočítá).
+  const prvniMesicSrovnani = useMemo(() => {
+    let min = '';
+    for (const r of vyroba) { const m = (r.entry_date ?? '').slice(0, 7); if (m && (min === '' || m < min)) min = m; }
+    const obj = prvniDenObjednavek(objednavkySrovnani);
+    if (obj && (min === '' || obj.slice(0, 7) < min)) min = obj.slice(0, 7);
+    return min;
+  }, [vyroba, objednavkySrovnani]);
+  const staceniVsObjednavky = useMemo(() => {
+    const tento = dnes.slice(0, 7);
+    if (rozsahSrovnani === 'vse') {
+      const od = prvniMesicSrovnani && prvniMesicSrovnani < tento ? prvniMesicSrovnani : tento;
+      const mesicu = (Number(tento.slice(0, 4)) - Number(od.slice(0, 4))) * 12 + Number(tento.slice(5, 7)) - Number(od.slice(5, 7)) + 1;
+      return staceniAObjednavkyPoMesicich(vyroba, objednavkySrovnani, polozkySrovnani, mapaObalu, tento, mesicu);
+    }
+    return staceniAObjednavkyPoMesicich(vyroba, objednavkySrovnani, polozkySrovnani, mapaObalu, posunMesicu(tento, posunSrovnani), Number(rozsahSrovnani));
+  }, [vyroba, objednavkySrovnani, polozkySrovnani, mapaObalu, dnes, posunSrovnani, rozsahSrovnani, prvniMesicSrovnani]);
 
   // O kolik období zpět se zrovna kouká (0 = to, ve kterém jsme teď).
   // Posouvají se jím jen ROZPADY pod přepínačem; dlaždice a grafy nahoře
@@ -1409,8 +1434,15 @@ export default function StatistikaVystav({
           text="Stočeno vs. objednáno"
           popis="Po měsících, v hl. Stočeno = výstav (sudy z tanku, lahve se plní z nich). Objednáno = objednávky bez storna podle dne závozu."
         />
-        <div className="mb-3">
-          <SipkyObdobi popis={`${popisRozsahu('mesic', (staceniVsObjednavky[0]?.mesic ?? dnes.slice(0, 7)) + '-01')} – ${popisRozsahu('mesic', (staceniVsObjednavky[staceniVsObjednavky.length - 1]?.mesic ?? dnes.slice(0, 7)) + '-01')}`} posun={posunSrovnani} onPosun={setPosunSrovnani} nazev="měsíc" />
+        <div className="mb-3 flex flex-wrap items-center gap-2" data-testid="staceni-rozsah">
+          <Prepinac volby={VOLBY_ROZSAHU_SROVNANI} vybrano={rozsahSrovnani} onZmena={zvolRozsahSrovnani} />
+          {rozsahSrovnani === 'vse' ? (
+            <span className="text-xs font-black text-neutral-900 tabular-nums">
+              {popisRozsahu('mesic', (staceniVsObjednavky[0]?.mesic ?? dnes.slice(0, 7)) + '-01')} – {popisRozsahu('mesic', dnes.slice(0, 7) + '-01')}
+            </span>
+          ) : (
+            <SipkyObdobi popis={`${popisRozsahu('mesic', (staceniVsObjednavky[0]?.mesic ?? dnes.slice(0, 7)) + '-01')} – ${popisRozsahu('mesic', (staceniVsObjednavky[staceniVsObjednavky.length - 1]?.mesic ?? dnes.slice(0, 7)) + '-01')}`} posun={posunSrovnani} onPosun={setPosunSrovnani} nazev="měsíc" />
+          )}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -1418,7 +1450,8 @@ export default function StatistikaVystav({
               <tr className="text-udaj font-black uppercase tracking-wide text-neutral-500 border-b border-neutral-200">
                 <th scope="col" className="text-left py-1.5 pr-2">Měsíc</th>
                 <th scope="col" className="text-right py-1.5 px-2">Stočeno</th>
-                <th scope="col" className="text-right py-1.5 px-2">Objednáno</th>
+                {/* Měkké dělení: na úzkém telefonu se nadpis zalomí, místo aby tabulka utekla doprava. */}
+                <th scope="col" className="text-right py-1.5 px-2">Objed{'\u00AD'}náno</th>
                 <th scope="col" className="text-right py-1.5 pl-2">Rozdíl</th>
               </tr>
             </thead>
@@ -1428,9 +1461,10 @@ export default function StatistikaVystav({
                 return (
                   <tr key={r.mesic} className="border-b border-neutral-100">
                     <td className="py-1.5 pr-2 font-bold text-neutral-900 whitespace-nowrap">{popisRozsahu('mesic', r.mesic + '-01')}</td>
-                    <td className="py-1.5 px-2 text-right tabular-nums font-black text-neutral-900">{formatHl(r.stocenoL)} hl</td>
-                    <td className="py-1.5 px-2 text-right tabular-nums font-black text-neutral-900">{formatHl(r.objednanoL)} hl</td>
-                    <td className={`py-1.5 pl-2 text-right tabular-nums font-bold ${rozdil < 0 ? 'text-rose-700' : 'text-neutral-600'}`}>{rozdil > 0 ? '+' : rozdil < 0 ? '−' : ''}{formatHl(Math.abs(rozdil))} hl</td>
+                    {/* Jednotka je v popisku karty („v hl") — v buňkách by se na telefonu tabulka nevešla. */}
+                    <td className="py-1.5 px-2 text-right tabular-nums font-black text-neutral-900 whitespace-nowrap">{formatHl(r.stocenoL)}</td>
+                    <td className="py-1.5 px-2 text-right tabular-nums font-black text-neutral-900 whitespace-nowrap">{formatHl(r.objednanoL)}</td>
+                    <td className={`py-1.5 pl-2 text-right tabular-nums font-bold whitespace-nowrap ${rozdil < 0 ? 'text-rose-700' : 'text-neutral-600'}`}>{rozdil > 0 ? '+' : rozdil < 0 ? '−' : ''}{formatHl(Math.abs(rozdil))}</td>
                   </tr>
                 );
               })}
@@ -1440,6 +1474,11 @@ export default function StatistikaVystav({
         <p className="mt-2 text-udaj font-semibold text-neutral-500">
           Rozdíl je normální: co se stočí na konci měsíce, často odjede až v dalším, a část piva jde na fasování, prodejnu a akce. Velký rozdíl několik měsíců po sobě stojí za kontrolu.
         </p>
+        {(archiv?.sudy.length || archiv?.orders.length) ? (
+          <p className="mt-1 text-udaj font-semibold text-neutral-500" data-testid="staceni-zdroj">
+            Do 30. 6. 2026 je stočeno i objednáno ze starých tabulek z Disku{prvniMesicSrovnani ? ` (${odMesice(prvniMesicSrovnani)})` : ''}, od 1. 7. 2026 z appky. Starší měsíce: „Vše“ nebo šipka ‹.
+          </p>
+        ) : null}
       </section>
 
       <details className="group">

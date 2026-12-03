@@ -1,7 +1,7 @@
 // Statistika → Výstav se staršími daty z tabulek (do 30. 6. 2026, majitel 2. 12. 2026).
 // Data jsou vymyšlená.
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import StatistikaVystav from './StatistikaVystav';
 
 if (!(globalThis as { ResizeObserver?: unknown }).ResizeObserver) {
@@ -58,6 +58,11 @@ const ARCHIV_ODBERATELE: Archiv = {
 };
 const dlazdice = (popis: string) => (screen.getByText(popis).parentElement as HTMLElement).textContent?.replace(/\s/g, ' ');
 
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
 describe('Výstav se staršími daty z tabulek', () => {
   it('dlaždice „Letos" a „Výstav celkem" počítají i tabulky; bez archivu jen appku', () => {
     vykresli('2026-12-02');
@@ -84,7 +89,7 @@ describe('Výstav se staršími daty z tabulek', () => {
     vykresli('2026-08-15'); // okno březen–srpen 2026
     const karta = screen.getByRole('heading', { name: 'Stočeno vs. objednáno' }).closest('section') as HTMLElement;
     const brezen = within(karta).getAllByRole('row').find((r) => /březen/i.test(r.textContent ?? '')) as HTMLElement;
-    expect([...brezen.querySelectorAll('td')].slice(1).map((td) => td.textContent?.replace(/\s/g, ' '))).toEqual(['2 hl', '1,5 hl', '+0,5 hl']);
+    expect([...brezen.querySelectorAll('td')].slice(1).map((td) => td.textContent?.replace(/\s/g, ' '))).toEqual(['2', '1,5', '+0,5']);
   });
 
   it('žebříček odběratelů: z tabulek jen přiřazená jména; nepřiřazená řekne poznámka (s tlačítkem pro správce)', () => {
@@ -153,5 +158,55 @@ describe('Výstav se staršími daty z tabulek', () => {
     expect(dlazdice('Letos')).toContain('1 hl');
     expect(dlazdice('Výstav celkem')).toContain('1 hl');
     expect(screen.queryByTestId('odberatele-archiv')).toBeNull();
+    expect(screen.queryByTestId('staceni-zdroj')).toBeNull();
+  });
+
+  it('stočeno vs. objednáno: 6 měsíců / rok / vše od prvního zápisu z tabulek; volba se pamatuje (3. 12. 2026)', () => {
+    vykresli('2026-12-02');
+    const karta = () => screen.getByRole('heading', { name: 'Stočeno vs. objednáno' }).closest('section') as HTMLElement;
+    const mesice = () => within(karta()).getAllByRole('row').slice(1).map((r) => r.querySelector('td')?.textContent);
+    expect(mesice()).toEqual(['červenec 2026', 'srpen 2026', 'září 2026', 'říjen 2026', 'listopad 2026', 'prosinec 2026']);
+    expect(within(karta()).getByTestId('staceni-zdroj').textContent).toBe(
+      'Do 30. 6. 2026 je stočeno i objednáno ze starých tabulek z Disku (od března 2025), od 1. 7. 2026 z appky. Starší měsíce: „Vše“ nebo šipka ‹.',
+    );
+    fireEvent.click(within(karta()).getByRole('button', { name: 'Předchozí měsíc' })); // posun se přepnutím rozsahu zruší
+    fireEvent.click(within(karta()).getByRole('button', { name: 'Vše' }));
+    // Od prvního zápisu (stáčení z tabulky 3. 3. 2025) do teď, šipky nejsou potřeba.
+    expect(mesice()[0]).toBe('březen 2025');
+    expect(mesice()).toHaveLength(22);
+    expect(mesice()[21]).toBe('prosinec 2026');
+    expect(within(karta()).queryByRole('button', { name: 'Předchozí měsíc' })).toBeNull();
+    const brezen26 = within(karta()).getAllByRole('row').find((r) => r.textContent?.startsWith('březen 2026')) as HTMLElement;
+    expect([...brezen26.querySelectorAll('td')].slice(1).map((td) => td.textContent?.replace(/\s/g, ' '))).toEqual(['2', '1,5', '+0,5']);
+    fireEvent.click(within(karta()).getByRole('button', { name: 'Rok' }));
+    expect(mesice()).toHaveLength(12);
+    expect(mesice()[0]).toBe('leden 2026');
+    fireEvent.click(within(karta()).getByRole('button', { name: 'Předchozí měsíc' }));
+    expect(mesice()[0]).toBe('prosinec 2025');
+    // Volba přežije zavření obrazovky (posun šipkou ne).
+    cleanup();
+    vykresli('2026-12-02');
+    expect(within(karta()).getByRole('button', { name: 'Rok' }).getAttribute('aria-pressed')).toBe('true');
+    expect(mesice()[0]).toBe('leden 2026');
+  });
+
+  it('stočeno vs. objednáno „Vše" bez jakýchkoli zápisů ukáže jen tento měsíc', () => {
+    render(
+      <StatistikaVystav
+        bottlingRows={[]} keggingRows={[]} fasovaniRows={[]} writeoffRows={[]}
+        obaly={OBALY} piva={PIVA} orders={[]} orderItems={[]} dnes="2026-12-02" obdobi="rok" onObdobi={vi.fn()}
+      />,
+    );
+    const karta = screen.getByRole('heading', { name: 'Stočeno vs. objednáno' }).closest('section') as HTMLElement;
+    fireEvent.click(within(karta).getByRole('button', { name: 'Vše' }));
+    expect(within(karta).getAllByRole('row').slice(1).map((r) => r.querySelector('td')?.textContent)).toEqual(['prosinec 2026']);
+  });
+
+  it('stočeno vs. objednáno „Vše": začátek je i první objednávka, když je dřív než stáčení', () => {
+    vykresli('2026-12-02', { ...ARCHIV, orders: [{ ...ARCHIV.orders[0], delivery_date: '2024-12-05', order_date: '2024-12-05' }] });
+    const karta = screen.getByRole('heading', { name: 'Stočeno vs. objednáno' }).closest('section') as HTMLElement;
+    fireEvent.click(within(karta).getByRole('button', { name: 'Vše' }));
+    expect(within(karta).getAllByRole('row')[1].querySelector('td')?.textContent).toBe('prosinec 2024');
+    expect(within(karta).getByTestId('staceni-zdroj').textContent).toContain('(od prosince 2024)');
   });
 });
