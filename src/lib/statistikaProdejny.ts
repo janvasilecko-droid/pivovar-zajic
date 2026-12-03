@@ -97,6 +97,18 @@ export function objemObaluProdejny(obal: Obal | undefined, popisek?: string | nu
   return m ? Number(m[1].replace(',', '.')) : 0;
 }
 
+/** Litry vyfasované do prodejny po dnech — pro porovnání let (lib/porovnaniLet.ts). Stejný objem jako zbytek přehledu. */
+export function litryProdejnyPoDnech(zapisy: ZapisProdejny[], obaly: Map<string, Obal>): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const z of zapisy) {
+    const den = String(z.entry_date ?? '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(den)) continue;
+    const litry = cislo(z.quantity) * objemObaluProdejny(z.package_id ? obaly.get(z.package_id) : undefined, z.package_label);
+    out.set(den, (out.get(den) ?? 0) + litry);
+  }
+  return out;
+}
+
 /** Statistika prodejny k datu `dnes` (YYYY-MM-DD). Okno = 12 měsíců včetně běžícího. */
 export function prehledProdejny(p: {
   zapisy: ZapisProdejny[];

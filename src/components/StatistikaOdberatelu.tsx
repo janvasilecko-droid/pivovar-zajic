@@ -19,9 +19,10 @@ import {
   MAX_SLOUPEC, Nadpis, Prepinac, TabulkaObdobi, TrendVeta, barvaZMotivu, barvyGrafu, indexyPopisku, popisekSloupcu,
 } from './StatistikaVystav';
 import {
-  hledejOdberatele, odMesice, odberateleKVyberu, popisMesice, prehledOdberatele, vycet,
+  hledejOdberatele, litryOdberatelePoDnech, odMesice, odberateleKVyberu, popisMesice, prehledOdberatele, prvniDenObjednavek, vycet,
   type ObjednavkaOdberatele, type PolozkaOdberatele,
 } from '../lib/statistikaOdberatele';
+import PorovnaniLet from './PorovnaniLet';
 import { OKNO_TRENDU_MESICE, SLOVA_MESICE, SLOVA_TYDNY, radaProTrend, trendRady } from '../lib/trendRady';
 import { popisDne } from '../lib/denZapisu';
 import { nactiJson, ulozJson } from '../lib/uloziste';
@@ -93,6 +94,12 @@ export default function StatistikaOdberatelu({ orders, orderItems, obaly, piva, 
     () => (vybrany ? prehledOdberatele({ nazev: vybrany, orders, polozky: orderItems, obaly: mapaObalu, piva: mapaPiv, dnes }) : null),
     [vybrany, orders, orderItems, mapaObalu, mapaPiv, dnes],
   );
+  // Porovnání let: litry vybraného po dnech; pokrytí = odkdy jsou objednávky vůbec (všichni odběratelé).
+  const poDnechOdberatele = useMemo(
+    () => (vybrany ? litryOdberatelePoDnech(vybrany, orders, orderItems, mapaObalu) : new Map<string, number>()),
+    [vybrany, orders, orderItems, mapaObalu],
+  );
+  const pokrytiObjednavek = useMemo(() => prvniDenObjednavek(orders), [orders]);
 
   const graf = useMemo(() => {
     if (!prehled) return null;
@@ -336,28 +343,18 @@ export default function StatistikaOdberatelu({ orders, orderItems, obaly, piva, 
             )}
           </section>
 
+          {/* 📅 Po letech (3. 12. 2026: „u všeho … porovnávat s loňskými roky") — každý rok jedna čára. */}
           {prehled.roky.length > 0 && (
-            <section className="card p-3.5 sm:p-5" data-testid="odberatel-roky">
-              <Nadpis text="Po rocích" popis={popisRoku} />
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-udaj font-black uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
-                    <th scope="col" className="text-left py-2">Rok</th>
-                    <th scope="col" className="text-right py-2">hl</th>
-                    <th scope="col" className="text-right py-2">Objednávek</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {prehled.roky.map((r) => (
-                    <tr key={r.rok} className="border-b border-neutral-100 last:border-0">
-                      <td className="py-2 font-bold text-neutral-900">{r.rok}</td>
-                      <td className="text-right tabular-nums font-black text-neutral-900">{hl(r.litry).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })}</td>
-                      <td className="text-right tabular-nums text-neutral-700">{r.objednavek}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </section>
+            <PorovnaniLet
+              nadpis="Po letech"
+              popis={`Odběr ${vybrany} po měsících — každý rok jedna čára.`}
+              poDnech={poDnechOdberatele}
+              pokrytiOd={pokrytiObjednavek}
+              dnes={dnes}
+              navic={{ nazev: 'Objednávek', hodnota: (rok) => String(prehled.roky.find((r) => r.rok === String(rok))?.objednavek ?? 0) }}
+              testId="odberatel-roky"
+              poznamka={popisRoku}
+            />
           )}
 
           <p className="text-udaj font-semibold text-neutral-500 px-1">

@@ -16,6 +16,7 @@ import type { CenaPolozky } from '../lib/hodnotaObjednavky';
 import { TabBar, type TabBarItem } from '../components/TabBar';
 import { IkonaSud } from '../components/ikony';
 import StatistikaVystav from '../components/StatistikaVystav';
+import VystavPoLetech from '../components/VystavPoLetech';
 import type { Obdobi, VyrobniRadek } from '../lib/statistika';
 import { idLimonad, bezLimonad, jenLimonady, jeLimonadaRadek, souctyLimonad } from '../lib/limonady';
 import { kdoPrestalObjednavat, podilPodleObalu, rozsahObdobi, denObdobi, objednanoPoMesicich } from '../lib/statistika';
@@ -534,6 +535,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
           piva={pivaStat}
           archiv={archivVystav}
           onPriradit={jeSpravce ? () => setOknoOdberatelu(true) : undefined}
+          poMesicich={<VystavPoLetech sudy={sudySArchivem} lahve={lahveSArchivem} obaly={obalyStat as any} dnes={todayISO()} sArchivem={archiv.sudy.length > 0 || archiv.lahve.length > 0} />}
           orders={objednavkyStat}
           orderItems={polozkyVystav}
           dnes={todayISO()}
@@ -583,7 +585,7 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
       {/* TAB 4: TOP ŽEBRÍČKY & STATISTIKY */}
       {/* 🍺 Po pivech — sudy a lahve jednoho piva po obdobích. */}
       {activeTab === 'piva' && (
-        <StatistikaPoPivech sudy={sudySArchivem} lahve={lahveSArchivem} obaly={obalyStat as any} piva={pivaStat} dnes={todayISO()} />
+        <StatistikaPoPivech sudy={sudySArchivem} lahve={lahveSArchivem} obaly={obalyStat as any} piva={pivaStat} dnes={todayISO()} sArchivem={archiv.sudy.length > 0 || archiv.lahve.length > 0} />
       )}
 
       {/* 🏠 Jeden odběratel podrobně (components/StatistikaOdberatelu.tsx, 2. 12. 2026). */}
@@ -692,9 +694,10 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
         {/* Kdo by měl brzy objednat, piva proti loňsku, odpisy v čase. */}
         <StatistikaTrendy
           sudy={vyrobaSudy}
+          sudyRoky={sudySArchivem}
           odpisy={odpisyStat}
-          obaly={packages as any}
-          piva={beers as any}
+          obaly={obalyStat as any}
+          piva={pivaStat as any}
           orders={objednavkyStat}
           dnes={todayISO()}
         />

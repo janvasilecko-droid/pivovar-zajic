@@ -108,9 +108,11 @@ describe('StatistikaOdberatelu', () => {
     const roky = screen.getByTestId('odberatel-roky');
     expect(roky.textContent).toContain('Starší objednávky jsou ze starých tabulek (od března 2025 do 30. 6. 2026, jen jména přiřazená k odběrateli), novější z appky');
     expect(roky.textContent).not.toContain('Objednávky jsou v appce');
-    // 2025 jen z tabulky (4 × 50 l), 2026 tabulka (2 × 50 l) + appka.
+    // Po letech: 2025 jen z tabulky (4 × 50 l), 2026 tabulka (2 × 50 l) + appka; objednávky za rok vedle.
     const radky = within(roky).getAllByRole('row').map((r) => r.textContent);
-    expect(radky).toEqual(['RokhlObjednávek', '20269,67', '202521']);
+    expect(radky).toEqual(['RokCelkemDo 2. 12.Proti loňskuObjednávek', '2026zatím9,6 hl9,6 hl–7', '2025od 4. 3.2 hl2 hl–1']);
+    // Objednávky jsou zapsané až od 4. 3. 2025 — s neúplným rokem se v % nesrovnává.
+    expect(within(roky).getByTestId('porovnani-let-poznamka').textContent).toContain('Rok 2025 je jen od 4. 3. 2025');
   });
 
   it('bez objednávek prázdný stav', () => {

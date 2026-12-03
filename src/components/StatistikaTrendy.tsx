@@ -6,9 +6,12 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { MESICE_ZKR, Nadpis, Trend, barvyGrafu } from './StatistikaVystav';
 import { kdoBrzyObjedna, mezirocniPodlePiv, odpisyPoMesicich } from '../lib/statistikaObchod';
 import { formatHl, hl, type Obal, type Pivo, type VyrobniRadek } from '../lib/statistika';
+import { popisDatumu, prvniDen } from '../lib/porovnaniLet';
 
 type Props = {
   sudy: VyrobniRadek[];
+  /** Sudy i se staršími daty z tabulek na Disku — pro „Piva letos proti loňsku" (3. 12. 2026). Bez nich `sudy`. */
+  sudyRoky?: VyrobniRadek[];
   odpisy: VyrobniRadek[];
   obaly: Obal[];
   piva: Pivo[];
@@ -21,14 +24,18 @@ const hlMale = (litry: number) => (litry / 100).toLocaleString('cs-CZ', { maximu
 
 const datum = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('cs-CZ');
 
-export default function StatistikaTrendy({ sudy, odpisy, obaly, piva, orders, dnes }: Props) {
+export default function StatistikaTrendy({ sudy, sudyRoky, odpisy, obaly, piva, orders, dnes }: Props) {
   const barvy = barvyGrafu();
   const mapaObalu = useMemo(() => new Map(obaly.map((o) => [o.id, o])), [obaly]);
-  const mezirocni = useMemo(() => mezirocniPodlePiv(sudy, mapaObalu, piva, dnes), [sudy, mapaObalu, piva, dnes]);
+  const sudyMezirocne = sudyRoky ?? sudy;
+  const mezirocni = useMemo(() => mezirocniPodlePiv(sudyMezirocne, mapaObalu, piva, dnes), [sudyMezirocne, mapaObalu, piva, dnes]);
+  // Loňský úsek musí mít zápisy od 1. ledna — jinak „nové" u piva neznamená nové pivo, jen chybějící data.
+  const prvniZapis = useMemo(() => prvniDen(sudyMezirocne), [sudyMezirocne]);
   const odpisyMesice = useMemo(() => odpisyPoMesicich(odpisy, sudy, mapaObalu, dnes.slice(0, 7)), [odpisy, sudy, mapaObalu, dnes]);
   const brzy = useMemo(() => kdoBrzyObjedna(orders, dnes), [orders, dnes]);
 
   const letos = dnes.slice(0, 4);
+  const loniPokryto = prvniZapis !== null && prvniZapis <= `${Number(letos) - 1}-01-01`;
   const odpisyLetos = odpisyMesice.filter((m) => m.mesic.startsWith(letos));
   const odpisyLetosL = odpisyLetos.reduce((s, m) => s + m.litry, 0);
   const odpisyLetosKs = odpisyLetos.reduce((s, m) => s + m.kusy, 0);
@@ -94,13 +101,20 @@ export default function StatistikaTrendy({ sudy, odpisy, obaly, piva, orders, dn
                     <td className="text-right tabular-nums font-black text-neutral-900">{formatHl(p.letos)} hl</td>
                     <td className="text-right tabular-nums font-semibold text-neutral-500">{formatHl(p.loni)} hl</td>
                     <td className="text-right">
-                      {p.zmena === null ? <span className="text-xs font-black text-emerald-700">nové</span> : <Trend zmena={p.zmena} />}
+                      {p.zmena !== null ? <Trend zmena={p.zmena} />
+                        : loniPokryto ? <span className="text-xs font-black text-emerald-700">nové</span>
+                          : <span className="text-neutral-400" title="Loni ještě nejsou celé zápisy">–</span>}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        )}
+        {mezirocni.length > 0 && !loniPokryto && prvniZapis && (
+          <p className="text-udaj font-semibold text-neutral-500 mt-2" data-testid="mezirocni-bez-lonska">
+            Zápisy jsou až od {popisDatumu(prvniZapis)} — loňský úsek není celý, proto se změna neukazuje.
+          </p>
         )}
       </section>
 

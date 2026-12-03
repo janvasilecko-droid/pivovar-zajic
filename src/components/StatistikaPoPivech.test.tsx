@@ -21,6 +21,19 @@ const radek = (nazev: string, obal: string) =>
   [...karta(nazev).querySelectorAll('tbody tr')].find((tr) => tr.textContent!.startsWith(obal))!;
 
 describe('StatistikaPoPivech', () => {
+  it('pivo po letech a všechna piva po letech (3. 12. 2026)', () => {
+    if (!(globalThis as { ResizeObserver?: unknown }).ResizeObserver) {
+      (globalThis as { ResizeObserver?: unknown }).ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+    }
+    render(<StatistikaPoPivech sudy={SUDY} lahve={LAHVE} obaly={OBALY} piva={PIVA} dnes="2026-09-17" sArchivem />);
+    const pivo = screen.getByTestId('pivo-po-letech');
+    expect(pivo.textContent).toContain('12° Světlý po letech');
+    expect(pivo.textContent).toContain('Do 30. 6. 2026 ze starých tabulek z Disku');
+    // Výběr piva dole (Všechna piva po letech) přepne i kartu nahoře.
+    fireEvent.click(within(screen.getByTestId('piva-po-letech')).getByRole('button', { name: '11° Světlá' }));
+    expect(screen.getByTestId('pivo-po-letech').textContent).toContain('11° Světlá po letech');
+  });
+
   it('výchozí pivo s největším výstavem, tento měsíc proti minulému, po obalech', () => {
     render(<StatistikaPoPivech sudy={SUDY} lahve={LAHVE} obaly={OBALY} piva={PIVA} dnes="2026-09-17" />);
     expect(screen.getByRole('heading', { name: '12° Světlý — stočeno' })).toBeTruthy();

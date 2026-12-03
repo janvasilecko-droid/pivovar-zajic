@@ -184,6 +184,20 @@
   počet řádků, `souhrn` s litry, měsíci a počtem sporných míst, kdo a kdy nahrál) — nehádat. Sporná místa ukáže okno
   nahrání po vybrání téhož souboru.
 
+## Porovnání let ve Statistice
+- Majitel 3. 12. 2026: „Nevím výstav 2024 rok. Jen 25 26", „Po pivech, ať si můžu porovnávat jednotlivý piva v letech, jak
+  letos oproti loňsku atd." a „U všeho udělej, ať si můžu porovnávat s loňskými roky." Výstav do té doby uměl jen letošek
+  proti loňsku. Jedna karta pro všechny záložky: `src/components/PorovnaniLet.tsx` (graf po měsících, čára = rok, tabulka
+  celkem / do dnešního dne / proti loňsku), výpočet `src/lib/porovnaniLet.ts`. Použití: Výstav (`VystavPoLetech.tsx`,
+  vkládá ji History.tsx přes `poMesicich` — StatistikaVystav ji neimportuje, ať moduly nejdou dokola), Po pivech
+  (`PivaPoLetech.tsx`), Odběratelé (místo tabulky „Po rocích") a Prodejna. Žebříčky → „Piva letos proti loňsku" dostávají
+  sudy i z tabulek (`sudyRoky`), odpisy dál jen z appky.
+- **Pravidla (nehádat):** měsíc před začátkem zápisů je bez dat (mezera), ne nula; začátek zápisů se bere z CELÉHO zdroje
+  (u piva i odběratele), takže nové pivo má v dřívějších měsících opravdu nulu. Letošek se srovnává se stejným obdobím
+  loni (1. 1. až dnešní den). Změna v % jen proti roku pokrytému od 1. ledna — tabulky z Disku začínají 4. 11. 2024, rok
+  2024 je jen listopad a prosinec a v % se s ním nesrovnává. Malé sudy, Tanky a Tržby jsou jen z appky (od července
+  2026); malé sudy z tabulek se nepočítají, protože v nich nejde poznat sudy odběratele (DaD).
+
 ## Procenta tanku
 - Majitel 3. 12. 2026: „U stavu tanku vždycky ukazuj procenta z 75 hl, což je kapacita tanku." Stav náplně (Plocha —
   `PrehledTankuPlocha.tsx`, Sklep — `Cellar.tsx`, `UkazatelPlnosti`) je vždy z kapacity nádoby (`kapacitaTanku` v

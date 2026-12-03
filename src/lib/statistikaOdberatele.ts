@@ -51,6 +51,43 @@ export function odMesice(klic: string): string {
   return `od ${MESICE_2P[Number(klic.slice(5, 7)) - 1] ?? klic} ${klic.slice(0, 4)}`;
 }
 
+/**
+ * Litry jednoho odběratele po dnech — pro porovnání let (lib/porovnaniLet.ts).
+ * Stejná pravidla jako zbytek statistiky: den závozu (bez závozu den
+ * objednávky), storno se nepočítá, odběratel = jméno na objednávce.
+ */
+export function litryOdberatelePoDnech(
+  nazev: string,
+  orders: ObjednavkaOdberatele[],
+  polozky: PolozkaOdberatele[],
+  obaly: Map<string, Obal>,
+): Map<string, number> {
+  const dny = new Map<string, string>();
+  for (const o of orders) {
+    if (o.status === 'storno' || jmenoObjednavky(o) !== nazev) continue;
+    const den = denObjednavky(o);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(den)) dny.set(o.id, den);
+  }
+  const out = new Map<string, number>();
+  for (const it of polozky) {
+    const den = dny.get(it.order_id);
+    if (!den) continue;
+    out.set(den, (out.get(den) ?? 0) + cislo(it.quantity) * objemObalu(it.package_id ? obaly.get(it.package_id) : undefined));
+  }
+  return out;
+}
+
+/** Odkdy jsou objednávky vůbec zapsané (první den bez storna, všichni odběratelé) — pokrytí pro porovnání let. */
+export function prvniDenObjednavek(orders: ObjednavkaOdberatele[]): string | null {
+  let min: string | null = null;
+  for (const o of orders) {
+    if (o.status === 'storno') continue;
+    const den = denObjednavky(o);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(den) && (min === null || den < min)) min = den;
+  }
+  return min;
+}
+
 /** Výčet pro větu: „úterý", „úterý a pátek", „úterý, pátek a neděle". */
 export function vycet(slova: string[]): string {
   if (slova.length <= 1) return slova.join('');
