@@ -109,6 +109,16 @@ describe('ArchivProtiAppce', () => {
     const pet = vi.fn(async () => ({ radky: [...piva.map((p, i) => ap(den(i + 1), p, 1, 1)), ap(den(6), 'F', 1, 1)] }));
     render(<ArchivProtiAppce zdroj="prodejna" radky={[...excel, ex(den(6), 'G', 1, 1)]} nacti={pet} />);
     expect(text(await screen.findByTestId('archiv-proti-appce-detail'))).toContain('Sedí 6 dnů a 5 položek.'); // den 6: G v tabulce, F v appce — litry sedí, položky ne
+    expect(screen.getByTestId('archiv-proti-appce-souhrn').textContent).toBe(' — liší se 1 z 1 měsíce');
+  });
+
+  it('den jen v tabulce: v appce pomlčka; litry na setiny; 2 položky', async () => {
+    const nacti = vi.fn(async () => ({ radky: [ap('2026-07-03', 'Desítka', 1, 12), ap('2026-07-03', 'Ale', 1, 1)] }));
+    render(<ArchivProtiAppce zdroj="prodejna" radky={[ex('2026-07-03', 'Desítka', 1, 12), ex('2026-07-03', 'Ale', 1, 1), ex('2026-07-04', 'Jantar', 0.33, 6)]} nacti={nacti} />);
+    const d = text(await screen.findByTestId('archiv-proti-appce-detail'));
+    expect(d).toContain('4. 7. 1,98 l · —');
+    expect(d).toContain('Sedí 1 den a 2 položky.');
+    expect(screen.getAllByTestId('archiv-proti-appce-mesic').map(bunky)).toEqual(['červenec 2026 14,98 l 13 l +1,98 l']);
   });
 
   it('jeden měsíc: „liší se 1 z 1 měsíce"', async () => {
@@ -124,6 +134,19 @@ describe('ArchivProtiAppce', () => {
     expect(screen.queryByTestId('archiv-proti-appce-souhrn')).toBeNull();
     expect(screen.queryAllByTestId('archiv-proti-appce-mesic')).toHaveLength(0);
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('jiná tabulka v tomtéž okně: čísla předchozí zmizí a načítá se znovu', async () => {
+    const nacti = vi.fn(async (_z: string, od: string) => ({ radky: od === '2026-07-01' ? [ap('2026-07-03', 'Desítka', 1, 12)] : [] }));
+    const { rerender } = render(<ArchivProtiAppce zdroj="prodejna" radky={EXCEL} nacti={nacti} />);
+    await screen.findByTestId('archiv-proti-appce-souhrn');
+    let pust!: () => void;
+    const pomale = vi.fn(() => new Promise<{ radky: RadekAppky[] }>((r) => { pust = () => r({ radky: [] }); }));
+    rerender(<ArchivProtiAppce zdroj="keg" radky={[ex('2026-09-02', 'Osma', 50, 1)]} nacti={pomale} />);
+    expect(screen.getByRole('status').textContent).toContain('Načítám zápisy z appky');
+    expect(screen.queryAllByTestId('archiv-proti-appce-mesic')).toHaveLength(0);
+    await act(async () => pust());
+    expect(screen.getAllByTestId('archiv-proti-appce-mesic').map(bunky)).toEqual(['září 2026 50 l 0 l +50 l']);
   });
 
   it('jiná tabulka v tomtéž okně: načte znovu a pozdě došlá stará odpověď nic nepřepíše', async () => {

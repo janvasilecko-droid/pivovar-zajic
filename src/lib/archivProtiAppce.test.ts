@@ -113,6 +113,31 @@ describe('porovnejSAppkou', () => {
     expect(setina.polozky).toEqual([{ pivo: 'Osma', obal: 'lahev 1 l', excelKs: 1, appkaKs: 1.01 }]);
   });
 
+  it('součty s plovoucí čárkou se zaokrouhlí na setiny (0,1 + 0,2 není 0,30000000000000004)', () => {
+    const mesic = porovnejSAppkou([ex('2026-07-08', 'Osma', 0.1, 1), ex('2026-07-08', 'Osma', 0.2, 1)], [ap('2026-07-08', 'Osma', 0.1, 1), ap('2026-07-08', 'Osma', 0.2, 1)])!.mesice[0];
+    expect([mesic.excelL, mesic.appkaL]).toEqual([0.3, 0.3]);
+    const m = porovnejSAppkou(
+      [ex('2026-07-08', 'Osma', 0.1, 1), ex('2026-07-08', 'Osma', 0.2, 1), ex('2026-07-09', 'Osma', 1, 0.1), ex('2026-07-09', 'Osma', 1, 0.2), ex('2026-07-10', 'Desítka', 1, 1)],
+      [ap('2026-07-08', 'Ignác', 1, 1), ap('2026-07-09', 'Osma', 1, 0.3), ap('2026-07-10', 'Osma', 0.1, 1), ap('2026-07-10', 'Osma', 0.2, 1)],
+    )!.mesice[0];
+    expect(m.dnyRozdil).toEqual([{ den: '2026-07-08', excelL: 0.3, appkaL: 1 }, { den: '2026-07-10', excelL: 1, appkaL: 0.3 }]);
+    // Osma 1 l: v tabulce 0,1 + 0,2 kusu, v appce 0,3 kusu — sedí, mezi rozdíly není (Osma 0,1 a 0,2 l sedí za měsíc).
+    expect(m.polozky.map((p) => `${p.pivo} · ${p.obal}`)).toEqual(['Desítka · lahev 1 l', 'Ignác · lahev 1 l']);
+    expect(m.polozekSedi).toBe(3);
+  });
+
+  it('dny popořadě, i když den jen z appky je dřív; stejný rozdíl položek → podle piva', () => {
+    const v = porovnejSAppkou(
+      [ex('2026-07-20', 'Desítka', 1, 5), ex('2026-07-20', 'Ale', 30, 1)],
+      [ap('2026-07-05', 'Desítka', 1, 2), ap('2026-07-20', 'Desítka', 1, 6)],
+    )!;
+    expect(v.mesice[0].dnyRozdil.map((d) => d.den)).toEqual(['2026-07-05', '2026-07-20']);
+    // Desítka: 5 × 8 (rozdíl 3), Ale sud 30 l: 1 × 0 (rozdíl 1) — a se stejným rozdílem rozhodne pivo, ne obal.
+    const stejne = porovnejSAppkou([ex('2026-07-20', 'Ale', 30, 1), ex('2026-07-20', 'Desítka', 1, 1)], [])!;
+    expect(stejne.mesice[0].polozky.map((p) => p.pivo)).toEqual(['Ale', 'Desítka']);
+    expect(v.mesice[0].polozky.map((p) => [p.pivo, p.excelKs, p.appkaKs])).toEqual([['Desítka', 5, 8], ['Ale', 1, 0]]);
+  });
+
   it('přes přelom roku: prosinec → leden', () => {
     const v = porovnejSAppkou([ex('2026-12-30', 'Desítka', 1, 1), ex('2027-01-04', 'Desítka', 1, 1)], [])!;
     expect(v.mesice.map((m) => m.mesic)).toEqual(['2026-12', '2027-01']);

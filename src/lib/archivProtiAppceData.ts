@@ -34,7 +34,7 @@ export function radkyAppky(p: {
   const pivo = new Map(p.piva.map((b) => [b.id, (b.name ?? '').trim()]));
   const obal = new Map(p.obaly.map((o) => [o.id, o]));
   const prevod = (den: string, beerId: string | null, packageId: string | null, mnozstvi: unknown): RadekAppky | null => {
-    if (!den || den < p.od || den > p.do) return null;
+    if (den < p.od || den > p.do) return null; // i prázdné datum: '' < od
     const o = packageId ? obal.get(packageId) : undefined;
     const objemL = Number(o?.volume_l ?? 0);
     const kusu = Number(mnozstvi) || 0;

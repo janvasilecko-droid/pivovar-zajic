@@ -75,8 +75,9 @@ export function porovnejSAppkou(excel: RadekArchivu[], appka: RadekAppky[]): Por
     d[odkud] += litry;
     m.dny.set(den, d);
     const klic = `${normalizuj(pivo)}|${druh}|${objemL}`;
+    // Řádky tabulky jdou první, takže položka, kterou tabulka má, nese její název.
     const p = m.pol.get(klic) ?? { pivo, obal: obalPopis(druh, objemL), excelKs: 0, appkaKs: 0 };
-    if (odkud === 'e') { p.excelKs += kusu; p.pivo = pivo; } else p.appkaKs += kusu;
+    if (odkud === 'e') p.excelKs += kusu; else p.appkaKs += kusu;
     m.pol.set(klic, p);
   };
   // Období začíná nejdřív 1. 7. 2026, takže řádky do 30. 6. (archiv) do porovnání nepadnou.
