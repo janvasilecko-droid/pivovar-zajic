@@ -103,7 +103,10 @@ const radek = (i: number): RadekArchivu => ({
   odberatelText: 'Lokálka', druhObalu: 'keg', objemL: 50, kusu: 1, litry: 50,
 });
 const vysledek = (n: number): VysledekTabulky => ({
-  zdroj: 'objednavky', radky: Array.from({ length: n }, (_, i) => radek(i)), poMezi: 3, sporne: [], od: '2025-05-05', do: '2025-05-05',
+  zdroj: 'objednavky', radky: Array.from({ length: n }, (_, i) => radek(i)), poMezi: 3,
+  // Řádky po 30. 6. jsou jen k porovnání s appkou — do databáze nesmí (počty dávek níž by nesouhlasily).
+  poMeziRadky: [{ ...radek(0), den: '2026-07-06' }, { ...radek(1), den: '2026-08-03' }],
+  sporne: [], od: '2025-05-05', do: '2025-05-05',
 });
 const KATALOG = [{ id: 'b12', name: '12° Světlá' }];
 

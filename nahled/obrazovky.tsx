@@ -38,6 +38,9 @@ import Orders from '../src/screens/Orders';
 import { nastavTabulku } from './mock/supabase';
 import ArchivTabulekNahrani from '../src/components/ArchivTabulekNahrani';
 import ArchivOdberateleOkno from '../src/components/ArchivOdberateleOkno';
+import ArchivProtiAppce from '../src/components/ArchivProtiAppce';
+import type { RadekArchivu } from '../src/lib/archivTabulek';
+import type { RadekAppky } from '../src/lib/archivProtiAppce';
 import ImportStaceniLahviExcel from '../src/components/ImportStaceniLahviExcel';
 import ImportExcelScreen from '../src/screens/ImportExcelScreen';
 import * as data from './mock/data';
@@ -172,6 +175,11 @@ const OBRAZOVKY = {
       return <ArchivTabulekNahrani open onClose={() => {}} />;
     },
   },
+  // Okno nahrání → „Po 30. 6. 2026: tabulka × appka" (3. 12. 2026). Řádky i zápisy jsou VYMYŠLENÉ.
+  archivProtiAppce: {
+    popis: 'Excel → Import → Starší data do statistik: tabulka × appka po 30. 6.',
+    vykresli: () => <NahledProtiAppce />,
+  },
   // Okno „Odběratelé z tabulek" (3. 12. 2026): jména z tabulky objednávek → odběratelé v appce.
   // Katalog i jména jsou VYMYŠLENÁ (obsah skutečných tabulek do gitu nesmí).
   archivOdberatele: {
@@ -298,6 +306,27 @@ function NahledProdejny() {
   // Limonády jdou zvlášť (jen součet pod souhrnem).
   const limonady = [{ entry_date: iso(new Date(Date.UTC(dnes.getUTCFullYear(), dnes.getUTCMonth(), 1))), beer_id: null, beer_name: 'Citron', package_id: 'p-lah05', quantity: 20 }];
   return <div style={{ maxWidth: 760 }}><StatistikaProdejny zapisy={zapisy} limonady={limonady} obaly={obalyNahled} piva={data.beers as any} dnes={businessDateISO()} /></div>;
+}
+
+/** Porovnání tabulky s appkou: červenec sedí, srpen se liší (tabulka přestala být úplná). Vymyšlená čísla. */
+function NahledProtiAppce() {
+  const ex = (den: string, pivo: string, objemL: number, kusu: number): RadekArchivu => ({
+    zdroj: 'prodejna', den, radek: 20, pivo, pivoText: null, limonada: false, odberatelText: null, druhObalu: 'bottle', objemL, kusu, litry: kusu * objemL,
+  });
+  const ap = (den: string, pivo: string, objemL: number, kusu: number): RadekAppky => ({ den, pivo, druh: 'bottle', objemL, kusu });
+  const radky = [
+    ex('2026-07-03', '12° Světlá', 1, 24), ex('2026-07-03', 'Desítka', 0.5, 40), ex('2026-07-17', 'Jantar', 1, 12),
+    ex('2026-08-07', '12° Světlá', 1, 18), ex('2026-08-21', 'Desítka', 0.5, 20),
+  ];
+  const appka = [
+    ap('2026-07-03', '12° Světlá', 1, 24), ap('2026-07-03', 'Desítka', 0.5, 40), ap('2026-07-17', 'Jantar', 1, 12),
+    ap('2026-08-07', '12° Světlá', 1, 18), ap('2026-08-14', 'Polotmavá 13°', 1.5, 12), ap('2026-08-21', 'Desítka', 0.5, 32),
+  ];
+  return (
+    <div className="p-3 max-w-xl">
+      <ArchivProtiAppce zdroj="prodejna" radky={radky} nacti={async () => ({ radky: appka })} />
+    </div>
+  );
 }
 
 function NahledMalychSudu() {

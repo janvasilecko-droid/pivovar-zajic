@@ -19,6 +19,7 @@ import {
   type DruhSporu, type VysledekTabulky, type ZdrojArchivu,
 } from '../lib/archivTabulek';
 import { MIGRACE_ARCHIVU, nactiStavArchivu, prectiSesit, ulozTabulku, type StavArchivu } from '../lib/archivNahrani';
+import ArchivProtiAppce from './ArchivProtiAppce';
 
 const MAX_MB = 10;
 const hl = (l: number) => `${(l / 100).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} hl`;
@@ -90,6 +91,7 @@ function KartaSouboru({ s, duplicita, onZdroj, onOdebrat, zamceno }: {
               Po 30. 6. 2026: {POCET_RADKU(s.vysledek.poMezi)} — ty jsou v appce, sem nejdou.
             </p>
           )}
+          {s.zdroj && s.vysledek.poMeziRadky.length > 0 && <ArchivProtiAppce zdroj={s.zdroj} radky={s.vysledek.poMeziRadky} />}
           {sh.radku === 0 && <p className="text-sm font-bold text-rose-700">Do 30. 6. 2026 tu nic není — není co uložit.</p>}
 
           {skupiny.length > 0 && (

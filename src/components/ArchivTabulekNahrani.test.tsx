@@ -11,10 +11,18 @@ const h = vi.hoisted(() => ({
   ulozeni: [] as { zdroj: ZdrojArchivu; soubor: string; radku: number }[],
   vysledkyUlozeni: [] as VysledekUlozeni[],
   vybranyDruh: [] as (ZdrojArchivu | null | undefined)[],
+  porovnani: [] as [ZdrojArchivu, string, string][],
 }));
 
 vi.mock('../lib/supabase', () => ({
   supabase: { from: () => ({ select: () => Promise.resolve({ data: [{ id: 'b12', name: '12° Světlá' }], error: null }) }) },
+}));
+// Porovnání řádků po 30. 6. s appkou: jen zaznamená, co by se z appky četlo.
+vi.mock('../lib/archivProtiAppceData', () => ({
+  nactiAppkuProPorovnani: async (zdroj: ZdrojArchivu, od: string, doKdy: string) => {
+    h.porovnani.push([zdroj, od, doKdy]);
+    return { radky: [] };
+  },
 }));
 vi.mock('../lib/archivNahrani', () => ({
   MIGRACE_ARCHIVU: '20261231530000_archiv_tabulek.sql',
@@ -43,6 +51,7 @@ const vysledek = (zdroj: ZdrojArchivu, radku: number, extra: Partial<VysledekTab
     odberatelText: null, druhObalu: 'keg' as const, objemL: 50, kusu: 2, litry: 100,
   })),
   poMezi: 0,
+  poMeziRadky: [],
   sporne: [],
   od: '2025-05-05',
   do: '2025-05-05',
@@ -59,6 +68,7 @@ beforeEach(() => {
   h.ulozeni = [];
   h.vysledkyUlozeni = [];
   h.vybranyDruh = [];
+  h.porovnani = [];
 });
 
 describe('ArchivTabulekNahrani', () => {
@@ -113,6 +123,26 @@ describe('ArchivTabulekNahrani', () => {
     await waitFor(() => expect(h.vybranyDruh).toContain('objednavky'));
     await waitFor(() => expect((screen.getByLabelText('Která tabulka') as HTMLSelectElement).value).toBe('objednavky'));
     expect((screen.getByRole('button', { name: /Uložit do statistik/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('řádky po 30. 6.: porovnání tabulka × appka u souboru; jiný druh tabulky = porovnat s jinými zápisy', async () => {
+    const po = (den: string) => ({
+      zdroj: 'prodejna' as const, den, radek: 40, pivo: '12° Světlá', pivoText: null, limonada: false, odberatelText: null,
+      druhObalu: 'bottle' as const, objemL: 1, kusu: 3, litry: 3,
+    });
+    h.cteni.set('44', vysledek('prodejna', 1, { poMezi: 2, poMeziRadky: [po('2026-07-02'), po('2026-08-20')] }));
+    h.cteni.set('45', vysledek('lahve', 1));
+    render(<ArchivTabulekNahrani open onClose={() => {}} />);
+    await screen.findByText('Co je v archivu');
+    vyberSoubory(soubor('prodejna.xlsx', 44), soubor('lahve.xlsx', 45));
+    const karty = await screen.findAllByTestId('archiv-soubor');
+    const porovnani = within(karty[0]).getByTestId('archiv-proti-appce');
+    await waitFor(() => expect(within(porovnani).getAllByTestId('archiv-proti-appce-mesic')).toHaveLength(2));
+    expect(within(porovnani).getByTestId('archiv-proti-appce-souhrn').textContent).toBe(' — liší se 2 z 2 měsíců');
+    expect(h.porovnani).toEqual([['prodejna', '2026-07-01', '2026-08-20']]);
+    expect(within(karty[1]).queryByTestId('archiv-proti-appce')).toBeNull();
+    fireEvent.change(within(karty[0]).getByLabelText('Která tabulka'), { target: { value: 'keg' } });
+    await waitFor(() => expect(h.porovnani[h.porovnani.length - 1]).toEqual(['keg', '2026-07-01', '2026-08-20']));
   });
 
   it('dvakrát stejná tabulka, nečitelný soubor nebo chybějící migrace — uložit nejde', async () => {

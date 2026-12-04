@@ -185,6 +185,13 @@
   **Když majitel hlásí špatného odběratele z tabulek:** podívej se do `archiv_odberatele` (rozhodnutí, `nastavil_jmeno`,
   `updated_at`) a do `place_aliases` (naučená zkratka, ta se přiřadí sama) — nehádat; opraví to majitel v okně
   („Přiřazeno" → Změnit / Zrušit), zkratku v Odběratelé, piva, obaly → Odběratelé → „Naučení odběratelé".
+- **Tabulka × appka po 30. 6.** (majitel 3. 12. 2026: „Sou ve fasování obchodu v Excelu lahve červenec a srpen shodné s
+  aplikací?", vybral „Porovnání v okně nahrání"): řádky po 30. 6. čtení vrací zvlášť (`poMeziRadky`, bez sporných míst,
+  neukládají se) a okno nahrání je porovná se zápisy appky (`src/components/ArchivProtiAppce.tsx`, výpočet
+  `src/lib/archivProtiAppce.ts`, data `src/lib/archivProtiAppceData.ts`): Stáčení KEG × stáčení bez „Řez:", Řezání ×
+  „Řez:", lahve × stáčení lahví, prodejna × `fasovani_private`, objednávky × objednávky bez storna podle dne závozu.
+  Období od 1. dne měsíce prvního zápisu po 30. 6. do posledního zápisu tabulky; pivo bez háčků a velkých písmen, obal
+  druh + objem. Jen ukazuje — rozdíly neopravovat (pravidlo „Data neopravuj"), ani v tabulce, ani v appce.
 - **Když majitel hlásí, že čísla ze starších tabulek nesedí:** podívej se do `archiv_tabulek_nahrani` (zdroj, soubor,
   počet řádků, `souhrn` s litry, měsíci a počtem sporných míst, kdo a kdy nahrál) — nehádat. Sporná místa ukáže okno
   nahrání po vybrání téhož souboru.
