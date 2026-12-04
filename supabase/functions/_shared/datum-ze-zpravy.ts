@@ -195,19 +195,39 @@ export function bezData(text: string, dnes: string = datumPraha()): string {
 /**
  * „Pozítří", „zítra", „dnes" → datum podle dneška zprávy (YYYY-MM-DD), nebo null.
  * Přednost má pozítří (obsahuje „zítří", ne „zítra"), pak zítra, pak dnes.
+ *
+ * Slovo z věty o faktuře, mailu nebo platbě den závozu neurčuje. Majitel 4. 12. 2026 ke zprávě
+ * „…prosím fakturu poslat dnes mailem? … Vyzvedne pan … v příštím týdnu": appka z „dnes" udělala
+ * závoz ve čtvrtek 3. 12., i když „dnes" patřilo faktuře. Věta = úsek mezi koncem řádku a znaky
+ * . , ; : ! ? ( ) — stejně jako v ./den-zavozu.ts.
  */
 export function relativniDen(text: string | null | undefined, dnes: string = datumPraha()): { datum: string; den: string; slovo: string } | null {
   if (!text) return null;
   const posun = [
-    { re: /(?<!\p{L})poz[ií]t[rř][ií](?!\p{L})/iu, dny: 2 },
-    { re: /(?<!\p{L})z[ií]tra(?!\p{L})/iu, dny: 1 },
-    { re: /(?<!\p{L})dnes(?!\p{L})/iu, dny: 0 },
+    { re: /(?<!\p{L})poz[ií]t[rř][ií](?!\p{L})/giu, dny: 2 },
+    { re: /(?<!\p{L})z[ií]tra(?!\p{L})/giu, dny: 1 },
+    { re: /(?<!\p{L})dnes(?!\p{L})/giu, dny: 0 },
   ];
   for (const p of posun) {
-    const m = text.match(p.re);
-    if (!m) continue;
-    const datum = iso(utc(dnes) + p.dny * DEN_MS);
-    return { datum, den: KODY_DNU[new Date(utc(datum)).getUTCDay()], slovo: m[0] };
+    for (const m of text.matchAll(p.re)) {
+      const od = m.index ?? 0;
+      if (VETA_O_FAKTURE.test(bezDiakritiky(vetaKolem(text, od, od + m[0].length)))) continue;
+      const datum = iso(utc(dnes) + p.dny * DEN_MS);
+      return { datum, den: KODY_DNU[new Date(utc(datum)).getUTCDay()], slovo: m[0] };
+    }
   }
   return null;
+}
+
+/** Věta o faktuře, mailu, platbě nebo fakturačních údajích (text bez diakritiky). */
+const VETA_O_FAKTURE = /faktur|mail|platb|zaplat|uhrad|vyuctov|dobropis|na ucet|cislo uctu|udaj/;
+
+/** Úsek textu kolem pozice: od předchozí do další hranice věty (konec řádku, . , ; : ! ? ( )). */
+function vetaKolem(text: string, od: number, doIdx: number): string {
+  const hranice = /[\n.,;:!?()]/;
+  let a = od;
+  while (a > 0 && !hranice.test(text[a - 1])) a--;
+  let b = doIdx;
+  while (b < text.length && !hranice.test(text[b])) b++;
+  return text.slice(a, b);
 }

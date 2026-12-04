@@ -17,7 +17,7 @@ import { consumeOrdersItemFilter, consumeOrdersAutoImportRequest, consumeOrdersO
 import { businessDateISO, posunMesic, posunDen } from '../lib/businessDate';
 import { computeVariantTotals } from '../lib/variantTotals';
 import { vyhovujeDruhu, type DruhObaluFiltr } from '../lib/druhObalu';
-import { denZavozuProUlozeni, jeAutomatickyBezZavozu } from '../lib/bezZavozu';
+import { denZavozuProUlozeni, jeAutomatickyBezZavozu, jeBezZavozuZeZpravy } from '../lib/bezZavozu';
 import { DEN_KDY, vychoziDenZavozu } from '../lib/denZavozu';
 
 import { PlaceCombobox } from '../components/PlaceCombobox'; // Assuming this is needed
@@ -804,7 +804,7 @@ export default function Orders({
       // okno neptalo (odpověď schválená jako nová objednávka), rozhodne jméno
       // odběratele (lib/bezZavozu.ts). Bez dne takové objednávce databáze doplní
       // den objednávky (doplnit_datum_zavozu) — pivo odchází dnes.
-      const bezZavozu = message.bez_zavozu ?? jeAutomatickyBezZavozu(placeNameFree);
+      const bezZavozu = message.bez_zavozu ?? jeBezZavozuZeZpravy(placeNameFree, message.message_text);
 
       // ⚠️ Kontrola duplicity — aby dva lidé nezadali ve stejnou chvíli stejnou
       // objednávku (např. oba kliknou na „Schválit“ u téže zprávy).

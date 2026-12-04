@@ -88,6 +88,48 @@ describe('zítra, pozítří, dnes podle dne zprávy', () => {
     expect(relativniDen('zítřejší', DNES)).toBeNull();
   });
 
+  // Majitel 4. 12. 2026: „…fakturu poslat dnes mailem? … Vyzvedne pan … v příštím týdnu" dalo
+  // závoz „dnes" — to slovo patřilo faktuře. Věta o faktuře, mailu nebo platbě den neurčuje.
+  it('„dnes / zítra" z věty o faktuře, mailu nebo platbě není den závozu', () => {
+    expect(relativniDen('Prosím zálohovou fakturu, kdyby šlo, poslat dnes mailem? Vyzvedne pan Novák v příštím týdnu', DNES)).toBeNull();
+    expect(relativniDen('Fakturu pošlu zítra. Na pátek 2x30', DNES)).toBeNull();
+    expect(relativniDen('dnes zaplatím na účet', DNES)).toBeNull();
+    expect(relativniDen('fakturační údaje pošlu zítra', DNES)).toBeNull();
+    expect(relativniDen('Pošlete prosím dnes vyúčtování', DNES)).toBeNull();
+  });
+
+  it.each([
+    'Dnes pošlu mailem',
+    'Platba dnes převodem',
+    'Dnes zaplatím hotově',
+    'Uhradím zítra',
+    'Dobropis pošlete dnes',
+    'Pošlu dnes na účet',
+    'Číslo účtu pošlu zítra',
+    'Údaje pošlu zítra',
+  ])('věta o penězích nebo papírech „%s" den závozu neurčuje', (text) => {
+    expect(relativniDen(text, DNES)).toBeNull();
+  });
+
+  // Věta = úsek mezi koncem řádku a . , ; : ! ? ( ) — faktura v sousední větě „dnes" nezruší.
+  it.each([
+    'Faktura mailem: dnes 2x30',
+    'Dnes 2x30! Fakturu mailem',
+    'Pošlete fakturu mailem? Dnes 2x30',
+    'Dnes 2x30 (fakturu mailem)',
+    '(fakturu mailem) dnes 2x30',
+  ])('hranice věty: „%s" = dnes', (text) => {
+    expect(relativniDen(text, DNES)).toMatchObject({ datum: DNES, den: 'pa' });
+  });
+
+  it('jiná věta ve zprávě dál platí: „zítra 2x50, fakturu mailem" = zítra', () => {
+    expect(relativniDen('Zítra 2x50 12sv, fakturu prosím mailem', DNES)).toMatchObject({ datum: '2026-11-07', slovo: 'Zítra' });
+    expect(relativniDen('Na zítra 2x30. Fakturu pošlu dnes mailem', DNES)).toMatchObject({ datum: '2026-11-07' });
+    expect(relativniDen('fakturu dnes mailem\nna pozítří 1x50', DNES)).toMatchObject({ datum: '2026-11-08' });
+    // „dnes" se vezme z druhé věty, když první je o faktuře
+    expect(relativniDen('Faktura dnes mailem; dnes odpoledne 2x30', DNES)).toMatchObject({ datum: '2026-11-06', slovo: 'dnes' });
+  });
+
   it('přes konec měsíce a roku', () => {
     expect(relativniDen('zítra', '2026-11-30')?.datum).toBe('2026-12-01');
     expect(relativniDen('pozítří', '2026-12-31')?.datum).toBe('2027-01-02');
