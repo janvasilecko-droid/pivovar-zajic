@@ -38,6 +38,7 @@ import { DenZavozuTlacitka } from './DenZavozuTlacitka';
 import { nactiZvyklosti, neobvykleMnozstvi, type Zvyklosti } from '../lib/zvyklostiOdberatele';
 import { vychoziDenZavozu } from '../lib/denZavozu';
 import { jeAutomatickyBezZavozu, klicDne } from '../lib/bezZavozu';
+import { jeOsobniOdber } from '../../supabase/functions/_shared/osobni-odber';
 import { IkonaBezZavozu } from './objednavky/BezZavozu';
 import { useMaleSudy, useHlidaniMalychSudu } from '../lib/useMaleSudy';
 import { rozdelMaleSudyVObjednavce, silaPiva } from '../lib/maleSudy';
@@ -994,7 +995,10 @@ export function WhatsAppOrderReviewModal(props: WhatsAppOrderReviewModalProps) {
   // (a s „příští týden" ve zprávě tentýž den o týden později).
   // Majitel 23. 11. 2026 k objednávkám z WhatsAppu: „3 ano".
   // Odpověď upravující existující objednávku její hlavičku nemění — tam se neptáme.
-  const bezZavozuSamo = jeAutomatickyBezZavozu(placeName || msg?.parsed_place_name);
+  // „Vyzvedne pan …" / „přijede si pro to" (4. 12. 2026) — zaškrtne se samo i podle zprávy (_shared/osobni-odber.ts).
+  const bezZavozuPodleOdberatele = jeAutomatickyBezZavozu(placeName || msg?.parsed_place_name);
+  const bezZavozuPodleZpravy = !bezZavozuPodleOdberatele && jeOsobniOdber(msg?.message_text);
+  const bezZavozuSamo = bezZavozuPodleOdberatele || bezZavozuPodleZpravy;
   const bezZavozu = !msg?.amends_order_id && (bezZavozuRucne ?? bezZavozuSamo);
   const dnesProDen = businessDateISO();
   const denVychozi = msg?.amends_order_id
@@ -2077,7 +2081,7 @@ export function WhatsAppOrderReviewModal(props: WhatsAppOrderReviewModalProps) {
                     <span className="block text-udaj font-bold text-neutral-700">
                       {!bezZavozu
                         ? 'Zaškrtni, když si odběratel bere pivo sám a nejde do trasy.'
-                        : `${bezZavozuRucne === null ? 'Zaškrtnuto samo podle odběratele. ' : ''}${
+                        : `${bezZavozuRucne === null ? (bezZavozuPodleZpravy ? 'Zaškrtnuto samo — podle zprávy si pivo vyzvedne. ' : 'Zaškrtnuto samo podle odběratele. ') : ''}${
                           denJeVychozi
                             ? 'Den ve zprávě není — pivo se odečte ze skladu dnes. Jiný den vyber níž.'
                             : 'Odběratel si bere pivo sám, nejde do trasy.'}`}

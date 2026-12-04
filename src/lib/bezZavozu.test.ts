@@ -2,7 +2,7 @@
 // automaticky ji zaskrtni kdyz bude mates,jitka,restaurace,terasa u zbytku
 // se musi zadat rucne."
 import { describe, it, expect } from 'vitest';
-import { denZavozuProUlozeni, jeAutomatickyBezZavozu, klicDne } from './bezZavozu';
+import { denZavozuProUlozeni, jeAutomatickyBezZavozu, jeBezZavozuZeZpravy, klicDne } from './bezZavozu';
 
 describe('jeAutomatickyBezZavozu', () => {
   it('zaškrtne se samo pro jmenované odběratele', () => {
@@ -122,5 +122,19 @@ describe('denZavozuProUlozeni', () => {
   it('neplatné datum objednávky nic nedomýšlí', () => {
     expect(denZavozuProUlozeni({ bezZavozu: true, den: '', datum: '', datumObjednavky: '' })).toEqual({ den: null, datum: null });
     expect(denZavozuProUlozeni({ bezZavozu: true, den: '', datum: '', datumObjednavky: '16. 11. 2026' })).toEqual({ den: null, datum: null });
+  });
+});
+
+describe('jeBezZavozuZeZpravy (4. 12. 2026: „Vyzvedne pan … v příštím týdnu")', () => {
+  it('jmenovaný odběratel nebo zpráva o osobním odběru', () => {
+    expect(jeBezZavozuZeZpravy('Jitka', '2x30 12sv')).toBe(true);
+    expect(jeBezZavozuZeZpravy('Hospoda U Lípy', '2x30 12sv. Vyzvedne pan Novák v pátek')).toBe(true);
+    expect(jeBezZavozuZeZpravy(null, 'přijedu si pro to zítra')).toBe(true);
+  });
+
+  it('jinak ne — ani prázdné sudy k vyzvednutí řidičem', () => {
+    expect(jeBezZavozuZeZpravy('Hospoda U Lípy', '2x30 12sv na středu')).toBe(false);
+    expect(jeBezZavozuZeZpravy('Hospoda U Lípy', '2x30 12sv, vyzvedněte prázdné sudy')).toBe(false);
+    expect(jeBezZavozuZeZpravy(null, null)).toBe(false);
   });
 });

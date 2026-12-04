@@ -9,7 +9,7 @@ import { AlertCircle, AlertTriangle, ArrowDownUp, Check, CheckSquare, Clock, Cop
 import { zalogujANahlas } from '../lib/chybyHlaseni';
 import { businessDateISO } from '../lib/businessDate';
 import { denADatumZeZpravyNeboVychozi } from '../lib/denZavozu';
-import { jeAutomatickyBezZavozu } from '../lib/bezZavozu';
+import { jeBezZavozuZeZpravy } from '../lib/bezZavozu';
 import { textRikaPristiTyden } from '../../supabase/functions/_shared/den-zavozu';
 
 interface WhatsAppAutoProcessorModalProps {
@@ -159,9 +159,11 @@ export function WhatsAppAutoProcessorModal(props: WhatsAppAutoProcessorModalProp
       if (!message) return;
 
       // 🚚❌ Jmenovaní odběratelé jsou bez závozu i tady (lib/bezZavozu.ts) — název
-      // z katalogu má přednost před tím, jak ho napsala zpráva.
-      const bezZavozu = jeAutomatickyBezZavozu(
+      // z katalogu má přednost před tím, jak ho napsala zpráva. A taky když si pivo
+      // podle zprávy vyzvedne sám („Vyzvedne pan …", 4. 12. 2026).
+      const bezZavozu = jeBezZavozuZeZpravy(
         props.places.find((p) => p.id === parsedResult.placeId)?.name ?? parsedResult.placeName,
+        message.message_text,
       );
       // Den ze zprávy, jinak výchozí den odběratele (středa), bez závozu dnešek — lib/denZavozu.ts.
       const zavoz = denADatumZeZpravyNeboVychozi({

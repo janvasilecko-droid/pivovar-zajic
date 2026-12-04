@@ -18,6 +18,8 @@
 // „Mates" samotný v katalogu není — odběratel se jmenuje „Mates Rybárna",
 // proto tu jsou oba názvy (do 23. 11. 2026 se mu pole nezaškrtlo nikdy).
 // Stejně „Toužim": v katalogu „Chlapy z Toužimi".
+import { jeOsobniOdber } from '../../supabase/functions/_shared/osobni-odber';
+
 const AUTOMATICKY_BEZ_ZAVOZU = [
   'mates', 'mates rybarna', 'jitka', 'restaurace', 'terasa',
   'egon', 'martin', 'chlapy z touzimi', 'touzim',
@@ -32,6 +34,15 @@ export function jeAutomatickyBezZavozu(placeName: string | null | undefined): bo
   const n = norm(placeName ?? '');
   if (!n) return false;
   return AUTOMATICKY_BEZ_ZAVOZU.includes(n);
+}
+
+/**
+ * „Bez závozu" u objednávky ze zprávy: jmenovaný odběratel, nebo zpráva říká, že si pivo vyzvedne sám
+ * („Vyzvedne pan Novák", „přijede si pro to", „osobní odběr" — viz _shared/osobni-odber.ts).
+ * Majitel 4. 12. 2026 ke zprávě „… Vyzvedne pan … v příštím týdnu": „Ano, oprav i den".
+ */
+export function jeBezZavozuZeZpravy(placeName: string | null | undefined, text: string | null | undefined): boolean {
+  return jeAutomatickyBezZavozu(placeName) || jeOsobniOdber(text);
 }
 
 const KLICE_DNU = ['po', 'ut', 'st', 'ct', 'pa', 'so', 'ne'] as const;

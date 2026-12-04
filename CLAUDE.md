@@ -137,6 +137,17 @@
   mixu s jedním pivem („10 kartonů na 2x0,5l 12sv") = kartony × lahve. Jen u textu (u fotky může být údaj z kontextu
   jiné zprávy). 4. 12. přehráno na 536 uložených zprávách: změnila by se jen ta.
 
+## Den závozu a osobní odběr ze zprávy
+- Majitel 4. 12. 2026 (zpráva ze 3. 12. „…fakturu poslat dnes mailem? … Vyzvedne pan … v příštím týdnu" dostala závoz
+  „dnes"): „Ano, oprav i den". „Dnes / zítra / pozítří" z věty o faktuře, mailu, platbě nebo fakturačních údajích den
+  závozu neurčuje (`relativniDen` v `supabase/functions/_shared/datum-ze-zpravy.ts`, sdílí server i appka); věta = úsek mezi
+  koncem řádku a . , ; : ! ? ( ). „Vyzvedne / vyzvednou", „vyzvednu si", „přijede si (pro)", „osobní odběr" zaškrtnou
+  v kontrole i v rychlém schválení „Bez závozu" (`jeOsobniOdber` v `_shared/osobni-odber.ts`, `jeBezZavozuZeZpravy`
+  v `src/lib/bezZavozu.ts`) — ne rozkaz/neurčitek („vyzvedněte", „vyzvednout") a ne věta s prázdnými sudy, lahvemi či
+  přepravkami (úkol pro řidiče, `src/lib/zavozUkoly.ts`). Bez dne pak platí dnešní den v týdnu, s „příští týden" o týden
+  později. Přehráno 4. 12. na 536 zprávách: den se změnil jen u té jedné, osobní odběr poznal 8 zpráv (všechny skutečné).
+  Pravidla měň jen s přehráním na uložených zprávách (`whatsapp_incoming`, starý × nový kód vedle sebe).
+
 ## Export do Excelu e-mailem
 - Majitel 2. 12. 2026: „udělej tam tlačítko rovnou odeslat email, ať to nemusím ukládat, ale rovnou poslat na mail účetní
   a sobě". Export do Excelu → „Odeslat e-mailem" (`src/components/EmailExportu.tsx`) pošle tentýž sešit přes edge funkci

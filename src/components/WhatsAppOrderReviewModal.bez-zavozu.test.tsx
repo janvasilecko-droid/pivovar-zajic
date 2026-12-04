@@ -142,6 +142,31 @@ describe('kontrola zprávy — „Bez závozu" podle odběratele', () => {
   });
 });
 
+describe('kontrola zprávy — „Bez závozu" a den podle textu zprávy (4. 12. 2026)', () => {
+  it('„Vyzvedne pan … v příštím týdnu": zaškrtnuto samo podle zprávy, den odběru o týden později (po 30. 11.)', async () => {
+    otevri(zHospody({ message_text: 'Hospoda U Lípy\n2x30 12sv\nVyzvedne pan Novák v příštím týdnu' }));
+    await nacteno();
+    expect(bezZavozu().checked).toBe(true);
+    expect(screen.getByText(/Zaškrtnuto samo — podle zprávy si pivo vyzvedne/)).toBeTruthy();
+    expect(screen.getByText(/Den odběru/)).toBeTruthy();
+    expect(screen.getByText(/→ po 30\. 11\./)).toBeTruthy();
+    expect(screen.getByText(/příští týden podle zprávy/)).toBeTruthy();
+  });
+
+  it('„fakturu poslat dnes mailem" není dnešní závoz: zůstane výchozí středa 25. 11.', async () => {
+    otevri(zHospody({ message_text: 'Hospoda U Lípy\n2x30 12sv\nProsím fakturu poslat dnes mailem' }));
+    await nacteno();
+    expect(bezZavozu().checked).toBe(false);
+    expect(screen.getByText(/→ st 25\. 11\./)).toBeTruthy();
+  });
+
+  it('řidič má vyzvednout prázdné sudy → bez závozu se nezaškrtne', async () => {
+    otevri(zHospody({ message_text: 'Hospoda U Lípy\n2x30 12sv\nPři závozu vyzvedněte prázdné sudy' }));
+    await nacteno();
+    expect(bezZavozu().checked).toBe(false);
+  });
+});
+
 describe('kontrola zprávy — ruční přepnutí a výběr dne', () => {
   it('zaškrtnutí u Hospody U Lípy přepne den ze středy na dnešek a schová 1. / 2. závoz; odškrtnutí vrátí středu', async () => {
     otevri(zHospody());
