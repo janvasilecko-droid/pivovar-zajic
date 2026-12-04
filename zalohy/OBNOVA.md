@@ -48,10 +48,24 @@ Pořadí tabulek a vazby řeší skript sám (`scripts/lib/zalohaTabulky.mjs`),
 včetně kruhového odkazu objednávky ↔ WhatsApp zprávy — ten se doplní ve
 druhém kole.
 
+Dvě tabulky se neobnovují podle klíče, ale **podle obsahu** (řádek se stejným
+obsahem se nechá být, chybějící se vloží): starší data z tabulek
+(`archiv_tabulek` — číslo řádku přiděluje databáze, po obnově je jiné)
+a říjnový archiv tanků (`cellar_tanks_archiv_2026_10` — nemá klíč, přebytečné
+řádky v něm proto `--smazat-navic` nesmaže). Opakované spuštění nic nezdvojí.
+
+### Je v záloze všechno?
+
+Záloha se při každém běhu zeptá databáze, jaké tabulky v ní jsou. Když najde
+tabulku, která není v záloze ani mezi vědomě vynechanými, zálohu uloží, ale běh
+skončí chybou a založí se issue — a v `zalohy/README.md` je ji vidět jménem.
+Do 4. 12. 2026 se takhle potichu nezálohovalo dvanáct novějších tabulek.
+
 ### Co v záloze není
 
-API klíče (`app_secrets`), přihlášení WhatsApp mostu (`whatsapp_session`)
-a push odběry. Po obnově na novou databázi se musí klíče vložit znovu,
+API klíče (`app_secrets`), přihlášení WhatsApp mostu (`whatsapp_session`),
+push odběry a rozběhnuté odpočty na Ploše (`odpocty_push`). Po obnově na novou
+databázi se musí klíče vložit znovu,
 WhatsApp spárovat a prohlížeče se k upozorněním přihlásí samy.
 
 ### Zkouška obnovy

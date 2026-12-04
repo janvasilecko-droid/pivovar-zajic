@@ -80,6 +80,11 @@ jobs:
           git pull --rebase origin main
           git push
 
+      # 🔎 Tabulka, která v databázi je a v záloze ne (zapomenutá nová tabulka) — záloha
+      # je uložená, ale běh skončí chybou, ať vznikne issue. Viz scripts/zaloha-objednavek.mjs.
+      - name: Tabulky mimo zálohu
+        run: node scripts/tabulky-mimo-zalohu.mjs
+
       # Hlavní záloha je uložená; selhání zálohy bible ať se i tak ohlásí (issue).
       - name: Selhání zálohy projektu bible
         if: steps.bible.outcome == 'failure'
