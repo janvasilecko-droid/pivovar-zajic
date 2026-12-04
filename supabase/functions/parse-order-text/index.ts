@@ -7,6 +7,7 @@ import { ctiSPoradim, NEPRECTENO, signalSCasem, type DrahaCteni } from "../_shar
 import { REZERVA_PRO_ZALOHY_MS, stropCteni } from "../_shared/cas-cteni.ts";
 import { PRAVIDLA_CTENI_OBJEDNAVEK, RUKOPIS_LISTKU } from "../_shared/order-rules.ts";
 import { prepisFotkyGoogle, sekceOcr, textSOcr } from "../_shared/google-ocr.ts";
+import { otazkaOKartonech, rozpocitejKartony } from "../_shared/kartony-mix.ts";
 
 // ⏱️ Časové stropy pro jednotlivé AI poskytovatele.
 // ---------------------------------------------------------------------------
@@ -1044,6 +1045,19 @@ ${photoSection}`;
       .filter((o: unknown): o is string => typeof o === "string" && o.trim().length > 0)
       .map((o: string) => o.trim())
       .slice(0, 3);
+
+    // 📦 „55 kartonů na 4x0,33l, mix druhů po jednom: 12sv, 12tm, …" = každé pivo 55 ks 0,33 l
+    // (majitel 4. 12. 2026). AI se na to ptá, protože pravidla říkají „množství nehádej" — tady
+    // se to dopočítá napevno, jen když zpráva řekne všechno (viz _shared/kartony-mix.ts).
+    // Jen u textu: u fotky by údaj o kartonech mohl být z kontextu jiné zprávy.
+    if (rawText && !imageBase64) {
+      const kartony = rozpocitejKartony(parsed.items, rawText);
+      if (kartony) {
+        parsed.items = kartony.items;
+        parsed.otazky = (parsed.otazky ?? []).filter((o) => !otazkaOKartonech(o));
+        console.log(`parse-order-text: kartony ${kartony.karton.kartonu}× po ${kartony.karton.kusuVKartonu} (mix po ${kartony.poKolika}) → každé pivo ${kartony.kusu} ks`);
+      }
+    }
 
     return new Response(
       JSON.stringify({ ...parsed, _provider: pouzityProvider, _provider_chyby: chybyProvideru, _zalozni: zalozniCteniFotky }),
