@@ -297,10 +297,21 @@
   zkouska-verze`. **Session z `whatsapp_session` nikdy nečti ani nepoužívej** (jen názvy klíčů a časy).
 - Zprávy z doby výpadku doručí WhatsApp po připojení jako dávku `append`; most je zpracuje (`lib/prijem.js`) a vlastní
   odeslané zprávy knihovna neohlašuje (`emitOwnEvents: false`). Patří to k sobě — neměnit jedno bez druhého.
+- **Náhradní cesta, když most nejede** (majitel 4. 12. 2026): Objednávky → WhatsApp → „Vložit ručně“ — zkopírovaná zpráva
+  jde do `whatsapp_incoming` se stavem `pending` a `webhook_id` „rucne-…“ (`src/lib/rucniZpravaWhatsApp.ts`), dál stejně
+  jako zpráva z mostu. Odesílatel jen ze seznamu povolených (brána ostatní tiše zahodí). Do `whatsapp_prijem_log` se
+  nezapisuje, takže dlaždice „WhatsApp nechodí“ dál hlásí výpadek mostu; klepnutí na ni otevře čtení zpráv.
 - Most nenasazuje ani netestuje CI. Testy: `cd whatsapp-bridge && npm ci --omit=dev --ignore-scripts && npm test`.
   Po sloučení změny ve `whatsapp-bridge/` ověř, že `whatsapp_most_stav.verze` je nový commit; když se do ~10 minut
   nezmění, Render ho sám nenasadil a majitel musí v https://dashboard.render.com u služby `whatsapp-bridge` dát
   „Manual Deploy → Deploy latest commit“.
+
+## Předání a stálý klíč APK
+- Předávací stránka pro jiného programátora: `docs/predani.md` (služby, přístupy jen jménem, spuštění, nasazení, zálohy).
+  Při velké změně služeb nebo nasazení ji aktualizuj.
+- Stálý podpis APK (majitel 4. 12. 2026): secret `ANDROID_DEBUG_KEYSTORE` (keystore v base64, heslo `android`, alias
+  `androiddebugkey`) → krok „Stálý podpisový klíč pro APK“ v `deploy.yml`. Secrets přes `gh` odsud nastavit nejde (proxy
+  API secrets blokuje) — vkládá je majitel: https://github.com/janvasilecko-droid/pivovar-zajic/settings/secrets/actions/new
 
 ## Pivovarská bible (odborná knihovna + AI sládek)
 - AI je **Claude (Anthropic API), ne Gemini** — rozhodnutí majitele 30. 10. 2026

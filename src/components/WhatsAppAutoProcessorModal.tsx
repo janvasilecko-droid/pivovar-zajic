@@ -11,6 +11,8 @@ import { businessDateISO } from '../lib/businessDate';
 import { denADatumZeZpravyNeboVychozi } from '../lib/denZavozu';
 import { jeBezZavozuZeZpravy } from '../lib/bezZavozu';
 import { textRikaPristiTyden } from '../../supabase/functions/_shared/den-zavozu';
+import { RucniZpravaWhatsApp } from './RucniZpravaWhatsApp';
+import { jeRucneVlozena } from '../lib/rucniZpravaWhatsApp';
 
 interface WhatsAppAutoProcessorModalProps {
   isOpen: boolean;
@@ -59,6 +61,8 @@ export function WhatsAppAutoProcessorModal(props: WhatsAppAutoProcessorModalProp
   // dokončí uložení a zpráva zmizí ze seznamu po loadMessages().
   const [importingIds, setImportingIds] = useState<Set<string>>(new Set());
   const [allowedSenders, setAllowedSenders] = useState<WhatsAppSender[]>([]);
+  // Náhradní cesta, když WhatsApp most nejede: zpráva vložená ručně (4. 12. 2026).
+  const [rucneOtevreno, setRucneOtevreno] = useState(false);
   // Filtr „jen ⚠" a řazení (#8)
   const [filterMismatchOnly, setFilterMismatchOnly] = useState(false);
   // Výchozí je OD NEJSTARŠÍCH — je to fronta práce, ne zpravodajství: nejdřív
@@ -319,7 +323,15 @@ export function WhatsAppAutoProcessorModal(props: WhatsAppAutoProcessorModalProp
               ? `${messages.length} ${messages.length === 1 ? 'zpráva čeká' : 'zpráv čeká'} — klepněte a zkontrolujte místo, den a položky`
               : 'Žádné nové zprávy'}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setRucneOtevreno(true)}
+              disabled={processing}
+              className="btn-ghost btn-sm tap"
+            >
+              Vložit ručně
+            </button>
             <button
               onClick={() => loadMessages()}
               disabled={processing}
@@ -486,6 +498,14 @@ export function WhatsAppAutoProcessorModal(props: WhatsAppAutoProcessorModalProp
                         {message.sender_name && message.sender_name.trim() !== misto && (
                           <span className="text-xs text-neutral-500">{message.sender_name}</span>
                         )}
+                        {jeRucneVlozena(message) && (
+                          <span
+                            className="px-2 py-0.5 rounded-full text-xs bg-sky-100 text-sky-800"
+                            title="Zprávu někdo vložil do appky ručně (WhatsApp most nejel)"
+                          >
+                            vloženo ručně
+                          </span>
+                        )}
                         {!isSenderAllowed(allowedSenders, message.sender_name) && (
                           <span
                             className="px-2 py-0.5 rounded-full text-xs bg-primary-100 text-primary-800"
@@ -615,6 +635,18 @@ export function WhatsAppAutoProcessorModal(props: WhatsAppAutoProcessorModalProp
           </div>
         )}
       </div>
+      {rucneOtevreno && (
+        <RucniZpravaWhatsApp
+          open={rucneOtevreno}
+          onClose={() => setRucneOtevreno(false)}
+          odesilatele={allowedSenders}
+          onVlozeno={() => {
+            setRucneOtevreno(false);
+            setStatus('Zpráva je ve frontě. Přečte se sama do pár minut, nebo hned tlačítkem „Přečíst čekající“.');
+            void loadMessages();
+          }}
+        />
+      )}
     </Modal>
   );
 }

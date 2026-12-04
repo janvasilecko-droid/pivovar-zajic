@@ -98,9 +98,10 @@ Z hotového sestavení (`dist/`), nástroji es-check, doiuse a údaji MDN o podp
   `:is()` se seznamem tříd; jeho rozbalení by dalo stovky selektorů. Na starém prohlížeči mají tlačítka světlejší písmo.
 - **Čtečka PDF a import Excelu** (`pdf.js`, `xlsx`) potřebují novější prohlížeč; na starém se nenačtou, zbytek aplikace jede.
 - **APK**: Android 6 a starší ho nenainstaluje (`minSdkVersion = 24`; snížit bez zkoušky na zařízení nejde). Tam se aplikace
-  přidá na plochu z Chrome nebo uloží do záložek (stránka Instalace to řekne). **Podpis ladicím klíčem se nemění**: každé APK
-  z CI má jiný klíč, takže novou verzi nejde nainstalovat přes starší (nejdřív odinstalovat; stránka Instalace to připomíná).
-  Stálý podpisový klíč by to odstranil, ale chce, aby majitel přidal tajný klíč do GitHubu — zatím se nedělá.
+  přidá na plochu z Chrome nebo uloží do záložek (stránka Instalace to řekne). **Podpis:** od 4. 12. 2026 umí CI podepsat APK stálým klíčem
+  ze secretu `ANDROID_DEBUG_KEYSTORE` (krok „Stálý podpisový klíč pro APK“ v `deploy.yml`, postup v `docs/predani.md`).
+  Bez secretu má každé APK z CI jiný klíč a novou verzi nejde nainstalovat přes starší (nejdřív odinstalovat; stránka
+  Instalace to připomíná). První APK se stálým klíčem chce ještě jednu odinstalaci.
 - Telefony **bez Obchodu Play** nemají co aktualizovat; pomůže Firefox (aktualizuje se sám), bez záruky.
 
 ## Jak zvednout podlahu nebo přidat novou funkci prohlížeče
