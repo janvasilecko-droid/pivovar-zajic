@@ -8,6 +8,10 @@
 //  • že je to mix („mix", „míchané", „od každého", „druhů") po kolika kusech („po jednom/dvou/třech"),
 //  • a počet piv krát „po kolika" dá přesně počet lahví v kartonu (4 piva po jednom = 4 lahve).
 // Každé pivo pak dostane kartony × „po kolika" kusů. Když cokoli nesedí, nic se nemění a otázka AI zůstane.
+// Majitel týž den: „No, jsou kartony i po 3 nebo 2 lahvích… to tam máš vždy napsaný" — velikost kartonu se
+// proto bere vždy ze zprávy (2, 3, 4… lahve), nikdy napevno. Stejně jednoznačné jsou ještě dva tvary:
+//  • „mix" bez „po jednom": piv je přesně tolik, kolik lahví má karton → od každého jedna,
+//  • karton bez mixu s jedním pivem („10 kartonů na 2x0,5l 12sv"): celý karton je to pivo → kartony × lahve.
 // Je to jen čtení — uložené zprávy ani objednávky se tím neopravují.
 
 /** Položka, jak ji vrací AI (parse-order-text) — ostatní pole se nechávají beze změny. */
@@ -21,7 +25,7 @@ export type PolozkaCteni = {
 
 export type Karton = { kartonu: number; kusuVKartonu: number; objemL: number };
 
-const bezHacku = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const bezHacku = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 // „55 kartonu na 4x0,33l", „20 kartonů 6 x 0,5 l", „10 krabic po 12ks 0,33l" (text už bez háčků).
 const RE_KARTON = /(\d{1,4})\s*(?:x\s*)?(?:kartonu|kartony|karton|kartonku|kartonky|kartonek|krabic|krabice|krabicek|krabicky)\b[^\d\n]{0,25}?(\d{1,2})\s*(?:x|×|ks|kusu|kusech|kusy|kus)?\s*(?:po\s+)?(\d(?:[.,]\d{1,2})?)\s*l\b/g;
@@ -77,15 +81,24 @@ export type VysledekKartonu = {
  */
 export function rozpocitejKartony<T extends PolozkaCteni>(items: T[], text: string): (VysledekKartonu & { items: T[] }) | null {
   const karton = kartonyZTextu(text);
-  const poKolika = poKolikaZTextu(text);
-  if (!karton || !poKolika) return null;
-  const kusu = karton.kartonu * poKolika;
-  // Piva mixu: s pivem, s obalem kartonu (nebo bez obalu) a bez počtu — nebo s počtem „po kolika"
-  // (AI vzala „po jednom" jako 1 kus), případně už s dopočteným počtem (AI to někdy spočítá sama).
-  const pivaMixu = items.filter((p) => maPivo(p) && obalSedi(p, karton)
-    && (p.quantity == null || p.quantity === poKolika || p.quantity === kusu));
-  if (pivaMixu.length * poKolika !== karton.kusuVKartonu) return null;
-  const kDopocteni = pivaMixu.filter((p) => p.quantity !== kusu);
+  if (!karton) return null;
+  const { kartonu: n, kusuVKartonu: k } = karton;
+  const mix = RE_MIX.test(bezHacku(text ?? ''));
+  const poX = poKolikaZTextu(text);
+  // Jak se karton skládá (vždy jen podle toho, co zpráva říká):
+  //  • mix „po X" → od každého piva X lahví, piv je k / X,
+  //  • mix bez „po X" → od každého jedna, piv je přesně k,
+  //  • bez mixu → jedno pivo, celý karton (k lahví).
+  const poKolika = poX ?? (mix ? 1 : k);
+  const pocetPiv = k / poKolika; // bez mixu je poKolika = k → jedno pivo
+  const kusu = n * poKolika;
+  // Piva kartonu: s pivem, s obalem kartonu (nebo bez obalu) a bez počtu — nebo s počtem „po kolika"
+  // (AI vzala „po jednom" jako 1 kus), s počtem kartonů (AI ho vzala jako počet lahví) nebo už
+  // s dopočteným počtem (AI to někdy spočítá sama).
+  const piva = items.filter((p) => maPivo(p) && obalSedi(p, karton)
+    && (p.quantity == null || p.quantity === poKolika || p.quantity === kusu || p.quantity === n));
+  if (piva.length !== pocetPiv) return null;
+  const kDopocteni = piva.filter((p) => p.quantity !== kusu);
   const out = items
     .filter((p) => !jeRadekKartonu(p, karton))
     .map((p) => (kDopocteni.includes(p)
@@ -104,5 +117,5 @@ function jeRadekKartonu(p: PolozkaCteni, k: Karton): boolean {
 /** Otázka AI, kterou rozpočítání kartonů vyřešilo („jak rozdělit mix v kartonech…"). */
 export function otazkaOKartonech(otazka: string): boolean {
   const t = bezHacku(otazka ?? '');
-  return /karton|krabic|mix/.test(t) && /mnozstv|rozdel|kolik|pocet|pocty/.test(t);
+  return /karton|krabic|mix/.test(t) && /mnozstv|rozdel|kolik|pocet|pocty|lahv/.test(t);
 }

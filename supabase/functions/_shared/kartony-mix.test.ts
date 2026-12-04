@@ -74,6 +74,12 @@ describe('rozpocitejKartony', () => {
     expect(v.items.map((p) => [p.beer_name, p.quantity, p.package_label])).toEqual([['12° Světlá', 20, 'Lahve 0.5l'], ['Jantar', 20, 'Lahve 0.5l']]);
   });
 
+  it('po dvou: jedno pivo už spočítané, druhé bez počtu → dopočte se jen druhé', () => {
+    const text = '10 kartonů na 4x0,5l, míchané od každého po dvou: 12sv a Jantar';
+    const v = rozpocitejKartony([pol('12sv', '12° Světlá', 20, null), pol('Jantar', 'Jantar', null, null)], text)!;
+    expect(v.items.map((p) => [p.beer_name, p.quantity])).toEqual([['12° Světlá', 20], ['Jantar', 20]]);
+  });
+
   it('jiné položky ve zprávě (sud) zůstávají beze změny', () => {
     const sud = pol('a k tomu 2x50 12sv', '12° Světlá', 2, 'KEG 50l');
     const v = rozpocitejKartony([...odAi(), sud], `${ZPRAVA}\na k tomu 2x50 12sv`)!;
@@ -85,7 +91,7 @@ describe('rozpocitejKartony', () => {
 
   it('nesedí počet piv s kusy v kartonu, chybí „po jednom" nebo objem → nic se nemění (otázka AI zůstane)', () => {
     expect(rozpocitejKartony(odAi().slice(0, 4), ZPRAVA)).toBeNull(); // jen 3 piva na 4 lahve
-    expect(rozpocitejKartony(odAi(), ZPRAVA.replace(' po jednom', ''))).toBeNull();
+    expect(rozpocitejKartony(odAi(), ZPRAVA.replace('Do kartonu mix druhů po jednom:\n', ''))).toBeNull(); // 4 piva bez mixu
     expect(rozpocitejKartony(odAi(), ZPRAVA.replace('na 4x0,33l', 'po 4 kusech'))).toBeNull();
     expect(rozpocitejKartony(odAi(), 'Novák 2x50 12sv')).toBeNull();
   });
@@ -121,10 +127,58 @@ describe('rozpocitejKartony', () => {
   });
 });
 
+describe('rozpocitejKartony — kartony po 2 a 3 lahvích (majitel: „to tam máš vždy napsaný")', () => {
+  it('3 lahve, mix po jednom: každé ze tří piv kartony × 1', () => {
+    const text = 'Prosím 30 kartonů na 3x0,33l, mix po jednom: 12sv, 12tm, Osma';
+    const v = rozpocitejKartony([pol('12sv', '12° Světlá'), pol('12tm', '12° Tmavá'), pol('Osma', 'Osma')], text)!;
+    expect(v.items.map((p) => [p.beer_name, p.quantity])).toEqual([['12° Světlá', 30], ['12° Tmavá', 30], ['Osma', 30]]);
+  });
+
+  it('2 lahve 0,5 l, mix po jednom: každé ze dvou piv kartony × 1, obal 0,5 l', () => {
+    const text = '20 kartonů na 2x0,5l, do kartonu po jednom od každého druhu: 12sv, Jantar';
+    const v = rozpocitejKartony([pol('12sv', '12° Světlá', null, null), pol('Jantar', 'Jantar', null, null)], text)!;
+    expect(v.items.map((p) => [p.beer_name, p.quantity, p.package_label])).toEqual([['12° Světlá', 20, 'Lahve 0.5l'], ['Jantar', 20, 'Lahve 0.5l']]);
+  });
+
+  it('„mix" bez „po jednom": piv je tolik, kolik lahví má karton → od každého jedna; jinak nic', () => {
+    const text = '15 kartonů na 3x0,33l, mix: 12sv, 12tm, Osma';
+    const tri = [pol('12sv', '12° Světlá'), pol('12tm', '12° Tmavá'), pol('Osma', 'Osma')];
+    expect(rozpocitejKartony(tri, text)!.items.map((p) => p.quantity)).toEqual([15, 15, 15]);
+    expect(rozpocitejKartony(tri.slice(0, 2), text)).toBeNull(); // 2 piva na 3 lahve — nejde rozdělit
+    expect(rozpocitejKartony([...tri, pol('Jantar', 'Jantar')], text)).toBeNull(); // 4 piva na 3 lahve
+  });
+
+  it('karton s jedním pivem: kartony × lahve v kartonu (AI dala počet kartonů, nic, nebo lahve v kartonu)', () => {
+    const text = 'Novák 10 kartonů na 2x0,5l 12sv';
+    for (const q of [10, null, 2]) {
+      const v = rozpocitejKartony([pol('Novák 10 kartonů na 2x0,5l 12sv', '12° Světlá', q, 'Lahve 0.5l')], text)!;
+      expect(v.items.map((p) => [p.beer_name, p.quantity, p.package_label])).toEqual([['12° Světlá', 20, 'Lahve 0.5l']]);
+      expect(v.kusu).toBe(20);
+    }
+    // Už spočítané (20 lahví) se nemění; s řádkem kartonů bez piva se uklidí jen ten řádek.
+    expect(rozpocitejKartony([pol('…', '12° Světlá', 20, 'Lahve 0.5l')], text)).toBeNull();
+    const sKartony = rozpocitejKartony([pol('Novák 10 kartonů na 2x0,5l', null, 10), pol('12sv', '12° Světlá', 20, 'Lahve 0.5l')], text)!;
+    expect(sKartony.items.map((p) => [p.beer_name, p.quantity])).toEqual([['12° Světlá', 20]]);
+  });
+
+  it('karton s jedním pivem a další položky: sud i jiné lahve zůstanou; dvě piva bez mixu → nic', () => {
+    const text = 'Novák 10 kartonů na 2x0,5l 12sv, k tomu 1x30 Jantar a 7 lahví 0,5 Osma';
+    const v = rozpocitejKartony([
+      pol('10 kartonů na 2x0,5l 12sv', '12° Světlá', 10, 'Lahve 0.5l'),
+      pol('1x30 Jantar', 'Jantar', 1, 'KEG 30l'),
+      pol('7 lahví 0,5 Osma', 'Osma', 7, 'Lahve 0.5l'),
+    ], text)!;
+    expect(v.items.map((p) => [p.beer_name, p.quantity])).toEqual([['12° Světlá', 20], ['Jantar', 1], ['Osma', 7]]);
+    const dve = rozpocitejKartony([pol('12sv', '12° Světlá', 10, 'Lahve 0.5l'), pol('Jantar', 'Jantar', null, 'Lahve 0.5l')], 'Novák 10 kartonů na 2x0,5l 12sv Jantar');
+    expect(dve).toBeNull();
+  });
+});
+
 describe('otazkaOKartonech', () => {
   it('otázka „jak rozdělit mix v kartonech" je vyřešená, jiné otázky ne', () => {
     expect(otazkaOKartonech('U mixu piv v kartonech nejsou uvedena konkrétní množství pro jednotlivá piva (12sv, 12tm) — jak je rozdělit?')).toBe(true);
     expect(otazkaOKartonech('Kolik kusů je v kartonu?')).toBe(true);
+    expect(otazkaOKartonech('Je „10 kartonů" 10 lahví, nebo 20?')).toBe(true);
     expect(otazkaOKartonech('Fakturovat včetně kartonu — přidat karton jako položku?')).toBe(false);
     expect(otazkaOKartonech('Ve zprávě není odběratel — pro koho to je?')).toBe(false);
   });

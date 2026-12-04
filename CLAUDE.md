@@ -132,7 +132,10 @@
   piva bez počtu a otázku. Server (`parse-order-text`) to teď rozpočítá napevno (`supabase/functions/_shared/kartony-mix.ts`):
   jediný údaj „N kartonů na K×V l", „mix/míchané/od každého/druhů" + „po jednom/dvou/třech" a počet piv × po kolika = K.
   Každé pivo pak N × po kolika kusů, řádek kartonů bez piva zmizí a otázka o rozdělení taky. Jinak se nic nemění.
-  Jen u textu (u fotky může být údaj z kontextu jiné zprávy). 4. 12. přehráno na 536 uložených zprávách: změnila by se jen ta.
+  Majitel týž den: „No, jsou kartony i po 3 nebo 2 lahvích… to tam máš vždy napsaný" — velikost kartonu se bere vždy
+  ze zprávy (nikdy napevno 4); „mix" bez „po jednom" s tolika pivy, kolik lahví má karton = od každého jedna; karton bez
+  mixu s jedním pivem („10 kartonů na 2x0,5l 12sv") = kartony × lahve. Jen u textu (u fotky může být údaj z kontextu
+  jiné zprávy). 4. 12. přehráno na 536 uložených zprávách: změnila by se jen ta.
 
 ## Export do Excelu e-mailem
 - Majitel 2. 12. 2026: „udělej tam tlačítko rovnou odeslat email, ať to nemusím ukládat, ale rovnou poslat na mail účetní
