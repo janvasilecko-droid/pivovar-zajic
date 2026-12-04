@@ -2,7 +2,7 @@
  "format": "pivovar-zaloha-manifest",
  "v": 1,
  "sada": "hlavni",
- "datum": "2026-12-03T00:44:21.531Z",
+ "datum": "2026-12-04T03:21:35.519Z",
  "tabulky": {
   "beers": {
    "radku": 13,
@@ -117,8 +117,8 @@
    "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
   },
   "migrace_aplikovane": {
-   "radku": 75,
-   "sha256": "41491f1f769ffd087ded9eca1949ad6da8101c2cf83dde0f6a3a43f1ca0fb4d9"
+   "radku": 78,
+   "sha256": "8aa49eacbfb50e163ddac20984e127ae5ca2d52ffd9463a3a07402795e1932cf"
   },
   "tank_uprava_log": {
    "radku": 0,
@@ -250,15 +250,15 @@
   },
   "orders": {
    "radku": 393,
-   "sha256": "f5b7d9a7d7e8a69578dbbb031b8034887c0f5b9f3b1d67f2f2c0a8b184176233"
+   "sha256": "ff5c1dce672ce40b08e8e6741c7da567c2c1dbe0777a19b71c04d62f6e3226d6"
   },
   "whatsapp_incoming": {
-   "radku": 531,
-   "sha256": "3951ca3b13e80bae1bf6d0b943c5843bcc4b1b7833aabcbac688773ec6c3f50b"
+   "radku": 536,
+   "sha256": "e1f3e46edccc424fbd3d85cc8c2d6369aaa53560625b3e786bce9bbef2d68629"
   },
   "whatsapp_prijem_log": {
-   "radku": 435,
-   "sha256": "6a6c3d99667a7ac6400148114b594305fd41cbf46b2d458328695c6ab95cd25c"
+   "radku": 440,
+   "sha256": "bc04c410616637c49669ea192e6efc69dbe20acfa0043df30013b99fb4383934"
   },
   "order_items": {
    "radku": 1123,
