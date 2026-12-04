@@ -500,6 +500,14 @@ describe('WhatsApp — schválení zprávy z kontrolního okna', () => {
     expect(jitka).toMatchObject({ no_delivery: true });
   });
 
+  it('zpráva bez příznaku, kde si pivo odběratel vyzvedne sám („Vyzvedne pan …"), je bez závozu', async () => {
+    const o = await schvalZpravu(zprava({
+      parsed_place_id: 'p-lipa', parsed_place_name: 'Hospoda U Lípy', parsed_delivery_day: 'st', parsed_delivery_date: '2026-11-25',
+      message_text: 'Hospoda U Lípy\n2x30 12sv\nVyzvedne pan Novák ve středu',
+    }));
+    expect(o).toMatchObject({ place_id: 'p-lipa', no_delivery: true, delivery_day: 'st' });
+  });
+
   it('zpráva odběratele se závozem bez příznaku je se závozem', async () => {
     const o = await schvalZpravu(zprava({ parsed_place_id: 'p-lipa', parsed_place_name: 'Hospoda U Lípy', parsed_delivery_day: 'st', parsed_delivery_date: '2026-11-25' }));
     expect(o).toMatchObject({ place_id: 'p-lipa', no_delivery: false, delivery_day: 'st' });

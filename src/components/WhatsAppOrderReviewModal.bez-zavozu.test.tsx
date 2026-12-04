@@ -151,6 +151,10 @@ describe('kontrola zprávy — „Bez závozu" a den podle textu zprávy (4. 12.
     expect(screen.getByText(/Den odběru/)).toBeTruthy();
     expect(screen.getByText(/→ po 30\. 11\./)).toBeTruthy();
     expect(screen.getByText(/příští týden podle zprávy/)).toBeTruthy();
+    // Nápověda nesmí tvrdit „dnes", když datum je o týden později.
+    expect(screen.getByText(/odečte ze skladu za týden/)).toBeTruthy();
+    expect(screen.queryByText(/odečte ze skladu dnes/)).toBeNull();
+    expect(screen.queryByText(/bez závozu — dnes/)).toBeNull();
   });
 
   it('„fakturu poslat dnes mailem" není dnešní závoz: zůstane výchozí středa 25. 11.', async () => {
@@ -158,6 +162,14 @@ describe('kontrola zprávy — „Bez závozu" a den podle textu zprávy (4. 12.
     await nacteno();
     expect(bezZavozu().checked).toBe(false);
     expect(screen.getByText(/→ st 25\. 11\./)).toBeTruthy();
+  });
+
+  it('jmenovaný odběratel (Jitka) a „vyzvedne" ve zprávě: důvod zůstává „podle odběratele"', async () => {
+    otevri(zprava({ message_text: 'Jitka\n2x30 12sv\nVyzvedne v pátek' }));
+    await nacteno();
+    expect(bezZavozu().checked).toBe(true);
+    expect(screen.getByText(/Zaškrtnuto samo podle odběratele/)).toBeTruthy();
+    expect(screen.queryByText(/podle zprávy si pivo vyzvedne/)).toBeNull();
   });
 
   it('řidič má vyzvednout prázdné sudy → bez závozu se nezaškrtne', async () => {

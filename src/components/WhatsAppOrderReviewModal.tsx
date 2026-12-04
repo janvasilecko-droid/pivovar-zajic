@@ -2082,9 +2082,11 @@ export function WhatsAppOrderReviewModal(props: WhatsAppOrderReviewModalProps) {
                       {!bezZavozu
                         ? 'Zaškrtni, když si odběratel bere pivo sám a nejde do trasy.'
                         : `${bezZavozuRucne === null ? (bezZavozuPodleZpravy ? 'Zaškrtnuto samo — podle zprávy si pivo vyzvedne. ' : 'Zaškrtnuto samo podle odběratele. ') : ''}${
-                          denJeVychozi
-                            ? 'Den ve zprávě není — pivo se odečte ze skladu dnes. Jiný den vyber níž.'
-                            : 'Odběratel si bere pivo sám, nejde do trasy.'}`}
+                          !denJeVychozi
+                            ? 'Odběratel si bere pivo sám, nejde do trasy.'
+                            : pristiTyden
+                              ? 'Zpráva říká jen „příští týden" — pivo se odečte ze skladu za týden. Jiný den vyber níž.'
+                              : 'Den ve zprávě není — pivo se odečte ze skladu dnes. Jiný den vyber níž.'}`}
                     </span>
                   </span>
                 </label>
@@ -2098,7 +2100,7 @@ export function WhatsAppOrderReviewModal(props: WhatsAppOrderReviewModalProps) {
                 onDatum={(d) => { setDatumRucne(d); if (d) setDenZavozu(dayKeyFromISO(d)); }}
                 dnes={businessDateISO()}
                 poznamka={[
-                  denJeVychozi ? (bezZavozu ? 'bez závozu — dnes, jde změnit' : 'výchozí den, jde změnit') : null,
+                  denJeVychozi ? (!bezZavozu ? 'výchozí den, jde změnit' : pristiTyden ? 'bez závozu, jde změnit' : 'bez závozu — dnes, jde změnit') : null,
                   pristiTyden && !datumRucne ? 'příští týden podle zprávy' : null,
                 ].filter(Boolean).join(', ') || null}
                 {...(bezZavozu ? {} : { zavoz: zavozCislo, onZavoz: setZavozCislo })}

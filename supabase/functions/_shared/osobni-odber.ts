@@ -6,7 +6,8 @@
 // Bere se jen to, co jednoznačně říká, že si pro pivo přijde odběratel:
 //  • „vyzvedne / vyzvednou" (někdo od odběratele: „Vyzvedne pan Novák"),
 //  • se zvratným „si": „vyzvednu si", „si to vyzvedneme", „přijede si pro to", „přijedou si",
-//  • „osobní odběr", „osobně vyzvedne / osobně si …".
+//  • „osobní odběr", „osobně vyzvedneme".
+// „Osobně si …" samo nestačí — „osobně si myslím" o odběru nic neříká.
 // Nebere se rozkaz ani neurčitek („vyzvedněte", „vyzvednout") — to bývá úkol pro řidiče — a nic, kde jde
 // o prázdné sudy, lahve nebo přepravky („řidič vyzvedne prázdné sudy"): to je úkol k závozu
 // (src/lib/zavozUkoly.ts), ne osobní odběr. Zápor („nevyzvedne") se nebere. Když si appka není jistá,
@@ -18,11 +19,13 @@ const bezHacku = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u030
 
 const FRAZE_ODBERU = [
   /(?<![a-z])vyzvedn(?:e|ou)(?![a-z])/,
-  /(?<![a-z])si\s+(?:[a-z]+\s+){0,2}?vyzvedn(?:e|u|eme|ou)(?![a-z])/,
-  /(?<![a-z])vyzvedn(?:e|u|eme|ou)\s+si(?![a-z])/,
-  /(?<![a-z])si\s+(?:[a-z]+\s+){0,2}?prijed(?:e|u|eme|ou)(?![a-z])/,
+  // „vyzvedne / vyzvednou" se „si" bere už první vzor; tady zbývá 1. osoba („si to vyzvednu / vyzvedneme").
+  // Bez zvratného „si" to může psát řidič („asi to zítra vyzvednu u …") — to se nebere.
+  /(?<![a-z])si\s+(?:[a-z]+\s+){0,2}vyzvedn(?:u|eme)(?![a-z])/,
+  /(?<![a-z])vyzvedn(?:u|eme)\s+si/, // i „vyzvedneme sice až v pátek"
+  /(?<![a-z])si\s+(?:[a-z]+\s+){0,2}prijed(?:e|u|eme|ou)(?![a-z])/,
   /(?<![a-z])prijed(?:e|u|eme|ou)\s+si(?![a-z])/,
-  /(?<![a-z])osobn(?:i|e)\s+(?:odber|vyzved|si(?![a-z]))/,
+  /osobn(?:i|e)\s+(?:odber|vyzved)/,
 ];
 // Prázdné obaly ve stejné větě → úkol k závozu, ne osobní odběr.
 const PRAZDNE_OBALY = /(?<![a-z])(?:sud|keg|prazdn|lahv|prepravk|bedn|obal)/;
