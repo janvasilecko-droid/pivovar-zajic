@@ -142,10 +142,11 @@
   „dnes"): „Ano, oprav i den". „Dnes / zítra / pozítří" z věty o faktuře, mailu, platbě nebo fakturačních údajích den
   závozu neurčuje (`relativniDen` v `supabase/functions/_shared/datum-ze-zpravy.ts`, sdílí server i appka); věta = úsek mezi
   koncem řádku a . , ; : ! ? ( ). „Vyzvedne / vyzvednou", „vyzvednu si", „přijede si (pro)", „osobní odběr" zaškrtnou
-  v kontrole i v rychlém schválení „Bez závozu" (`jeOsobniOdber` v `_shared/osobni-odber.ts`, `jeBezZavozuZeZpravy`
-  v `src/lib/bezZavozu.ts`) — ne rozkaz/neurčitek („vyzvedněte", „vyzvednout") a ne věta s prázdnými sudy, lahvemi či
-  přepravkami (úkol pro řidiče, `src/lib/zavozUkoly.ts`). Bez dne pak platí dnešní den v týdnu, s „příští týden" o týden
-  později. Přehráno 4. 12. na 536 zprávách: den se změnil jen u té jedné, osobní odběr poznal 8 zpráv (všechny skutečné).
+  v kontrole zprávy „Bez závozu" (`jeOsobniOdber` v `_shared/osobni-odber.ts`; schválení bez okna v `Orders.tsx` přes
+  `jeBezZavozuZeZpravy` v `src/lib/bezZavozu.ts`) — ne rozkaz/neurčitek („vyzvedněte", „vyzvednout"), ne „osobně si myslím"
+  ani „asi to vyzvednu" bez zvratného „si" (může psát řidič) a ne věta s prázdnými sudy, lahvemi či přepravkami (úkol pro
+  řidiče, `src/lib/zavozUkoly.ts`). Bez dne pak platí dnešní den v týdnu, s „příští týden" o týden později. Přehráno 4. 12.
+  na 537 zprávách: den se změnil jen u té jedné, osobní odběr poznal 8 zpráv (všechny skutečné).
   Pravidla měň jen s přehráním na uložených zprávách (`whatsapp_incoming`, starý × nový kód vedle sebe).
 
 ## Export do Excelu e-mailem
