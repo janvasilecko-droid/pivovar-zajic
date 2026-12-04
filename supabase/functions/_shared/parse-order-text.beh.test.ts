@@ -342,4 +342,43 @@ describe('parse-order-text: čtení se vejde do času serveru (17. 11. 2026 — 
     expect(pokyn).toContain('→ 12° Tmavá');
     expect(pokyn).not.toContain('(žádné naučené zkratky zatím)');
   });
+
+  // 📦 Kartony s mixem (majitel 4. 12. 2026): AI vrátí „20 × 0,33 l" bez piva, piva bez počtu
+  // a otázku — funkce to rozpočítá na 20 ks každého piva a vyřešenou otázku nepošle (_shared/kartony-mix.ts).
+  describe('kartony s mixem piv', () => {
+    const KATALOG = {
+      beers: [{ id: 'b1', name: '12° Světlá', degree: '12°' }, { id: 'b2', name: '12° Tmavá', degree: '12°' }, { id: 'b3', name: 'Osma', degree: '8°' }, { id: 'b4', name: 'Jantar', degree: '11°' }],
+      packages: [{ id: 'p1', label: '0.33l' }],
+      places: ['Novák'],
+    };
+    const ZPRAVA = 'Pro firmu Novák prosím 20 kartonů na 4x0,33l\nDo kartonu mix druhů po jednom:\n12sv\n12tm\nOsma\nJantar';
+    const pivo = (raw_line: string, beer_name: string, degree: string) => ({ quantity: null, degree, beer_name, package_label: 'Lahve 0.33l', raw_line, place_name: 'Novák', date: null });
+    const ODPOVED_AI = JSON.stringify({
+      items: [
+        { quantity: 20, degree: null, beer_name: null, package_label: 'Lahve 0.33l', raw_line: 'Pro firmu Novák prosím 20 kartonů na 4x0,33l', place_name: 'Novák', date: null },
+        pivo('12sv', '12° Světlá', '12°'), pivo('12tm', '12° Tmavá', '12°'), pivo('Osma', 'Osma', '8°'), pivo('Jantar', 'Jantar', '11°'),
+      ],
+      place_name: 'Novák',
+      raw_text: 'Pro firmu Novák…',
+      otazky: ['U mixu piv v kartonech nejsou uvedena konkrétní množství pro jednotlivá piva (12sv, 12tm, Osma, Jantar) — jak je rozdělit?', 'Ve zprávě není den závozu — kdy to má být?'],
+    });
+
+    it('text: každé pivo 20 ks 0,33 l, řádek kartonů bez piva zmizí, otázka o mixu taky (jiná otázka zůstane)', async () => {
+      sluzby({ gemini: { 'gemini-flash-lite-latest': { ms: 2_000, text: ODPOVED_AI } } });
+      const { status, json } = await zavolej({ ...KATALOG, rawText: ZPRAVA });
+      expect(status).toBe(200);
+      expect(json.items.map((i: { beer_name: string; quantity: number; package_label: string }) => [i.beer_name, i.quantity, i.package_label])).toEqual([
+        ['12° Světlá', 20, 'Lahve 0.33l'], ['12° Tmavá', 20, 'Lahve 0.33l'], ['Osma', 20, 'Lahve 0.33l'], ['Jantar', 20, 'Lahve 0.33l'],
+      ]);
+      expect(json.otazky).toEqual(['Ve zprávě není den závozu — kdy to má být?']);
+    });
+
+    it('fotka se stejným popiskem se nerozpočítává (údaj o kartonech může být z jiné zprávy)', async () => {
+      sluzby({ ocrMs: 1_000, gemini: { 'gemini-3.5-flash': { ms: 2_000, text: ODPOVED_AI }, 'gemini-flash-latest': { visi: true }, 'gemini-3.8-flash': { visi: true } } });
+      const { status, json } = await zavolej({ ...KATALOG, rawText: ZPRAVA, imageBase64: 'AAAA', imageMimeType: 'image/jpeg' });
+      expect(status).toBe(200);
+      expect(json.items).toHaveLength(5);
+      expect(json.otazky).toHaveLength(2);
+    });
+  });
 });

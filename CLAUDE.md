@@ -126,6 +126,14 @@
   záloha obě fotky (10:14 Maneo, 21:48 Lokálka), do té doby žádnou, a příčina se nezměřila — až se to stane znovu,
   začni tímhle řádkem. Záložní čtení vrací přepis po sloupcích (názvy zboží zvlášť, množství zvlášť).
 
+## Kartony s mixem piv (čtení zpráv)
+- Majitel 4. 12. 2026 ke zprávě „55 kartonů na 4x0,33l, do kartonu mix druhů po jednom: 12sv, 12tm, Cyklo Vosma, 12 winter
+  Hazy": „Vždyť je tam napsáno 55 kartonů po 4 ks, to znamená každý pivo 55×1 0.33". AI vrátila „55 × 0,33 l" bez piva,
+  piva bez počtu a otázku. Server (`parse-order-text`) to teď rozpočítá napevno (`supabase/functions/_shared/kartony-mix.ts`):
+  jediný údaj „N kartonů na K×V l", „mix/míchané/od každého/druhů" + „po jednom/dvou/třech" a počet piv × po kolika = K.
+  Každé pivo pak N × po kolika kusů, řádek kartonů bez piva zmizí a otázka o rozdělení taky. Jinak se nic nemění.
+  Jen u textu (u fotky může být údaj z kontextu jiné zprávy). 4. 12. přehráno na 536 uložených zprávách: změnila by se jen ta.
+
 ## Export do Excelu e-mailem
 - Majitel 2. 12. 2026: „udělej tam tlačítko rovnou odeslat email, ať to nemusím ukládat, ale rovnou poslat na mail účetní
   a sobě". Export do Excelu → „Odeslat e-mailem" (`src/components/EmailExportu.tsx`) pošle tentýž sešit přes edge funkci
