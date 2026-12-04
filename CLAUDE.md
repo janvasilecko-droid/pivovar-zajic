@@ -56,6 +56,24 @@
 - Přístup Claude do databáze: proměnné prostředí `VITE_SUPABASE_URL`
   a `SUPABASE_SERVICE_ROLE_KEY` v nastavení prostředí (projeví se v nové relaci).
 
+## Dlouhodobá údržba (prověrka 4. 12. 2026)
+- Majitel 4. 12. 2026: „projdi aplikaci a zjisti jak ji udržet dlouhodobě stabilní a udržitelná", pak „ten whatsup zadarmo
+  potřebuju, udělej zbytek". Co se hlídá samo, co je na člověku a pravidla pro změny: `docs/udrzba.md`.
+- **WhatsApp most zůstává na Renderu zdarma** — placený tarif nenavrhovat.
+- **Nová tabulka** patří do `scripts/lib/zalohaTabulky.mjs` (`TABULKY` v pořadí obnovy, nebo `NEZALOHOVAT` s důvodem) a má mít
+  pravidla (RLS) jen pro přihlášené. Hlídá to test nad migracemi, záloha sama (zeptá se živé databáze) a denní kontrola
+  „bez přihlášení není vidět nic" (`scripts/zkontroluj-bez-prihlaseni.mjs`, workflow `opravneni.yml`). Do 4. 12. se dvanáct
+  novějších tabulek nezálohovalo — pojistka četla `database.types.ts`, který se neobnovoval.
+- **Když založí workflow issue** (záloha, oprávnění, nasazení, čtvrtletní údržba knihoven): je v něm, co selhalo a co s tím.
+  Nehádat — přečíst souhrn běhu.
+- **Zkoušky proti databázi pouštěj přes Node, ne přes Python/curl:** síťová brána této relace přidává do dotazů (mimo Node)
+  vlastní přístup k Supabase, takže „co vidí nepřihlášený" přes ni vyjde nesmyslně (4. 12. to vypadalo, že je vidět všechno).
+  Pojistka: dotaz úplně bez klíče musí vrátit 401.
+- **Strop startu appky (270 kB) se nezvedá**, soubory přes 1 500 řádků se při větší úpravě nerozšiřují (nová logika do
+  vlastního modulu s testem) a **nasazení se sdružují** — změna jen v `whatsapp-bridge/`, `docs/`, `CLAUDE.md` nebo
+  `zalohy/` appku nenasazuje (`paths-ignore` v `deploy.yml`).
+- Repozitář je veřejný: jména lidí, obsah zpráv a tabulek sem nepsat (ani do testů a PR).
+
 ## Sudy odběratele (Duck and Dog)
 - Majitel 27. a 29. 11. 2026: sudy DaD nejsou obaly pivovaru — do počtu sudů se nepočítají (Malé sudy, Statistika
   malých sudů, Stáčení KEG → Přehled), objem piva ano. Ve skladu a v plánu stáčení je DaD normální zákazník
@@ -272,7 +290,7 @@
 - Výpočet je `src/lib/vypocetPole.ts` — vlastní rozklad, **nikdy `eval` ani `Function`**. Co spočítat nejde, se neuloží.
 
 ## Odběratel ze zprávy a naučené zkratky
-- Majitel 2. 12. 2026 ke zprávě od Petra Bednáře „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva
+- Majitel 2. 12. 2026 ke zprávě od Petra „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva
   takhle, tak je odběratel Míla, Lokálka" (v katalogu „Lokálka Říčany"), ne Petr, který objednávky jen předává. „mi/mně"
   u slovesa sdělení (píše, volal, říkal…) není „pro mě" — `wantsOwnOrder` v `supabase/functions/_shared/place-match.ts`,
   sdílí ho server i appka. Rozkazy „připiš mi", „pošli mi", „pro mě beru…" jsou dál objednávka pro pisatele.

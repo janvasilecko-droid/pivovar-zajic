@@ -3,6 +3,15 @@ name: Build & Deploy
 on:
   push:
     branches: [main]
+    # Změna, která se appky netýká, ji nenasazuje — jinak by každá oprava mostu nebo
+    # dokumentace zvedla verzi a všem telefonům nabídla „Aktualizovat" bez důvodu
+    # (prověrka 4. 12. 2026: 98 nasazení za 30 dní). Platí jen když se push dotkl
+    # VÝHRADNĚ těchhle cest; README.md tu schválně není (čte ho test instalace).
+    paths-ignore:
+      - 'whatsapp-bridge/**'
+      - 'docs/**'
+      - 'CLAUDE.md'
+      - 'zalohy/**'
   workflow_dispatch:
 
 # contents: write — aby GITHUB_TOKEN mohl pushnout „chore: bump version" commit.
