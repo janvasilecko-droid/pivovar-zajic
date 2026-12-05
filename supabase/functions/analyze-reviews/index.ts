@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { zeptejSeClaude } from "../_shared/claude-zprava.ts";
 import { readJsonWithLimit, requireApprovedUser } from "../_shared/require-user.ts";
 
 const corsHeaders = {
@@ -72,53 +73,27 @@ Buď konkrétní a opírej se POUZE o vložené recenze. Nevymýšlej si fakta, 
 Vrať ČISTĚ JSON (bez markdown, bez \`\`\`), přesně v tomto formátu, a nic jiného:
 {"overallRating":4.38,"totalReviewsAnalyzed":4,"sentimentScorePct":94,"topFlavorNotes":[{"note":"Žatecký červeňák","count":3,"category":"hop"}],"positiveHighlights":["..."],"constructiveFeedback":["..."],"sladekSummary":"..."}`;
 
-    const anthropicBody = {
-      model: "claude-sonnet-4-5-20250929",
-      max_tokens: 4000,
-      temperature: 0.2,
-      messages: [
-        {
-          role: "user",
-          content: [
-            { type: "text", text: prompt },
-            { type: "text", text: `\n\nTEXT RECENZÍ:\n"""\n${rawText}\n"""` },
-          ],
-        },
+    // Model, tvar dotazu a čtení odpovědi: _shared/claude-zprava.ts (5. 12. 2026 — dosavadní
+    // model Anthropic vypnul). Limit odpovědi je větší než dřív (4000): stejný text je u nového
+    // modelu asi o 30 % víc tokenů. Bez timeoutu by visící volání drželo funkci až do
+    // platformního limitu Supabase (viz stejný vzor v parse-order-text/parse-order-image).
+    const odpoved = await zeptejSeClaude({
+      klic: apiKey,
+      obsah: [
+        { type: "text", text: prompt },
+        { type: "text", text: `\n\nTEXT RECENZÍ:\n"""\n${rawText}\n"""` },
       ],
-    };
-
-    const anthropicUrl = "https://api.anthropic.com/v1/messages";
-
-    // Bez timeoutu by visící volání drželo funkci až do platformního limitu
-    // Supabase (viz stejný vzor v parse-order-text/parse-order-image).
-    const anthropicResp = await fetch(anthropicUrl, {
-      signal: AbortSignal.timeout(30_000),
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify(anthropicBody),
+      maxTokenu: 8192,
+      timeoutMs: 30_000,
     });
 
-    if (!anthropicResp.ok) {
-      const errText = await anthropicResp.text();
+    if (!odpoved.ok) {
       return new Response(
-        JSON.stringify({ error: `Anthropic API error (${anthropicResp.status}): ${errText}` }),
+        JSON.stringify({ error: odpoved.chyba }),
         { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
-
-    const anthropicData = await anthropicResp.json();
-    const text: string | undefined = anthropicData?.content?.[0]?.text;
-
-    if (!text) {
-      return new Response(
-        JSON.stringify({ error: "Anthropic returned no text", raw: anthropicData }),
-        { status: 502, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-      );
-    }
+    const text = odpoved.text;
 
     let cleaned = text.trim();
     if (cleaned.startsWith("```")) {

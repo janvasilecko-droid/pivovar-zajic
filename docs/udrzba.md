@@ -118,6 +118,12 @@ na pixel stejné.
 
 ## Co prověrka změřila a zatím se nedělalo
 
+- Funkce `analyze-reviews` (rozbor recenzí) nemá v appce žádné volání a počítání lahví z fotky
+  (`count-bottles`) nemá od zavedení omezovače volání (migrace z 22. 8. 2026) v tabulce
+  `edge_rate_limits` jediné volání. Obě 5. 12. 2026 přešly
+  na nový model Claude spolu se čtením uzávěrky (dosavadní Anthropic 30. 11. vypnul), ale naostro to
+  ověřené není — z vývoje se klíč majitele nepoužívá. Jestli je majitel nechce, patří smazat.
+
 - `src/lib/database.types.ts` je z 12. 10. 2026 a novější tabulky v něm nejsou (přegenerování
   chce `SUPABASE_ACCESS_TOKEN`: `npm run typy-db`). Záloha na něm už nestojí; kód k novým
   tabulkám přistupuje bez typové kontroly.

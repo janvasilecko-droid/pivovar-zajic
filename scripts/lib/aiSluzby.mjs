@@ -100,18 +100,11 @@ export const MODELY = [
 
   // --- Anthropic (Claude) ----------------------------------------------------
   {
-    // Anthropic tenhle model 30. 11. 2026 vypnul (volání vrací 404) — zjištěno 5. 12. 2026 při psaní
-    // téhle kontroly. Funkce ho pořád volají; kontrola to hlásí, dokud se nepřejde na nástupce.
-    sluzba: 'anthropic', model: 'claude-sonnet-4-5-20250929', druh: 'pevny',
-    soubory: ['supabase/functions/count-bottles/index.ts', 'supabase/functions/analyze-reviews/index.ts', UZAVERKA],
-    kcemu: 'počítání lahví a sudů z fotky, rozbor recenzí, druhá AI u čtení uzávěrky',
-    kdyzZmizi: 'počítání z fotky a rozbor recenzí skončí chybou; uzávěrku čte další AI v pořadí',
-  },
-  {
+    // 5. 12. 2026: nástupce modelu claude-sonnet-4-5-20250929, který Anthropic 30. 11. 2026 vypnul.
     sluzba: 'anthropic', model: 'claude-sonnet-5-5', druh: 'pevny',
-    soubory: [BIBLE_WORKER],
-    kcemu: 'překlad knih do češtiny (výchozí model překladu v bibli)',
-    kdyzZmizi: 'překlad knih se zastaví, dokud se v nastavení bible nenastaví jiný model',
+    soubory: ['supabase/functions/_shared/claude-zprava.ts', BIBLE_WORKER],
+    kcemu: 'počítání lahví a sudů z fotky, rozbor recenzí, druhá AI u čtení uzávěrky; v bibli výchozí model překladu knih',
+    kdyzZmizi: 'počítání z fotky a rozbor recenzí skončí chybou; uzávěrku čte další AI v pořadí; překlad knih se zastaví, dokud se v nastavení bible nenastaví jiný model',
   },
   {
     sluzba: 'anthropic', model: 'claude-opus-5-5', druh: 'pevny',
@@ -183,6 +176,10 @@ export const JINA_JMENA = [
   {
     soubor: CTENI_OBJEDNAVEK, jmena: ['llama-4', 'gemma-3'],
     proc: 'vzor, podle kterého se z nabídky Groqu vybírají modely s obrazem',
+  },
+  {
+    soubor: 'supabase/functions/_shared/claude-zprava.ts', jmena: ['claude-opus-5-5', 'claude-fable'],
+    proc: 'rozlišení, jaké nastavení přemýšlení která řada modelů přijme (volá se jen MODEL_CLAUDE)',
   },
   {
     soubor: 'scripts/bible/ocr.py', jmena: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-fable'],
