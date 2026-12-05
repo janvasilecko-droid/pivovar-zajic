@@ -81,6 +81,12 @@
   cíleně: bezpečnostní opravy a vývojové nástroje (`npm update <jména>` + `npm audit fix`), knihovny do telefonů jen
   s důvodem. `@capacitor/android` je v npm „vývojový", ale jde do APK — 5. 12. v něm byla kritická chyba (opraveno 8.6.3).
   Co se drží a proč (`wrangler`, `vitest`, `supabase-js`, `lucide-react`, `recharts`): `docs/udrzba.md`.
+- **AI služby** (5. 12. 2026): který model kde běží, je v `scripts/lib/aiSluzby.mjs` (jména zůstávají v kódu funkcí, seznam
+  je opisuje a `src/lib/aiSluzby.test.ts` hlídá, že sedí — nový model ve funkci bez řádku v seznamu shodí testy). Každé pondělí
+  se workflow „Kontrola AI služeb" (`scripts/zkontroluj-ai-sluzby.mjs`) zeptá každé služby na seznam modelů: pozná neplatný klíč
+  a vypnutý model, založí issue a po nápravě ho samo zavře. Žádnou AI nevolá (nic nestojí) — vyčerpaný kredit proto nepozná.
+  **Kontrolu nepouštěj u sebe** (pracuje s klíči majitele; mimo Actions se bez `--mimo-actions` ani nespustí) — pouští se
+  v Actions: https://github.com/janvasilecko-droid/pivovar-zajic/actions/workflows/ai-sluzby.yml
 - Repozitář je veřejný: jména lidí, obsah zpráv a tabulek sem nepsat (ani do testů a PR).
 
 ## Sudy odběratele (Duck and Dog)

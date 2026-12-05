@@ -21,6 +21,8 @@ Když něco z toho selže, založí se **issue na GitHubu**
 | Přehled zastaralých a zranitelných knihoven | 1. 1., 1. 4., 1. 7., 1. 10. | `.github/workflows/udrzba.yml`, `scripts/prehled-udrzby.mjs` | Udělat údržbu podle postupu v issue |
 | Testy, velikost startu, starý Android, e2e | každé nasazení | `.github/workflows/deploy.yml` | Viz issue „Nasazení selhalo" |
 | Co je ve startu appky (okna otevíraná klepnutím, přihlášení, grafy, Excel, PDF tam být nesmí) | každé nasazení | `scripts/zkontroluj-velikost.mjs`, `scripts/lib/startAppky.mjs` | Okno načítat přes `lazyStranka` + `OknoAzPriOtevreni`, ne přímým importem |
+| Klíče AI služeb platí a modely, které appka volá, služby ještě nabízejí | každé pondělí | `.github/workflows/ai-sluzby.yml`, `scripts/zkontroluj-ai-sluzby.mjs` | Podle issue: vyměnit klíč (odkaz je v issue), nebo nahradit model v kódu. Po nápravě se issue zavře samo |
+| Seznam modelů (`scripts/lib/aiSluzby.mjs`) odpovídá kódu | každé nasazení | `src/lib/aiSluzby.test.ts` | Model ve funkci dopsat do seznamu (nebo ze seznamu vyřadit ten, který v kódu už není) |
 | WhatsApp most žije | průběžně | dlaždice „WhatsApp nechodí !" na Ploše, tabulka `whatsapp_most_stav` | `whatsapp-bridge/README.md` → „Když WhatsApp nechodí"; do opravy Objednávky → WhatsApp → „Vložit ručně" |
 | Chyby v appce | průběžně | tabulka `app_errors`, Audit v appce | Podle zprávy; viz `CLAUDE.md` |
 
@@ -38,8 +40,10 @@ Tohle žádný skript neověří:
   Ztracený účet = ztracené nasazování nebo data.
 - **Tokeny s vypršením** (Supabase pro nasazování funkcí) — termín do kalendáře; když vyprší,
   nasazení funkcí zčervená a v souhrnu běhu jsou odkazy na výměnu.
-- **Klíče AI služeb** (Gemini, Anthropic, OpenAI, Groq, Mistral, OpenRouter, Google Vision) —
-  kredit a platnost. Poskytovatelé staré modely vypínají; appka má záložní řetěz, ale ne nekonečný.
+- **Kredit u AI služeb** (Gemini, Anthropic, OpenAI, Groq, Mistral, OpenRouter, Google Vision).
+  Platnost klíčů a vypnuté modely hlídá týdenní kontrola (výš); ta ale žádnou AI nevolá, takže
+  vyčerpaný kredit nepozná — ukáže se až hláškou při čtení v appce. A pozná model, až když ho
+  služba vypne, ne předem: oznámení poskytovatelů o konci modelu (chodí e-mailem) nezahazovat.
 - **Podpisový klíč APK** (secret `ANDROID_DEBUG_KEYSTORE`, postup v `predani.md`) — kopii mít i
   mimo GitHub. Když se ztratí, další APK chce na každém telefonu odinstalovat starou verzi.
 
@@ -77,6 +81,9 @@ Tohle žádný skript neověří:
    jednom a s celými testy. Co se drží a proč: níž „Knihovny: co se drží a proč".
 7. **Repozitář je veřejný.** Do kódu, testů, dokumentace ani `CLAUDE.md` nepatří jména lidí,
    obsah zpráv, tabulek ani knih — testy jen na vymyšlených datech.
+8. **Nový model nebo nová AI služba ve funkci = řádek v `scripts/lib/aiSluzby.mjs`** (jinak spadne
+   test). Seznam říká, který model kde běží, k čemu je a co se stane, když ho služba vypne — a čte
+   ho týdenní kontrola. Jméno modelu zůstává napsané v kódu funkce; do seznamu se opisuje.
 
 ## Knihovny: co se drží a proč (stav 5. 12. 2026)
 
@@ -107,7 +114,7 @@ na pixel stejné.
 | Cloudflare Pages | web appky | https://zajic-pivovar.pages.dev |
 | GitHub Actions | testy, nasazení, zálohy, kontroly | https://github.com/janvasilecko-droid/pivovar-zajic/actions |
 | Render (zdarma) | WhatsApp most | https://dashboard.render.com |
-| Gemini, Anthropic, OpenAI, Groq, Mistral, OpenRouter, Google Vision | čtení objednávek, AI sládek | klíče v `app_secrets` (zapisuje správce v appce) |
+| Gemini, Anthropic, OpenAI, Groq, Mistral, OpenRouter, Google Vision | čtení objednávek, AI sládek, diktování | klíče v tabulce `app_secrets` (https://supabase.com/dashboard/project/sasqexjadvlqyticxwja/editor); který model kde běží: `scripts/lib/aiSluzby.mjs`; stav hlídá workflow „Kontrola AI služeb" |
 
 ## Co prověrka změřila a zatím se nedělalo
 

@@ -1,0 +1,119 @@
+name: Kontrola AI služeb
+
+# Platí klíče AI služeb a nabízejí služby ještě modely, které appka volá? Poskytovatelé modely
+# vypínají a klíče přestávají platit — a pozná se to až ve chvíli, kdy někdo něco čte
+# (26. 8. 2026 tiše nefungovala záloha přes Groq, 30. 11. 2026 Anthropic vypnul model tří funkcí).
+# Kontrola (scripts/zkontroluj-ai-sluzby.mjs) se každé služby zeptá předem na seznam modelů.
+#
+#  • NEVOLÁ žádnou AI — seznam modelů je zdarma, kontrola nic nestojí (vyčerpaný kredit proto nepozná).
+#  • Klíče čte z tabulky app_secrets (stejně jako zpracování knih bible) a nikdy je nevypisuje.
+#  • Nález založí issue; dokud trvá a nemění se, nepřidává komentáře; když kontrola zase projde,
+#    issue samo zavře.
+#
+# Běží každé pondělí a jde pustit ručně: Actions → Kontrola AI služeb → Run workflow.
+
+on:
+  schedule:
+    # Pondělí 05:41 UTC — mimo celou hodinu, kdy má GitHub fronty nejdelší.
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: ai-sluzby
+  cancel-in-progress: false
+
+jobs:
+  kontrola:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Skript nemá žádné závislosti (jen Node), proto bez npm ci.
+      # Kód 1 = nález, kód 2 = jen „nešlo ověřit" (služba zrovna neodpovídala) — to se po deseti
+      # minutách zkusí ještě jednou, ať krátký výpadek nezakládá issue.
+      - name: Klíče a modely AI služeb
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BIBLE_SUPABASE_URL: https://cegrelgvkygcatupqwrx.supabase.co
+          BIBLE_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.BIBLE_SUPABASE_SERVICE_ROLE_KEY }}
+          VYSLEDEK_SOUBOR: ${{ runner.temp }}/ai-sluzby.json
+        run: |
+          set -uo pipefail
+          kod=0
+          node scripts/zkontroluj-ai-sluzby.mjs || kod=$?
+          if [ "$kod" = "2" ]; then
+            echo "Něco nešlo ověřit — za deset minut zkusím znovu."
+            sleep 600
+            kod=0
+            node scripts/zkontroluj-ai-sluzby.mjs || kod=$?
+          fi
+          exit "$kod"
+
+      # Nález nesmí být tichý — a vyřešený nález nemá viset. Jedno issue, které odpovídá stavu.
+      - name: Založit, doplnit nebo zavřít issue
+        if: always()
+        uses: actions/github-script@v7
+        env:
+          VYSLEDEK_SOUBOR: ${{ runner.temp }}/ai-sluzby.json
+        with:
+          script: |
+            const fs = require('fs');
+            const NADPIS = 'Kontrola AI služeb: klíč nebo model nefunguje (nebo kontrola neproběhla)';
+            const beh = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            let v = null;
+            try { v = JSON.parse(fs.readFileSync(process.env.VYSLEDEK_SOUBOR, 'utf8')); } catch { /* skript spadl dřív, než výsledek zapsal */ }
+            const kod = v ? v.kod : 2;
+            const otisk = v ? v.otisk : 'kontrola-spadla';
+            const radky = v ? v.radky : ['⚠️ Kontrola spadla dřív, než stihla cokoli zjistit — podívej se do běhu.'];
+            const znacka = (o) => `<!-- otisk: ${o} -->`;
+
+            const kde = { owner: context.repo.owner, repo: context.repo.repo };
+            const otevrena = await github.rest.issues.listForRepo({ ...kde, state: 'open', per_page: 100 });
+            const stara = otevrena.data.find((i) => i.title === NADPIS && !i.pull_request);
+
+            if (kod === 0) {
+              if (stara) {
+                await github.rest.issues.createComment({ ...kde, issue_number: stara.number, body: `✅ Kontrola znovu prošla (${beh}) — zavírám.` });
+                await github.rest.issues.update({ ...kde, issue_number: stara.number, state: 'closed' });
+              }
+              return;
+            }
+
+            const stav = radky.map((r) => `- ${r}`).join('\n');
+            if (stara) {
+              // Komentář jen když se nález změnil — stejný stav každý týden nikoho nezajímá.
+              const komentare = await github.paginate(github.rest.issues.listComments, { ...kde, issue_number: stara.number, per_page: 100 });
+              const texty = [stara.body ?? '', ...komentare.map((k) => k.body ?? '')];
+              const posledni = texty.reverse().map((t) => (t.match(/<!-- otisk: ([^ ]+) -->/) ?? [])[1]).find(Boolean);
+              if (posledni === otisk) return;
+              await github.rest.issues.createComment({ ...kde, issue_number: stara.number, body: [`**Stav se změnil** (${beh}):`, '', stav, '', znacka(otisk)].join('\n') });
+              return;
+            }
+            await github.rest.issues.create({
+              ...kde,
+              title: NADPIS,
+              body: [
+                '**Týdenní kontrola AI služeb něco našla.**',
+                '',
+                stav,
+                '',
+                '**Co s tím:**',
+                '- 🚨 klíč služba nepřijala / chybí řádek: vyrobit nový klíč u služby (odkaz je v řádku) a uložit ho do tabulky `app_secrets`. Pak pustit kontrolu ručně: Actions → Kontrola AI služeb → Run workflow.',
+                '- 🚨 model služba už nenabízí: v kódu ho nahradit nástupcem (soubory jsou v řádku, seznam modelů `scripts/lib/aiSluzby.mjs`) — práce pro programátora nebo Claude.',
+                '- ⚠️ nešlo ověřit: služba dvakrát po sobě neodpověděla. Zkusí se znovu za týden; jde pustit i ručně.',
+                '',
+                'Kontrola žádnou AI nevolá (nic nestojí) a vyčerpaný kredit nepozná — ten se ukáže až při čtení v appce.',
+                `Běh: ${beh}. Až kontrola zase projde, tohle issue se zavře samo.`,
+                '',
+                znacka(otisk),
+              ].join('\n'),
+            });

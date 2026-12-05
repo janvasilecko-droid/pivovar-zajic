@@ -45,8 +45,9 @@ Knihovny aplikace: 11 (React, Supabase, Capacitor, ikony lucide, grafy recharts,
 | GitHub | kód, nasazení (Actions), noční zálohy, APK (Releases) | https://github.com/janvasilecko-droid/pivovar-zajic |
 | Render | WhatsApp most (`whatsapp-bridge`) | https://dashboard.render.com (služba `whatsapp-bridge`) |
 | Google Gemini | čtení zpráv a fotek objednávek | klíč v `app_secrets` |
-| Anthropic Claude | AI sládek v bibli | `ANTHROPIC_API_KEY` v `app_secrets` |
-| OpenAI | hledání v knihách podle významu (embeddingy) | `OPENAI_API_KEY` v `app_secrets` |
+| Anthropic Claude | AI sládek a zpracování knih v bibli, počítání z fotky | `ANTHROPIC_API_KEY` v `app_secrets` |
+| OpenAI | diktování, hledání v knihách podle významu (embeddingy) | `OPENAI_API_KEY` v `app_secrets` |
+| Groq, Mistral, OpenRouter, Google Vision | zálohy čtení objednávek, přepis fotek | klíče v `app_secrets` |
 | WhatsApp | objednávky od odběratelů (neoficiální napojení přes most) | spárovaný telefon majitele |
 
 ## Přístupy a tajné klíče (jen názvy)
@@ -58,7 +59,9 @@ Knihovny aplikace: 11 (React, Supabase, Capacitor, ikony lucide, grafy recharts,
   `SUPABASE_BIBLE_ACCESS_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, `SEND_TOKEN` (hlášení selhání do WhatsAppu, nepovinné),
   `ANDROID_DEBUG_KEYSTORE` (stálý podpis APK, viz níž).
 - **Tabulka `app_secrets`** v hlavní databázi: klíče AI služeb, `WHATSAPP_CRON_SECRET`, nastavení e-mailu exportu.
-  Čte ji jen server; do appky se hodnoty nevrací.
+  Čte ji jen server; do appky se hodnoty nevrací. Který model které AI služby kde běží, je v
+  `scripts/lib/aiSluzby.mjs`; klíče a modely každé pondělí ověřuje workflow „Kontrola AI služeb"
+  (nález založí issue).
 - **Supabase klíče**: https://supabase.com/dashboard/project/sasqexjadvlqyticxwja/settings/api-keys,
   osobní tokeny: https://supabase.com/dashboard/account/tokens.
 
