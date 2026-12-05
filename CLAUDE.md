@@ -77,6 +77,10 @@
   startu jen bránu (`MesicniUklidBrana.tsx`; pravidlo „kdy se ukáže" je v `lib/mesicniUklidOkno.ts` a ptá se ho brána
   i okno). Co je na ploše vidět hned (Co stočit, Nakládka, tanky), ve startu zůstává. `zkontroluj-velikost` hlídá i to,
   CO ve startu je (`scripts/lib/startAppky.mjs`) — okno zpátky ve startu je chyba sestavení. Postup: `docs/udrzba.md`.
+- **Knihovny** (5. 12. 2026): holé `npm update` nedělat — zvedne i Supabase klienta (+4,6 kB startu) a ikony. Aktualizuje se
+  cíleně: bezpečnostní opravy a vývojové nástroje (`npm update <jména>` + `npm audit fix`), knihovny do telefonů jen
+  s důvodem. `@capacitor/android` je v npm „vývojový", ale jde do APK — 5. 12. v něm byla kritická chyba (opraveno 8.6.3).
+  Co se drží a proč (`wrangler`, `vitest`, `supabase-js`, `lucide-react`, `recharts`): `docs/udrzba.md`.
 - Repozitář je veřejný: jména lidí, obsah zpráv a tabulek sem nepsat (ani do testů a PR).
 
 ## Sudy odběratele (Duck and Dog)

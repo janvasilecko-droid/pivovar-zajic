@@ -72,10 +72,31 @@ Tohle žádný skript neověří:
    `docs/`, `CLAUDE.md` nebo `zalohy/` appku nenasazuje (`paths-ignore` v `deploy.yml`).
 5. **Nová tabulka = záznam v záloze** (jinak spadne test a později i záloha) a pravidla (RLS)
    jen pro přihlášené (jinak spadne denní kontrola oprávnění).
-6. **Knihovny:** drobné verze při čtvrtletní údržbě; velké skoky (React, Vite, TypeScript…)
-   po jednom a s celými testy. Tailwind 4 nejde, dokud appka drží Chrome 66 (`starsi-telefony.md`).
+6. **Knihovny:** bezpečnostní opravy hned, vývojové nástroje při čtvrtletní údržbě, knihovny, které
+   jdou do telefonů, jen s důvodem a s měřením startu; velké skoky (React, Vite, TypeScript…) po
+   jednom a s celými testy. Co se drží a proč: níž „Knihovny: co se drží a proč".
 7. **Repozitář je veřejný.** Do kódu, testů, dokumentace ani `CLAUDE.md` nepatří jména lidí,
    obsah zpráv, tabulek ani knih — testy jen na vymyšlených datech.
+
+## Knihovny: co se drží a proč (stav 5. 12. 2026)
+
+Čtvrtletní issue vypíše, co je zastaralé. Tady je, co se s tím (ne)má dělat naslepo:
+
+| Knihovna | Stav | Proč |
+|---|---|---|
+| `@capacitor/android`, `core`, `cli`, `app` | 5. 12. zvednuto na 8.6.3 | `@capacitor/android` 8.4.2 mělo kritickou chybu (cizí obsah šel načíst na adrese aplikace). npm ho vede jako vývojovou závislost, ale jeho kód jde do APK — přehled ho proto počítá zvlášť. Čtyři balíčky držet na stejné verzi. Nové APK se do telefonu nedostane samo: stáhnout z https://zajic-pivovar.pages.dev/apk |
+| `@supabase/supabase-js` | drží se 2.110.7 | 2.120.0 zvětší start o 4,6 kB a nic bezpečnostního neopravuje. Aktualizovat, až bude důvod (oprava, kterou appka potřebuje) — s měřením startu a zkouškou bez signálu v prohlížeči |
+| `lucide-react` (ikony) | drží se 1.25.0 | 1.88.0 zvětší start o 1,4 kB; ikony se mezi verzemi překreslují, změna by byla vidět |
+| `recharts` (grafy) | drží se 3.10.1 | bez důvodu; grafy Statistiky jsou vyladěné na tuhle verzi |
+| `wrangler` (nasazení na Cloudflare) | drží se 4.118.0 | novější si přes nepovinnou závislost přitáhne druhou kopii vitest 5 + vite 8 (o 117 balíčků víc). Zvednout zároveň s vitestem 5 |
+| `vitest`, `vite`, `esbuild` | velké skoky, čekají | hlášené chyby se týkají vývojového serveru a rozhraní testů, do telefonů nejdou. Vitest 5 a Vite 8 každý zvlášť, s celými testy |
+| React 19, TypeScript 7, Tailwind 4 | velké skoky, čekají | Tailwind 4 nejde kvůli Chrome 66 (`starsi-telefony.md`) |
+
+Jak aktualizovat jen vybrané (holé `npm update` zvedne všechno v rozsahu `package.json`):
+`npm update <jména…>` a `npm audit fix`; co se zvednout nemá, na tu chvíli připnout v `package.json`
+na přesnou verzi a po `npm audit fix` vrátit rozsah zpět (`npm install` pak zámek nechá být).
+Po aktualizaci nástrojů (postcss, autoprefixer) porovnat snímky obrazovek před a po — 5. 12. byly
+na pixel stejné.
 
 ## Vnější služby (na čem appka stojí)
 
