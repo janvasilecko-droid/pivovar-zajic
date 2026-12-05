@@ -2,7 +2,7 @@
  "format": "pivovar-zaloha-manifest",
  "v": 1,
  "sada": "hlavni",
- "datum": "2026-12-05T10:56:39.645Z",
+ "datum": "2026-12-05T16:57:34.098Z",
  "tabulky": {
   "beers": {
    "radku": 13,
@@ -124,6 +124,22 @@
    "radku": 0,
    "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
   },
+  "closed_months": {
+   "radku": 3,
+   "sha256": "69d33a0ed7aaf11ed2329ab5abea7dff76d3c0a602e767901804b5f584c47c42"
+  },
+  "tydenni_uzaverky": {
+   "radku": 4,
+   "sha256": "f2e27e9c662a986c4ba337051cdc7f31b9fa68b3257ab782b9e30fc8fc2f5c90"
+  },
+  "stoceni_upravy": {
+   "radku": 37,
+   "sha256": "0710ab30ac48868e1f3de8b2b10c98d81dafaf3f48f76078b73327315bbb2e81"
+  },
+  "archiv_tabulek_nahrani": {
+   "radku": 5,
+   "sha256": "700830373d86f67efff3f30395fca5855f919faf82f49abb5cec3cf0f8645d6c"
+  },
   "cellar_tanks": {
    "radku": 11,
    "sha256": "2dde08931b9de66bb6538d30faa28621249131224fd7a04388bd6e9279901f92"
@@ -216,6 +232,22 @@
    "radku": 0,
    "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
   },
+  "male_sudy": {
+   "radku": 3,
+   "sha256": "844b158c8a2f2cb0561be9acc06e17a597dae80dc4f1f3ead0d6448c852788b9"
+  },
+  "mista_duplicity_ignorovano": {
+   "radku": 0,
+   "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  },
+  "archiv_tabulek": {
+   "radku": 6417,
+   "sha256": "17a8aabfd21ca9ef895c481a737371f25528eae764e043fbf30d258f7d2f0b19"
+  },
+  "archiv_odberatele": {
+   "radku": 0,
+   "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  },
   "akce_items": {
    "radku": 5,
    "sha256": "89ade98be4b11d1bd76d656f294378c40ed6d2cde409155707e745fa012c994e"
@@ -247,6 +279,14 @@
   "cellar_batch_mereni": {
    "radku": 0,
    "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  },
+  "tank_opravy_objemu": {
+   "radku": 0,
+   "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  },
+  "cellar_tanks_archiv_2026_10": {
+   "radku": 11,
+   "sha256": "d5b7cdfc0602f4d96779b2ed325e187bc30fdfaa428c9583a96954609d07b1d0"
   },
   "orders": {
    "radku": 393,
@@ -284,6 +324,10 @@
    "radku": 0,
    "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
   },
+  "male_sudy_vyskrtnute": {
+   "radku": 0,
+   "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+  },
   "obchod_zbozi": {
    "radku": 16,
    "sha256": "f1d3befe1331e261fbcd0da19aa019413a7bc2a3e3d1fa6a180c2308c3b07c71"
@@ -313,5 +357,6 @@
    "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
   }
  },
- "nejsouVDatabazi": []
+ "nejsouVDatabazi": [],
+ "nejsouVZaloze": []
 }
