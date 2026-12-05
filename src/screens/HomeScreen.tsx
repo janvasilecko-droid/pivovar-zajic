@@ -1957,10 +1957,12 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
                 <button
                   type="button"
                   className="hs-tile hs-tile-alert vlastni-vyska"
-                  onClick={() => setPage('orders')}
+                  // Otevře rovnou čtení zpráv z WhatsAppu — tam je „Vložit ručně“ pro dobu,
+                  // kdy most nejede (4. 12. 2026, src/lib/rucniZpravaWhatsApp.ts).
+                  onClick={() => { requestOrdersAutoImport(); setPage('orders'); }}
                   title={
-                    mostVarovani.duvod
-                      ?? `Poslední zpráva dorazila ${new Date(ticho!.posledni!).toLocaleString('cs-CZ')}.\nWhatsApp most nejspíš ztratil spárování — otevři https://whatsapp-bridge-g1v0.onrender.com/qr a načti QR ve WhatsAppu (Nastavení → Propojená zařízení).`
+                    `${mostVarovani.duvod
+                      ?? `Poslední zpráva dorazila ${new Date(ticho!.posledni!).toLocaleString('cs-CZ')}.\nWhatsApp most nejspíš ztratil spárování — otevři https://whatsapp-bridge-g1v0.onrender.com/qr a načti QR ve WhatsAppu (Nastavení → Propojená zařízení).`}\nMezitím můžeš zprávy vložit ručně: klepni sem → Vložit ručně.`
                   }
                 >
                   <div className="hs-tile-icon-box">

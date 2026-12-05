@@ -533,6 +533,34 @@ jobs:
         with:
           packages: ''
 
+      # 🔑 STÁLÝ PODPISOVÝ KLÍČ (4. 12. 2026, majitel: „Stálý klíč pro APK“).
+      # Bez něj si gradle při každém běhu vyrobí nový ladicí klíč (runner je
+      # pokaždé čistý), takže novou verzi APK nešlo nainstalovat přes starší —
+      # telefon ji odmítne, dokud se stará neodinstaluje. Když je v Nastavení
+      # repozitáře secret ANDROID_DEBUG_KEYSTORE (keystore v base64, heslo
+      # „android“, alias „androiddebugkey“ — standardní ladicí klíč Androidu),
+      # uloží se tam, kde ho gradle u assembleDebug hledá, a všechna APK jsou
+      # podepsaná stejně. Bez secretu se chová jako dřív (nový klíč každý běh).
+      # Secret se kontroluje v shellu, ne v `if:` — `secrets.X` v podmínce
+      # GitHub nečte (viz poznámka u oznam-selhani). Postup: docs/predani.md.
+      - name: Stálý podpisový klíč pro APK
+        env:
+          ANDROID_DEBUG_KEYSTORE: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          if [ -z "$ANDROID_DEBUG_KEYSTORE" ]; then
+            echo "::notice::Secret ANDROID_DEBUG_KEYSTORE není nastavený — APK se podepíše novým ladicím klíčem (přes starší verzi nepůjde nainstalovat)."
+            exit 0
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$ANDROID_DEBUG_KEYSTORE" | base64 -d > "$HOME/.android/debug.keystore"
+          # Kontrola, že klíč jde otevřít standardním heslem; jinak by gradle
+          # spadl až uprostřed buildu s nesrozumitelnou chybou.
+          if ! keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey > /dev/null 2>&1; then
+            echo "::error::Secret ANDROID_DEBUG_KEYSTORE nejde otevřít (heslo „android“, alias „androiddebugkey“). Postup v docs/predani.md."
+            exit 1
+          fi
+          echo "APK se podepíše stálým klíčem."
+
       - name: Build APK
         run: cd android && ./gradlew assembleDebug
 
@@ -555,8 +583,10 @@ jobs:
       #   .../releases/latest/download/pivovar-zajic.apk
       #
       # APK je z assembleDebug, tedy podepsané ladicím klíčem: telefon si při
-      # instalaci vyžádá povolení „z neznámých zdrojů" a přes dřívější APK
-      # podepsané jiným klíčem se nenainstaluje (nejdřív odinstalovat).
+      # instalaci vyžádá povolení „z neznámých zdrojů". Se secretem
+      # ANDROID_DEBUG_KEYSTORE (krok „Stálý podpisový klíč pro APK“) je klíč
+      # pořád stejný a nová verze se nainstaluje přes starší; bez něj se přes
+      # dřívější APK nenainstaluje (nejdřív odinstalovat).
       - name: Vystavit APK jako Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
