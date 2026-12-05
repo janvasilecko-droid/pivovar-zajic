@@ -19,7 +19,9 @@ const AppVersionsScreen = lazyStranka(() => import('./screens/AppVersionsScreen'
 import Layout, { Page, NAV, EXTRA_NAV } from './components/Layout';
 import { jeClaudePripojeni, zjistiPodstrankuZUrl, zjistiStrankuZUrl } from './lib/vstupniStranka';
 import { nactiMistoPoAktualizaci, zapamatujMisto } from './lib/mistoPoAktualizaci';
-import AuthScreen from './screens/AuthScreen';
+// Přihlašovací obrazovku vidí jen nepřihlášený — přihlášeným se do startu nestahuje (úklid startu
+// 5. 12. 2026, docs/udrzba.md). Než se stáhne, drží místo stejná značka pivovaru jako při načítání.
+const AuthScreen = lazyStranka(() => import('./screens/AuthScreen'));
 const Dashboard = lazyStranka(() => import('./screens/Dashboard'));
 import HomeScreen from './screens/HomeScreen';
 const Zavoz = lazyStranka(() => import('./screens/Zavoz'));
@@ -52,7 +54,8 @@ import { TimerDoneAlertModal } from './components/TimerDoneAlertModal';
 import { ReminderNotificationManager } from './components/ReminderNotificationManager';
 import { MandatoryAnnouncementModal } from './components/MandatoryAnnouncementModal';
 import { CriticalMaterialAlertModal } from './components/CriticalMaterialAlertModal';
-import { MonthlyCleanupWarning } from './components/MonthlyCleanupWarning';
+// Okno měsíčního úklidu se stahuje, až když je potřeba — ve startu je jen jeho brána.
+import { MesicniUklidBrana } from './components/MesicniUklidBrana';
 import { SetPasswordModal } from './components/SetPasswordModal';
 import { JE_DRUHA_APLIKACE, JE_SLADEK } from './lib/profilAplikace';
 import { ZnackaDruheAplikace } from './components/ZnackaDruheAplikace';
@@ -89,6 +92,27 @@ function wasOpenedViaShare(): boolean {
 // (public/sw.js posílá `./?page=orders` — ten odkaz byl mrtvý, appka to
 // nikdy nečetla). Nové okno nemá `history.state`, jen tuhle adresu.
 const VSECHNY_STRANKY = new Set<string>([...NAV, ...EXTRA_NAV].map((n) => n.id));
+
+/* Načítání ukazuje značku pivovaru, ne jen kolečko. Než se appka
+   přihlásí a stáhne data, je tahle obrazovka jediné, co je vidět —
+   a dřív to bylo kolečko na prázdné ploše. Logo je vektor
+   (public/logo-zajic.svg, vyrobené z firemního PDF), takže je ostré
+   na telefonu i na monitoru a nemá kolem sebe žádný rámeček.
+   Stejná značka drží místo, než se nepřihlášenému stáhne přihlašovací obrazovka. */
+function ZnackaPriNacitani() {
+  return (
+    <div className="min-h-screen grid place-items-center bg-primary-50">
+      <div className="flex flex-col items-center gap-4">
+        <img
+          src="/logo-zajic.svg"
+          alt="Kynšperský pivovar"
+          className="w-36 h-36 sm:w-44 sm:h-44 object-contain"
+        />
+        <Spinner />
+      </div>
+    </div>
+  );
+}
 
 export default function App() {
   const { session, loading } = useAuth();
@@ -256,26 +280,14 @@ export default function App() {
     return () => { listenerPromise.then((l) => l.remove()); };
   }, [page]);
 
-  if (loading) {
+  if (loading) return <ZnackaPriNacitani />;
+  if (!session) {
     return (
-      /* Načítání ukazuje značku pivovaru, ne jen kolečko. Než se appka
-         přihlásí a stáhne data, je tahle obrazovka jediné, co je vidět —
-         a dřív to bylo kolečko na prázdné ploše. Logo je vektor
-         (public/logo-zajic.svg, vyrobené z firemního PDF), takže je ostré
-         na telefonu i na monitoru a nemá kolem sebe žádný rámeček. */
-      <div className="min-h-screen grid place-items-center bg-primary-50">
-        <div className="flex flex-col items-center gap-4">
-          <img
-            src="/logo-zajic.svg"
-            alt="Kynšperský pivovar"
-            className="w-36 h-36 sm:w-44 sm:h-44 object-contain"
-          />
-          <Spinner />
-        </div>
-      </div>
+      <Suspense fallback={<ZnackaPriNacitani />}>
+        <AuthScreen />
+      </Suspense>
     );
   }
-  if (!session) return <AuthScreen />;
   if (jeClaudePripojeni(window.location.pathname)) {
     return (
       <Suspense fallback={<div className="p-6 text-sm">Načítám…</div>}>
@@ -295,7 +307,7 @@ export default function App() {
       <TimerDoneAlertModal />
       <MandatoryAnnouncementModal />
       <CriticalMaterialAlertModal />
-      <MonthlyCleanupWarning
+      <MesicniUklidBrana
         onOpenMonthlyChecklist={() => setPage('bottling')}
         onOpenKegMonthlyChecklist={() => setPage('kegging')}
       />

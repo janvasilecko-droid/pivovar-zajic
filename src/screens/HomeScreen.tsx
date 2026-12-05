@@ -9,7 +9,6 @@ import { lazy, Suspense, useEffect, useMemo, useState, useRef, type ComponentTyp
 import { CalendarX2, CloudUpload, Download, Check, ChevronLeft, ChevronRight, Lightbulb, LogOut, Palette, Plus, AlarmClockPlus, SlidersHorizontal, Trash2, TriangleAlert, X, Truck, ClipboardList, MessageCircle, PlusCircle, Snowflake, FlaskConical, CalendarDays, BarChart3, TrendingDown, GlassWater, BookOpen, Droplet, Car, FileText, ClipboardCheck, Shield, Store, Receipt, MapPin, Beer as BeerIcon, Tag, Sparkles, Compass, ArrowLeftRight, StickyNote, AlarmClock, Play, Pause, RotateCcw, Pin, Flame, Settings, LayoutGrid, ArrowUpDown, Scissors, Wind } from 'lucide-react';
 import { NAV, EXTRA_NAV, type Page, type NavItem } from '../components/Layout';
 import LauncherTile, { tileGridStyle } from '../components/LauncherTile';
-import { QuickSearchModal } from '../components/QuickSearchModal';
 import { Modal } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { canUserView, getUserPermissions, PAGE_TO_MODULE, vidiMesicniUklid } from '../lib/permissions';
@@ -20,7 +19,6 @@ import { getVehicleExpiryStatus, textUpozorneniAuta } from '../lib/vozidla';
 import { businessDateISO, posunDen } from '../lib/businessDate';
 import { predvyberRozbor } from '../lib/pohybyPredvyber';
 import { IkonaSud, IkonaLahev, IkonaVycep } from '../components/ikony';
-import { HomeNotesModal } from '../components/HomeNotesModal';
 import CoStocitOkno from '../components/CoStocitOkno';
 import NakladkaOkno from '../components/NakladkaOkno';
 import { PrehledTankuPlocha } from '../components/PrehledTankuPlocha';
@@ -30,10 +28,16 @@ import { nactiSdilenouTabulku } from '../lib/sdilenaData';
 // Návod je přes deset kilobajtů textu, který většina lidí za den neotevře —
 // stáhne se až při klepnutí na dlaždici.
 const NavodPouziti = lazy(() => import('../components/NavodPouziti').then((m) => ({ default: m.NavodPouziti })));
+// 🪟 Okno poznámek a hledání se otevírají klepnutím — stahují se až při prvním otevření (úklid startu
+// 5. 12. 2026, components/OknoAzPriOtevreni.tsx). Po startu si je appka stáhne v předstihu (lib/predstih.ts).
+const HomeNotesModal = lazyStranka(() => import('../components/HomeNotesModal').then((m) => ({ default: m.HomeNotesModal })));
+const QuickSearchModal = lazyStranka(() => import('../components/QuickSearchModal').then((m) => ({ default: m.QuickSearchModal })));
 // Okno úprav rychlých odpočtů se načte až po klepnutí na budík s plusem — do startu aplikace nepatří
 // (strop velikosti, scripts/zkontroluj-velikost.mjs).
 const RychleOdpoctyModal = lazy(() => import('../components/RychleOdpoctyModal').then((m) => ({ default: m.RychleOdpoctyModal })));
 import { HomeChecklistModal } from '../components/HomeChecklistModal';
+import { OknoAzPriOtevreni } from '../components/OknoAzPriOtevreni';
+import { lazyStranka } from '../lib/lazyStranka';
 import { smiBytDlazdici, CHECKLISTY_ZAPNUTE, CO2_ZAPNUTO } from '../lib/skryteModuly';
 import { polozkyDlazdice, pocetCekajicich } from '../lib/dlazdicePoznamek';
 import { nactiSdilene, prepniHotovo, SDILENE_POZNAMKY_ZMENA, type SdilenaPoznamka } from '../lib/sdilenePoznamky';
@@ -3264,10 +3268,12 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
         </Modal>
       )}
 
-      <HomeNotesModal
-        isOpen={showNotesModal}
-        onClose={() => setShowNotesModal(false)}
-      />
+      <OknoAzPriOtevreni otevreno={showNotesModal}>
+        <HomeNotesModal
+          isOpen={showNotesModal}
+          onClose={() => setShowNotesModal(false)}
+        />
+      </OknoAzPriOtevreni>
 
       {/* 🛢️ Štítek dlaždice Malé sudy — nic nekreslí, jen pošle text (viz výš). */}
       {StitekMalychSudu && <StitekMalychSudu onStitek={setMaleSudyStitek} />}
@@ -3286,11 +3292,13 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
         />
       )}
 
-      <QuickSearchModal
-        isOpen={showSearchModal}
-        onClose={() => setShowSearchModal(false)}
-        onSelectPage={setPage}
-      />
+      <OknoAzPriOtevreni otevreno={showSearchModal}>
+        <QuickSearchModal
+          isOpen={showSearchModal}
+          onClose={() => setShowSearchModal(false)}
+          onSelectPage={setPage}
+        />
+      </OknoAzPriOtevreni>
     </div>
   );
 }

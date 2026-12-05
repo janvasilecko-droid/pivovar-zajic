@@ -1,7 +1,7 @@
 import { ReactNode, type CSSProperties, useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { usePolohuDoku } from '../lib/polohaDoku';
 import { ObloukNavigace } from './ObloukNavigace';
-import { AlarmClock, AlertTriangle, ArrowRight, BarChart3, Beer as BeerIcon, BookOpen, CalendarDays, Car, ClipboardCheck, ClipboardList, Compass, Download, FilePlus, FileSpreadsheet, FileText, FlaskConical, GlassWater, History as HistoryIcon, Home, Info, ArrowUpDown, LogOut, MapPin, Megaphone, MessageCircle, Package as PackageIcon, Receipt, Search, Settings, Shield, ShieldCheck, ShoppingBag, Smartphone, Snowflake, Sparkles, StickyNote, Store, Tag, Truck, type LucideIcon, Wifi, WifiOff, X, XCircle, ChevronLeft, ClipboardPlus } from 'lucide-react';
+import { AlarmClock, AlertTriangle, ArrowRight, BarChart3, Beer as BeerIcon, BookOpen, CalendarDays, Car, ClipboardCheck, ClipboardList, Compass, Download, FilePlus, FileSpreadsheet, FileText, FlaskConical, GlassWater, History as HistoryIcon, Home, Info, ArrowUpDown, LogOut, MapPin, Megaphone, MessageCircle, Package as PackageIcon, Receipt, Search, Settings, Shield, ShieldCheck, ShoppingBag, Snowflake, Sparkles, StickyNote, Store, Tag, Truck, type LucideIcon, Wifi, WifiOff, X, XCircle, ChevronLeft, ClipboardPlus } from 'lucide-react';
 
 import { useAuth } from '../lib/auth';
 import { potvrd } from '../lib/toast';
@@ -13,6 +13,9 @@ import { UDALOST_SPOJENI_ZPET } from '../lib/jisticSpojeni';
 
 // Načte se až při otevření — viz komentář u <EditOrderModal /> níž.
 const EditOrderModal = lazy(() => import('./EditOrderModal').then((m) => ({ default: m.EditOrderModal })));
+// 🔎 Hledání se otevírá klepnutím nebo Ctrl+K — do startu appky nepatří (úklid startu 5. 12. 2026,
+// docs/udrzba.md). Stáhne se při prvním otevření; lazyStranka přežije i nasazení nové verze.
+const QuickSearchModal = lazyStranka(() => import('./QuickSearchModal').then((m) => ({ default: m.QuickSearchModal })));
 import { getNotificationPermission, notifyNewOrder, notifyNewWhatsAppMessage, NewOrderNotifyData } from '../lib/notifications';
 import { subscribeToWhatsAppMessages, fetchWhatsAppSenders, fetchPendingWhatsAppCount, isSenderAllowed, triggerAutoParse, type WhatsAppSender, type WhatsAppIncoming } from '../lib/whatsappApi';
 // Rovnou ze sdílených pravidel (ne přes lib/cteniObjednavkyZobrazeni) — Layout je
@@ -20,8 +23,8 @@ import { subscribeToWhatsAppMessages, fetchWhatsAppSenders, fetchPendingWhatsApp
 import { cekaNaDalsiPokus } from '../../supabase/functions/_shared/opakovani-cteni';
 import { requestOrdersAutoImport } from '../lib/ordersFilter';
 import { getDensity, DensityMode } from '../lib/density';
-import { QuickSearchModal } from './QuickSearchModal';
-import { BugReportModal } from './BugReportModal';
+import { lazyStranka } from '../lib/lazyStranka';
+import { OknoAzPriOtevreni } from './OknoAzPriOtevreni';
 
 import { onNewVersion, aktualizuj, textVysledkuObnovy, type VersionInfo, type VysledekObnovy } from '../lib/versionCheck';
 import { businessDateISO } from '../lib/businessDate';
@@ -37,7 +40,6 @@ import { DEFAULT_DOCK, COLOR_HEX, defaultTileColor, type TileColor } from '../li
 import { citelnaNaPodkladu, pismoNaBarve, PODKLAD_SVETLY, PODKLAD_TMAVY } from '../lib/barvaDoku';
 import { zavibruj } from '../lib/haptika';
 import { IkonaSud, IkonaLahev, IkonaVycep } from './ikony';
-import { InstalaceKroky } from './InstalaceKroky';
 import { zakladniRozlozeni } from '../lib/vychoziPlocha';
 import '../screens/HomeScreen.css';
 
@@ -210,11 +212,6 @@ function navPageFor(page: Page): Page {
 // nezobrazuje znovu (viz její render níže).
 const TABBED_PAGES = new Set<Page>(['orders', 'akce', 'haccp', 'vehicles', 'depozitar', 'calendar', 'export_excel', 'obchod']);
 
-interface BeforeInstallPromptEvent extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
-}
-
 export default function Layout({ page, setPage, children }: { page: Page; setPage: (p: Page, sec?: string) => void; children: ReactNode }) {
   const { profile, user, signOut } = useAuth();
   // Domovská stránka (launcher) je jediná, kde appka přebírá celou obrazovku
@@ -240,9 +237,6 @@ export default function Layout({ page, setPage, children }: { page: Page; setPag
     return (raw in COLOR_HEX) ? COLOR_HEX[raw as TileColor] : raw;
   }
   const [densityState, setDensityState] = useState<DensityMode>(getDensity());
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
-  const [showInstallModal, setShowInstallModal] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [pending, setPending] = useState(0);
   const [syncing, setSyncing] = useState(false);
@@ -340,7 +334,6 @@ export default function Layout({ page, setPage, children }: { page: Page; setPag
     casovacStiskuRef.current = null;
   };
   const [showQuickAddOrder, setShowQuickAddOrder] = useState(false);
-  const [showBugModal, setShowBugModal] = useState(false);
   const [pendingWhatsAppCount, setPendingWhatsAppCount] = useState(0);
   // Horní hlavička ukazuje jen upozornění, ne trvalou lištu tlačítek — počet
   // nových (ještě nezpracovaných) objednávek, ať se ikona objeví jen když je
@@ -412,19 +405,13 @@ export default function Layout({ page, setPage, children }: { page: Page; setPag
 
 
 
+  // Prohlížeč by jinak nabídl vlastní lištu „Přidat na plochu". Instalace se nabízí v Nastavení a na
+  // stránce /instalace; okno instalace, které tu dřív bylo, nešlo od září 2026 otevřít (hlavička je
+  // prázdná) — 5. 12. 2026 odstraněno i s oknem hlášení chyby (to je obrazovka Zpětná vazba).
   useEffect(() => {
-    const handler = (e: Event) => {
-      e.preventDefault();
-      setInstallPrompt(e as BeforeInstallPromptEvent);
-    };
-    const handleInstalled = () => setInstalled(true);
+    const handler = (e: Event) => { e.preventDefault(); };
     window.addEventListener('beforeinstallprompt', handler);
-    window.addEventListener('appinstalled', handleInstalled);
-    if (window.matchMedia('(display-mode: standalone)').matches) setInstalled(true);
-    return () => {
-      window.removeEventListener('beforeinstallprompt', handler);
-      window.removeEventListener('appinstalled', handleInstalled);
-    };
+    return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
   // Real-time listener for incoming orders
@@ -900,11 +887,13 @@ export default function Layout({ page, setPage, children }: { page: Page; setPag
         </header>
         )}
 
-        <QuickSearchModal
-          isOpen={showSearchModal}
-          onClose={() => setShowSearchModal(false)}
-          onSelectPage={setPage}
-        />
+        <OknoAzPriOtevreni otevreno={showSearchModal}>
+          <QuickSearchModal
+            isOpen={showSearchModal}
+            onClose={() => setShowSearchModal(false)}
+            onSelectPage={setPage}
+          />
+        </OknoAzPriOtevreni>
 
         {/* 🔧 Mimo hlavičku schválně — na Domů a na "tabbed" obrazovkách se
             hlavička (a s ní dřív i tohle okno) vůbec nevykresluje (viz
@@ -937,20 +926,6 @@ export default function Layout({ page, setPage, children }: { page: Page; setPag
           />
           </Suspense>
         )}
-
-        {showInstallModal && (
-          <InstallModal
-            installPrompt={installPrompt}
-            setInstallPrompt={setInstallPrompt}
-            setInstalled={setInstalled}
-            setShowInstallModal={setShowInstallModal}
-          />
-        )}
-
-        <BugReportModal
-          isOpen={showBugModal}
-          onClose={() => setShowBugModal(false)}
-        />
 
         {/* Dynamic Page Content with bottom safe padding for Mobile Navigation Dock.
             Na Domů a na stránkách s vlastní TabBar bez horního odsazení, ať
@@ -1283,41 +1258,5 @@ function OfflineStatus({ online, pending, syncing, syncMsg, onSync, setShowInfo 
         </button>
       )}
     </div>
-  );
-}
-
-function InstallModal({ installPrompt, setInstallPrompt, setInstalled, setShowInstallModal }: any) {
-  return (
-    <Modal open={true} onClose={() => setShowInstallModal(false)} title="Instalace aplikace Pivovar Zajíc">
-      <div className="space-y-4 text-xs font-medium text-neutral-800">
-        <p className="text-sm">Nainstalujte si aplikaci Pivovar Zajíc přímo na plochu mobilu nebo počítače pro okamžitá upozornění a rychlé offline zadávání.</p>
-        
-        {installPrompt && (
-          <div className="p-4 bg-amber-50 rounded border-2 border-amber-300 flex flex-col gap-2">
-            <div className="font-extrabold text-amber-950 text-sm">Váš prohlížeč podporuje přímou instalaci na 1 kliknutí!</div>
-            <button
-              onClick={async () => {
-                await installPrompt.prompt();
-                const { outcome } = await installPrompt.userChoice;
-                if (outcome === 'accepted') setInstalled(true);
-                setInstallPrompt(null);
-                setShowInstallModal(false);
-              }}
-              className="btn-primary !rounded w-full !py-3 text-sm font-black shadow-lg"
-            >
-              <Smartphone className="ikona-text" /> Spustit přímou instalaci na plochu
-            </button>
-          </div>
-        )}
-
-        <InstalaceKroky pripravenaInstalace={false} naInstalaci={() => {}} />
-
-        <div className="flex justify-end pt-2">
-          <button onClick={() => setShowInstallModal(false)} className="btn-ghost !rounded text-xs font-bold">
-            Zavřít
-          </button>
-        </div>
-      </div>
-    </Modal>
   );
 }

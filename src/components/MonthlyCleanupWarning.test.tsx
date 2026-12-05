@@ -120,4 +120,32 @@ describe('Upozornění na měsíční úklid', () => {
     render(<MonthlyCleanupWarning />);
     expect(screen.getByText(/^Začít/)).toBeTruthy();
   });
+
+  // Okno se stahuje, až když je potřeba (components/MesicniUklidBrana.tsx, 5. 12. 2026). Když ho
+  // dlaždice vyvolala dřív, než bylo stažené, musí se připojit stejně, jako by událost dostalo samo.
+  describe('připojení na žádost dlaždice (otevritSChecklistem)', () => {
+    it('odložené okno se připojí otevřené a rovnou s checklistem', () => {
+      localStorage.setItem('monthly_cleanup_dismiss_' + cleanupMonthKey(), 'friday');
+      render(<MonthlyCleanupWarning otevritSChecklistem />);
+      expect(screen.getByText('Stáčení lahví')).toBeTruthy();
+      expect(screen.getByText('Stáčení KEGů')).toBeTruthy();
+    });
+
+    it('bez žádosti se odložené okno neukáže a neodložené nemá checklist rozbalený', () => {
+      localStorage.setItem('monthly_cleanup_dismiss_' + cleanupMonthKey(), 'friday');
+      const { container, unmount } = render(<MonthlyCleanupWarning />);
+      expect(container.firstChild).toBeNull();
+      unmount();
+      localStorage.clear();
+      render(<MonthlyCleanupWarning />);
+      expect(screen.getByText(/^Začít/)).toBeTruthy();
+      expect(screen.queryByText('Stáčení lahví')).toBeNull();
+    });
+
+    it('ani na žádost dlaždice se neukáže tomu, komu admin úklid vypnul', () => {
+      profil = { display_name: 'Pepa', permissions: { mesicni_uklid: false } };
+      const { container } = render(<MonthlyCleanupWarning otevritSChecklistem />);
+      expect(container.innerHTML).toBe('');
+    });
+  });
 });

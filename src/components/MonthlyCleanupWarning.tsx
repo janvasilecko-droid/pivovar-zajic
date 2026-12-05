@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AlertTriangle, CalendarClock, CalendarX2, Check, ClipboardList, PartyPopper, Play } from 'lucide-react';
 import {
-  isLastWeekOfMonth, cleanupMonthKey,
-  readMonthlyCleanupStage, writeMonthlyCleanupStage, markMonthlyLineDone, OTEVRIT_MESICNI_UKLID_EVENT,
+  cleanupMonthKey, writeMonthlyCleanupStage, markMonthlyLineDone, OTEVRIT_MESICNI_UKLID_EVENT,
 } from '../lib/monthlyCleanup';
+import { jePatekNeboPozdeji, maSeUkazatMesicniUklid } from '../lib/mesicniUklidOkno';
 import { businessDateISO } from '../lib/businessDate';
 import { useAuth } from '../lib/auth';
 import { DEFAULT_ITEMS, MONTHLY_CATEGORY_PREFIX } from '../lib/checklistyPolozky';
@@ -19,29 +19,14 @@ type Props = {
   onOpenMonthlyChecklist?: () => void;
   // Volitelné: stejné tlačítko pro stáčení KEGů.
   onOpenKegMonthlyChecklist?: () => void;
+  // Okno se stahuje, až když je potřeba (components/MesicniUklidBrana.tsx). Když ho vyvolala
+  // dlaždice „Měsíční úklid" dřív, než bylo stažené, připojí se rovnou otevřené s checklistem —
+  // přesně jako po události OTEVRIT_MESICNI_UKLID_EVENT u už připojeného okna.
+  otevritSChecklistem?: boolean;
 };
 
-// Dvoufázové potlačení tohoto upozornění přes daný kalendářní měsíc — na
-// výslovné přání uživatele: "Udělám na konci týdne" (kdykoliv do čtvrtka) ho
-// jen odloží do pátku, kdy se připomene znovu; teprve druhé potvrzení (nebo
-// "Už je to provedeno" kdykoliv) ho umlčí až do dalšího měsíce. Od prvního
-// odkliknutí navíc na Domů zůstává tichá připomínková dlaždice (viz
-// isMonthlyCleanupPending v lib/monthlyCleanup.ts), dokud není úklid hotový.
-// Pátek/sobota/neděle = "pátek a dál" pro účely opětovného připomenutí — kdo
-// appku zrovna v pátek neotevře, dostane upozornění při prvním otevření o
-// víkendu, ne až příští týden (kdy už měsíc končí).
-function isFridayOrLater(): boolean {
-  const dow = new Date().getDay(); // 0 = neděle .. 6 = sobota
-  return dow === 5 || dow === 6 || dow === 0;
-}
-function shouldShow(monthKey: string): boolean {
-  if (!isLastWeekOfMonth()) return false;
-  const stage = readMonthlyCleanupStage(monthKey);
-  if (stage === 'done') return false;
-  if (!stage) return true;
-  if (stage === 'week_start') return isFridayOrLater();
-  return false;
-}
+// Kdy se okno ukáže samo (poslední týden měsíce, dvoufázové odložení), říká lib/mesicniUklidOkno.ts —
+// ptá se na to i brána ve startu appky, která okno stahuje, až když je potřeba.
 
 // Měsíční položky obou linek. Sedí na stejné položky, jaké ukazuje checklist
 // ve stáčení lahví a v KEGu — jen sesbírané na jedno místo, ať se úklid dá
@@ -134,14 +119,14 @@ function markMonthlyDone<T extends { id: string; text: string; category: string 
 // potvrzení už ho umlčí do dalšího měsíce. „Už je to provedeno" rovnou
 // označí měsíční checklist (lahve i KEGy) za splněný a zapíše ho do obou
 // sanitárních deníků, beze nutnosti procházet checklist ručně.
-export function MonthlyCleanupWarning({ onOpenMonthlyChecklist, onOpenKegMonthlyChecklist }: Props) {
+export function MonthlyCleanupWarning({ onOpenMonthlyChecklist, onOpenKegMonthlyChecklist, otevritSChecklistem = false }: Props) {
   const { profile } = useAuth();
   const monthKey = cleanupMonthKey();
   const dnes = businessDateISO();
-  const [open, setOpen] = useState(() => shouldShow(monthKey));
+  const [open, setOpen] = useState(() => otevritSChecklistem || maSeUkazatMesicniUklid(monthKey));
   const [done, setDone] = useState(false);
   // Checklist rozbalený rovnou v upozornění (tlačítko „Začít").
-  const [checklist, setChecklist] = useState(false);
+  const [checklist, setChecklist] = useState(otevritSChecklistem);
   const [odskrtnuto, setOdskrtnuto] = useState<Record<string, boolean>>(() => nactiOdskrtnuta(dnes));
 
   // Dlaždice „Měsíční úklid" na ploše okno otevře znovu, i když ho někdo
@@ -191,7 +176,7 @@ export function MonthlyCleanupWarning({ onOpenMonthlyChecklist, onOpenKegMonthly
   };
 
   const dismiss = () => {
-    writeMonthlyCleanupStage(monthKey, isFridayOrLater() ? 'friday' : 'week_start');
+    writeMonthlyCleanupStage(monthKey, jePatekNeboPozdeji() ? 'friday' : 'week_start');
     setOpen(false);
   };
 

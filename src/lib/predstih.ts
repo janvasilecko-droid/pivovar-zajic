@@ -39,6 +39,16 @@ export const OBRAZOVKY_V_PREDSTIHU: (() => Promise<unknown>)[] = [
   () => import('../screens/Zavoz'),
 ];
 
+/**
+ * Okna z plochy, která se stahují až při prvním otevření (components/OknoAzPriOtevreni.tsx —
+ * úklid startu 5. 12. 2026). Jsou malá, proto přijdou na řadu až po obrazovkách: kdo na poznámky
+ * nebo hledání klepne dřív, stáhne si je hned sám.
+ */
+export const OKNA_V_PREDSTIHU: (() => Promise<unknown>)[] = [
+  () => import('../components/HomeNotesModal'),
+  () => import('../components/QuickSearchModal'),
+];
+
 /** Smí se teď stahovat něco, o co si uživatel neřekl? */
 export function smiSePredstih(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -62,7 +72,7 @@ function azNebudeCoDelat(cekej: number): Promise<void> {
  * `odklad` je pauza po startu, `mezi` pauza mezi jednotlivými kusy.
  */
 export async function nactiVPredstihu(
-  seznam: (() => Promise<unknown>)[] = OBRAZOVKY_V_PREDSTIHU,
+  seznam: (() => Promise<unknown>)[] = [...OBRAZOVKY_V_PREDSTIHU, ...OKNA_V_PREDSTIHU],
   { odklad = 4000, mezi = 1500 }: { odklad?: number; mezi?: number } = {}
 ): Promise<number> {
   if (!smiSePredstih()) return 0;
