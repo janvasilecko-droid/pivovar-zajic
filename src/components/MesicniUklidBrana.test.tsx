@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
 import { MesicniUklidBrana } from './MesicniUklidBrana';
-import { cleanupMonthKey, otevriMesicniUklid } from '../lib/monthlyCleanup';
+import { cleanupMonthKey, otevriMesicniUklid, OTEVRIT_MESICNI_UKLID_EVENT } from '../lib/monthlyCleanup';
 
 let posledniTyden = true;
 vi.mock('../lib/monthlyCleanup', async () => {
@@ -124,11 +124,18 @@ describe('MesicniUklidBrana', () => {
     expect(keg).toHaveBeenCalledTimes(1);
   });
 
-  it('po odpojení brána na dlaždici neposlouchá', async () => {
+  it('po odpojení brána na dlaždici neposlouchá (posluchač po sobě uklidí)', async () => {
     localStorage.setItem(KLIC(), 'friday');
+    const pridat = vi.spyOn(window, 'addEventListener');
+    const odebrat = vi.spyOn(window, 'removeEventListener');
     const { unmount } = render(<MesicniUklidBrana />);
+    const posluchac = pridat.mock.calls.find(([typ]) => typ === OTEVRIT_MESICNI_UKLID_EVENT)?.[1];
+    expect(posluchac).toBeTruthy();
     unmount();
+    expect(odebrat).toHaveBeenCalledWith(OTEVRIT_MESICNI_UKLID_EVENT, posluchac);
     act(() => otevriMesicniUklid());
     expect(screen.queryByTestId('okno')).toBeNull();
+    pridat.mockRestore();
+    odebrat.mockRestore();
   });
 });

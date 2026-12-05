@@ -87,6 +87,14 @@ describe('přednačtení obrazovek', () => {
     }
   });
 
+  it('bez vlastního seznamu se přednačítají obrazovky a po nich okna z plochy', async () => {
+    // Výchozí seznam se tu nepouští naostro (stáhl by skutečné obrazovky) — hlídá se zápis.
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const zdroj = readFileSync(resolve(process.cwd(), 'src/lib/predstih.ts'), 'utf8');
+    expect(zdroj).toMatch(/seznam: \(\(\) => Promise<unknown>\)\[\] = \[\.\.\.OBRAZOVKY_V_PREDSTIHU, \.\.\.OKNA_V_PREDSTIHU\],/);
+  });
+
   it('okna z plochy se přednačítají jen ta, která plocha opravdu načítá až při otevření', async () => {
     // Stejná pojistka jako u obrazovek: přejmenované okno by se tiše nestahovalo. A okno, které by
     // plocha importovala napřímo, je ve startu — přednačítat ho nemá smysl a do startu nepatří.

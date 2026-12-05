@@ -57,7 +57,7 @@ const DIST = join(KOREN, 'dist');
  *
  * 5. 12. 2026: úklid startu (prověrka údržby, docs/udrzba.md). Naměřeno 268,0 kB — a v tom okna,
  * která se otevírají klepnutím (poznámky, hledání), přihlašovací obrazovka, okno měsíčního úklidu
- * a dvě okna v horní liště, která už nešla otevřít. Po vyndání 246,3 kB. STROP SE NEZVEDÁ a nově
+ * a dvě okna v horní liště, která už nešla otevřít. Po vyndání 246,4 kB. STROP SE NEZVEDÁ a nově
  * se hlídá i to, CO ve startu je: scripts/lib/startAppky.mjs (okna zpátky ve startu = chyba).
  * Když start přeroste příště, nejdřív se ptej, co z něj jde ven — ne o kolik zvednout strop.
  */

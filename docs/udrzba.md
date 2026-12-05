@@ -20,6 +20,7 @@ Když něco z toho selže, založí se **issue na GitHubu**
 | Bez přihlášení není v databázi vidět nic | denně | `.github/workflows/opravneni.yml`, `scripts/zkontroluj-bez-prihlaseni.mjs` | Opravit pravidla (RLS) migrací — politiky jen pro přihlášené |
 | Přehled zastaralých a zranitelných knihoven | 1. 1., 1. 4., 1. 7., 1. 10. | `.github/workflows/udrzba.yml`, `scripts/prehled-udrzby.mjs` | Udělat údržbu podle postupu v issue |
 | Testy, velikost startu, starý Android, e2e | každé nasazení | `.github/workflows/deploy.yml` | Viz issue „Nasazení selhalo" |
+| Co je ve startu appky (okna otevíraná klepnutím, přihlášení, grafy, Excel, PDF tam být nesmí) | každé nasazení | `scripts/zkontroluj-velikost.mjs`, `scripts/lib/startAppky.mjs` | Okno načítat přes `lazyStranka` + `OknoAzPriOtevreni`, ne přímým importem |
 | WhatsApp most žije | průběžně | dlaždice „WhatsApp nechodí !" na Ploše, tabulka `whatsapp_most_stav` | `whatsapp-bridge/README.md` → „Když WhatsApp nechodí"; do opravy Objednávky → WhatsApp → „Vložit ručně" |
 | Chyby v appce | průběžně | tabulka `app_errors`, Audit v appce | Podle zprávy; viz `CLAUDE.md` |
 
@@ -49,6 +50,20 @@ Tohle žádný skript neověří:
    neoficiální — WhatsApp ji může kdykoli rozbít (1. 12. 2026), proto existuje `npm run zkouska-verze`.
 2. **Start appky má strop 270 kB** (`scripts/zkontroluj-velikost.mjs`). Strop se nezvedá —
    když nová funkce neprojde, patří její kód do samostatného kusu (načte se, až když je potřeba).
+   Úklid 5. 12. 2026: 268,0 → 246,4 kB. Ve startu byla okna, která první obrazovka nepotřebuje —
+   poznámky a hledání (otevírají se klepnutím), přihlašovací obrazovka (přihlášený ji neuvidí),
+   okno měsíčního úklidu (ukazuje se týden v měsíci) a dvě okna v horní liště, která už nešla
+   otevřít. Jak na to u dalšího okna:
+   - okno otevírané klepnutím: `const Okno = lazyStranka(() => import('…'))` a zabalit do
+     `<OknoAzPriOtevreni otevreno={…}>` (`src/components/OknoAzPriOtevreni.tsx`) — po prvním
+     otevření zůstává připojené, takže se chová jako dřív; přidat do `OKNA_V_PREDSTIHU`
+     (`src/lib/predstih.ts`) a do pojistky `scripts/lib/startAppky.mjs`,
+   - okno, které se ukazuje samo jen někdy: malá brána ve startu se stejným pravidlem, jakým se
+     okno řídí samo (vzor `src/components/MesicniUklidBrana.tsx` + `src/lib/mesicniUklidOkno.ts`),
+   - co je na první obrazovce vidět hned (Co stočit, Nakládka, tanky), ve startu zůstává —
+     odložené načtení by jen přidalo poskočení obsahu,
+   - bez signálu to funguje: kusy má telefon uložené od instalace verze (`public/sw.js`).
+   Rozbor, co ve startu je: `npx vite build --sourcemap --outDir <jinam>` a sečíst podle zdrojů.
 3. **Velké soubory se dělí postupně.** Soubor přes 1 500 řádků se při větší úpravě nerozšiřuje:
    nová logika jde do vlastního modulu v `src/lib/` (čistá funkce + test), nová část obrazovky do
    vlastní komponenty. Přepis najednou ne — jen to, čeho se úprava týká.

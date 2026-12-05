@@ -72,6 +72,11 @@
 - **Strop startu appky (270 kB) se nezvedá**, soubory přes 1 500 řádků se při větší úpravě nerozšiřují (nová logika do
   vlastního modulu s testem) a **nasazení se sdružují** — změna jen v `whatsapp-bridge/`, `docs/`, `CLAUDE.md` nebo
   `zalohy/` appku nenasazuje (`paths-ignore` v `deploy.yml`).
+- **Start appky** (úklid 5. 12. 2026: 268,0 → 246,4 kB): okno otevírané klepnutím se načítá přes `lazyStranka` +
+  `OknoAzPriOtevreni` (poznámky, hledání), přihlašovací obrazovku stahuje jen nepřihlášený a okno měsíčního úklidu má ve
+  startu jen bránu (`MesicniUklidBrana.tsx`; pravidlo „kdy se ukáže" je v `lib/mesicniUklidOkno.ts` a ptá se ho brána
+  i okno). Co je na ploše vidět hned (Co stočit, Nakládka, tanky), ve startu zůstává. `zkontroluj-velikost` hlídá i to,
+  CO ve startu je (`scripts/lib/startAppky.mjs`) — okno zpátky ve startu je chyba sestavení. Postup: `docs/udrzba.md`.
 - Repozitář je veřejný: jména lidí, obsah zpráv a tabulek sem nepsat (ani do testů a PR).
 
 ## Sudy odběratele (Duck and Dog)
