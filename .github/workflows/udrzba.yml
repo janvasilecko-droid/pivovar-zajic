@@ -1,0 +1,58 @@
+name: Čtvrtletní údržba knihoven
+
+# Jednou za čtvrt roku sepíše, co je v knihovnách zastaralé a co má hlášenou zranitelnost
+# (appka, vývojové nástroje, WhatsApp most), a založí z toho issue s postupem
+# (scripts/prehled-udrzby.mjs). Nic samo neaktualizuje — aktualizace se dělá jako běžná
+# změna s celými testy. Prověrka 4. 12. 2026: do té doby se na knihovny nikdo nedíval.
+#
+# Ručně: Actions → Čtvrtletní údržba knihoven → Run workflow.
+
+on:
+  schedule:
+    # 1. ledna, dubna, července a října v 05:17 UTC.
+    - cron: '17 5 1 1,4,7,10 *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  prehled:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # npm outdated porovnává nainstalované verze — proto instalace (bez skriptů balíčků).
+      - name: Nainstalovat knihovny appky
+        run: npm ci --ignore-scripts
+
+      - name: Nainstalovat knihovny mostu
+        working-directory: whatsapp-bridge
+        run: |
+          git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
+          npm ci --omit=dev --ignore-scripts
+
+      - name: Sepsat přehled
+        env:
+          PREHLED_SOUBOR: ${{ runner.temp }}/prehled.md
+        run: node scripts/prehled-udrzby.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Založit issue
+        uses: actions/github-script@v7
+        env:
+          PREHLED_SOUBOR: ${{ runner.temp }}/prehled.md
+        with:
+          script: |
+            const text = require('fs').readFileSync(process.env.PREHLED_SOUBOR, 'utf8');
+            const ctvrtleti = new Date().toISOString().slice(0, 7);
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `Čtvrtletní údržba knihoven — ${ctvrtleti}`,
+              body: text,
+            });

@@ -21,7 +21,7 @@ import { mkdirSync, writeFileSync, readFileSync, existsSync, unlinkSync } from '
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { zasifruj, otisk } from './lib/sifraZalohy.mjs';
-import { BIBLE_URL, bezVynechanych, sadaZalohy } from './lib/zalohaTabulky.mjs';
+import { BIBLE_URL, bezVynechanych, mimoZalohu, sadaZalohy } from './lib/zalohaTabulky.mjs';
 import { prectiArgumenty } from './lib/argumenty.mjs';
 
 const KOREN = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -111,6 +111,23 @@ for (const [tabulka, pk] of TABULKY) {
   if (existsSync(stary)) unlinkSync(stary);
 }
 
+// 🔎 Pojistka proti zapomenuté tabulce (prověrka 4. 12. 2026): zeptat se ŽIVÉ databáze,
+// co v ní je. Tabulka, která není v záloze ani mezi vědomě vynechanými, se zapíše do
+// manifestu; workflow pak po uložení zálohy skončí chybou a založí issue. Záloha sama
+// kvůli tomu nespadne (co zálohovat umí, uložit musí) a výpadek dotazu ji nezastaví.
+if (!BIBLE) {
+  try {
+    const r = await fetch(`${URL_DB}/rest/v1/`, { headers: { apikey: KLIC, Authorization: `Bearer ${KLIC}` } });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const popis = await r.json();
+    const vDatabazi = Object.keys(popis?.definitions ?? {});
+    if (!vDatabazi.length) throw new Error('databáze nevrátila seznam tabulek');
+    manifest.nejsouVZaloze = mimoZalohu(vDatabazi);
+  } catch (e) {
+    manifest.kontrolaTabulek = `nešla ověřit (${e instanceof Error ? e.message : e})`;
+  }
+}
+
 writeFileSync(cestaManifestu, JSON.stringify(manifest, null, 1) + '\n', 'utf8');
 
 const dnes = manifest.datum.slice(0, 10);
@@ -133,6 +150,10 @@ writeFileSync(
     ...(manifest.nejsouVDatabazi.length
       ? [`⚠️ V databázi zatím nejsou (nespuštěná migrace?): ${manifest.nejsouVDatabazi.join(', ')}`, '']
       : []),
+    ...(manifest.nejsouVZaloze?.length
+      ? [`🚨 **V databázi jsou tabulky, které se NEZÁLOHUJÍ:** ${manifest.nejsouVZaloze.join(', ')} — přidej je do \`scripts/lib/zalohaTabulky.mjs\` (TABULKY, nebo NEZALOHOVAT s důvodem).`, '']
+      : []),
+    ...(manifest.kontrolaTabulek ? [`⚠️ Kontrola „je v záloze všechno?" ${manifest.kontrolaTabulek}.`, ''] : []),
     '_(Tenhle soubor přepisuje záloha při každém běhu — návod patří do OBNOVA.md.)_',
     '',
   ].join('\n'),
@@ -140,4 +161,6 @@ writeFileSync(
 );
 
 console.log(`Záloha${BIBLE ? ' projektu bible' : ''} ${dnes}: ${Object.keys(manifest.tabulky).length} tabulek, přepsáno ${prepsano}` +
-  (manifest.nejsouVDatabazi.length ? `, chybí v databázi: ${manifest.nejsouVDatabazi.join(', ')}` : ''));
+  (manifest.nejsouVDatabazi.length ? `, chybí v databázi: ${manifest.nejsouVDatabazi.join(', ')}` : '') +
+  (manifest.nejsouVZaloze?.length ? `, NEZÁLOHUJÍ SE: ${manifest.nejsouVZaloze.join(', ')}` : '') +
+  (manifest.kontrolaTabulek ? `, kontrola tabulek ${manifest.kontrolaTabulek}` : ''));

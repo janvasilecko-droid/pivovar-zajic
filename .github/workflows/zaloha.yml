@@ -80,6 +80,11 @@ jobs:
           git pull --rebase origin main
           git push
 
+      # 🔎 Tabulka, která v databázi je a v záloze ne (zapomenutá nová tabulka) — záloha
+      # je uložená, ale běh skončí chybou, ať vznikne issue. Viz scripts/zaloha-objednavek.mjs.
+      - name: Tabulky mimo zálohu
+        run: node scripts/tabulky-mimo-zalohu.mjs
+
       # Hlavní záloha je uložená; selhání zálohy bible ať se i tak ohlásí (issue).
       - name: Selhání zálohy projektu bible
         if: steps.bible.outcome == 'failure'
@@ -103,12 +108,16 @@ jobs:
               repo: context.repo.repo,
               title: `Denní záloha selhala — běh #${context.runNumber}`,
               body: [
-                '**Noční záloha databáze neproběhla.** Poslední úspěšná záloha zůstává v `zalohy/`.',
+                '**Noční záloha databáze neproběhla celá.** Poslední úspěšná záloha zůstává v `zalohy/`.',
                 '',
                 `Běh: ${beh}`,
                 '',
                 'Nejčastější příčiny: chybí secret `ZALOHA_HESLO` nebo `SUPABASE_SERVICE_ROLE_KEY`,',
                 'nebo je Supabase nedostupný. U zálohy projektu bible (zalohy/bible/) secret',
                 '`BIBLE_SUPABASE_SERVICE_ROLE_KEY` — hlavní záloha se v tom případě uložila.',
+                '',
+                'Krok „Tabulky mimo zálohu": záloha se uložila, ale v databázi je tabulka, která se',
+                'nezálohuje (jméno je v souhrnu běhu a v `zalohy/README.md`). Přidej ji do',
+                '`scripts/lib/zalohaTabulky.mjs` — do `TABULKY`, nebo do `NEZALOHOVAT` s důvodem.',
               ].join('\n'),
             });

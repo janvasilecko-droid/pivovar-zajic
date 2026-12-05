@@ -19,9 +19,15 @@
 //   edge_rate_limits, whatsapp_most_stav, app_errors, user_app_versions
 //                      provozní stav a logy bez hodnoty pro obnovu
 //
-// Nová tabulka v databázi se sem musí PŘIDAT — test
-// src/lib/zalohaTabulky.test.ts spadne, když v database.types.ts přibude
-// tabulka, která není ani tady, ani v NEZALOHOVAT.
+// Nová tabulka v databázi se sem musí PŘIDAT. Hlídají to tři pojistky
+// (src/lib/zalohaSkripty.test.ts a záloha sama):
+//   1. každá tabulka z CREATE TABLE v supabase/migrations je tady, nebo v NEZALOHOVAT,
+//   2. totéž pro tabulky v src/lib/database.types.ts (starší tabulky bez migrace),
+//   3. záloha se při každém běhu zeptá ŽIVÉ databáze, co v ní je; co není v žádném
+//      seznamu, zapíše do manifestu (nejsouVZaloze) a běh skončí chybou → issue.
+// Prověrka 4. 12. 2026: pojistka č. 2 byla do té doby jediná a database.types.ts se
+// od 12. 10. nepřegeneroval — dvanáct novějších tabulek (starší data z Excelu, deník
+// úprav stáčení, uzavřené měsíce, zásoba malých sudů…) se proto nezálohovalo.
 
 /** [tabulka, primární klíč] v pořadí obnovy. */
 export const TABULKY = [
@@ -35,6 +41,9 @@ export const TABULKY = [
   ['whatsapp_rejected', 'id'], ['keg_sanitation_logs', 'id'], ['bottle_sanitation_logs', 'id'],
   ['tap_sanitation_logs', 'id'], ['bottling_line_maintenance_tasks', 'id'], ['audit_log', 'id'],
   ['migrace_aplikovane', 'nazev'], ['tank_uprava_log', 'klic'],
+  // Uzavřené měsíce a týdny, deník úprav stáčení (odečet manka), hlavičky nahrání starších tabulek.
+  ['closed_months', 'month'], ['tydenni_uzaverky', 'tyden_od'], ['stoceni_upravy', 'id'],
+  ['archiv_tabulek_nahrani', 'id'],
   // Odkazují na piva, obaly, místa, vozidla, profily
   ['cellar_tanks', 'id'], ['price_list', 'id'], ['cenik_zmeny', 'id'], ['akce', 'id'],
   ['bottling', 'id'], ['fasovani', 'id'], ['fasovani_private', 'id'], ['inventory', 'id'],
@@ -42,13 +51,21 @@ export const TABULKY = [
   ['parser_aliases', 'id'], ['place_aliases', 'id'], ['naucene_opravy', 'id'], ['writeoffs', 'id'], ['tydenni_inventura', 'id'],
   ['label_purchases', 'id'], ['srotovani', 'id'], ['zadavani', 'id'], ['bottling_plans', 'id'],
   ['logbook_entries', 'id'], ['logbook_closures', 'id'], ['festival_equipment_loans', 'id'],
+  // Zásoba malých sudů (obaly), dvojice míst označené „není duplicita", starší data z tabulek
+  // (řádky → nahrání a piva) a ruční přiřazení jejich odběratelů (→ místa).
+  ['male_sudy', 'package_id'], ['mista_duplicity_ignorovano', 'id'],
+  ['archiv_tabulek', 'id'], ['archiv_odberatele', 'jmeno_norm'],
   // Sklep
   ['akce_items', 'id'], ['cellar_tank_cycles', 'id'], ['cellar_transfers', 'id'], ['kegging_tanks', 'id'],
   ['planovane_varky', 'id'], ['sanitation_logs', 'id'], ['cellar_batches', 'id'], ['cellar_batch_mereni', 'id'],
+  // Ruční opravy objemu tanku (výtrata) a stav tanků archivovaný migrací 20261231240000 (říjen 2026).
+  ['tank_opravy_objemu', 'id'], ['cellar_tanks_archiv_2026_10', 'id'],
   // Objednávky (kruh s WhatsAppem — viz ODLOZENE_SLOUPCE)
   ['orders', 'id'], ['whatsapp_incoming', 'id'], ['whatsapp_prijem_log', 'id'], ['order_items', 'id'],
   ['kegging', 'id'], ['zavoz_deductions', 'id'], ['keg_returns', 'id'], ['vycepy_rezervace', 'id'],
   ['zavoz_ukoly_hotovo', 'id'],
+  // Vyškrtnuté malé sudy (→ objednávky, položky, piva, obaly).
+  ['male_sudy_vyskrtnute', 'id'],
   // Obchod (prodejna): zboží → příjem, uzávěrky (+ řádky), inventura.
   ['obchod_zbozi', 'kod'], ['obchod_prijem', 'id'], ['obchod_uzaverky', 'id'],
   ['obchod_uzaverky_radky', 'id'], ['obchod_inventura', 'id'],
@@ -85,6 +102,8 @@ export const NEZALOHOVAT = [
   'whatsapp_most_stav', 'app_errors', 'user_app_versions',
   // Jen počítadlo přepisů fotek (Google Vision) za měsíc — žádná data pivovaru.
   'ocr_pouziti',
+  // Rozběhnuté odpočty na Ploše a jejich upozornění — provozní stav telefonů (jako push_odbery).
+  'odpocty_push',
   // Pivovarská bible: od 31. 10. 2026 v samostatném projektu (TABULKY_BIBLE);
   // v hlavním projektu zůstaly jen prázdné tabulky — smaže je 20261231440000.
   // Tady zůstávají, dokud je zná src/lib/database.types.ts (a pro databáze,
@@ -125,7 +144,37 @@ export const NEZALOHOVAT_BIBLE = [
  */
 export const VYNECHAT_SLOUPCE = {
   bible_zkusenosti: ['hledani'],
+  archiv_tabulek: ['litry'],
+  tank_opravy_objemu: ['rozdil_l'],
 };
+
+/**
+ * Pohledy (VIEW) — živá databáze je mezi tabulkami hlásí taky, ale vlastní data
+ * nemají (počítají se z tabulek, které v záloze jsou). Nezálohují se.
+ */
+export const POHLEDY = ['whatsapp_prijem_denne'];
+
+/**
+ * Tabulky, které při obnově nejdou spárovat podle klíče:
+ *   archiv_tabulek               klíč `id` přiděluje databáze (GENERATED ALWAYS AS IDENTITY) —
+ *                                zapsat ho nejde, po obnově má řádek jiné číslo
+ *   cellar_tanks_archiv_2026_10  jednorázový archiv bez primárního klíče
+ * Obnova je proto porovnává PODLE OBSAHU (bez sloupců `prideluje`), chybějící řádky
+ * vloží bez nich a přebytečné umí smazat jen tam, kde databázový klíč existuje.
+ */
+export const OBNOVA_PODLE_OBSAHU = {
+  archiv_tabulek: { prideluje: ['id'], klicDatabaze: 'id' },
+  cellar_tanks_archiv_2026_10: { prideluje: [], klicDatabaze: null },
+};
+
+/**
+ * Co je v živé databázi a není ani v záloze, ani mezi vědomě vynechanými, ani pohled.
+ * `vDatabazi` = názvy z REST rozhraní (tabulky i pohledy schématu public).
+ */
+export function mimoZalohu(vDatabazi) {
+  const zname = new Set([...TABULKY.map(([t]) => t), ...NEZALOHOVAT, ...POHLEDY]);
+  return [...new Set(vDatabazi)].filter((t) => !zname.has(t)).sort();
+}
 
 /** Řádek bez sloupců z VYNECHAT_SLOUPCE (záloha i obnova). */
 export function bezVynechanych(tabulka, radek) {
@@ -139,6 +188,9 @@ export function bezVynechanych(tabulka, radek) {
 /** Sloupce, které se při obnově zapíšou až ve druhém kole (kruhové a vlastní odkazy). */
 export const ODLOZENE_SLOUPCE = {
   orders: ['whatsapp_message_id'],
+  // Úprava skladu při zrušení objednávky odkazuje na objednávku, která se obnovuje až po ní
+  // (našla pojistka pořadí podle migrací, 4. 12. 2026 — do prázdné databáze by obnova spadla).
+  inventory_adjustments: ['order_id'],
   whatsapp_incoming: ['imported_order_id', 'amends_order_id', 'amends_message_id'],
   cellar_batches: ['kvasnice_z_varky'],
   bible_dokumenty: ['duplikat_z', 'predchozi_vydani'],

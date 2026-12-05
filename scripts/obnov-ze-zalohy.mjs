@@ -26,7 +26,8 @@ import { execFileSync } from 'node:child_process';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { desifruj } from './lib/sifraZalohy.mjs';
-import { BIBLE_URL, ODLOZENE_SLOUPCE, UNIKATNI_SLOUPCE, bezVynechanych, pk, sadaZalohy } from './lib/zalohaTabulky.mjs';
+import { BIBLE_URL, OBNOVA_PODLE_OBSAHU, ODLOZENE_SLOUPCE, UNIKATNI_SLOUPCE, bezVynechanych, pk, sadaZalohy } from './lib/zalohaTabulky.mjs';
+import { porovnejPodleObsahu } from './lib/obnovaPodleObsahu.mjs';
 import { prectiArgumenty } from './lib/argumenty.mjs';
 
 const KOREN = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -137,10 +138,12 @@ function stejne(a, b) {
 }
 
 async function posli(tabulka, telo) {
+  // Tabulka bez použitelného klíče (OBNOVA_PODLE_OBSAHU) se jen vkládá — klíč jí přidělí databáze.
+  const jenVlozit = !!OBNOVA_PODLE_OBSAHU[tabulka];
   for (let i = 0; i < telo.length; i += 500) {
-    const r = await fetch(`${URL_DB}/rest/v1/${tabulka}?on_conflict=${pk(tabulka)}`, {
+    const r = await fetch(`${URL_DB}/rest/v1/${tabulka}${jenVlozit ? '' : `?on_conflict=${pk(tabulka)}`}`, {
       method: 'POST',
-      headers: { ...hlavicky, Prefer: 'resolution=merge-duplicates,return=minimal' },
+      headers: { ...hlavicky, Prefer: jenVlozit ? 'return=minimal' : 'resolution=merge-duplicates,return=minimal' },
       body: JSON.stringify(telo.slice(i, i + 500)),
     });
     if (!r.ok) throw new Error(`${tabulka}: HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
@@ -190,6 +193,20 @@ try {
     // Sloupce, které počítá databáze, se nezapisují ani neporovnávají (VYNECHAT_SLOUPCE).
     const zalohaRadky = zeZalohy.map((r) => bezVynechanych(tabulka, r));
     const dbRadky = (await nactiZDb(tabulka)).map((r) => bezVynechanych(tabulka, r));
+    // Tabulka, které klíč přiděluje databáze (nebo žádný nemá): řádky se párují podle obsahu.
+    const podleObsahu = OBNOVA_PODLE_OBSAHU[tabulka];
+    if (podleObsahu) {
+      const { chybi, navic } = porovnejPodleObsahu(zalohaRadky, dbRadky, podleObsahu.prideluje);
+      const smazatelne = !!podleObsahu.klicDatabaze;
+      plan.push({ tabulka, chybi, zmenene: [], navic: smazatelne ? navic : [] });
+      const popisNavic = navic.length === 0 ? ''
+        : !smazatelne ? `, ${navic.length} navíc v databázi (tabulka nemá klíč — zůstanou)`
+        : smazatNavic ? `, ${navic.length} smazat`
+        : `, ${navic.length} navíc v databázi (zůstanou)`;
+      console.log(`${tabulka.padEnd(32)} záloha ${String(zalohaRadky.length).padStart(5)} | databáze ${String(dbRadky.length).padStart(5)}` +
+        ` → ${chybi.length} doplnit (podle obsahu)${popisNavic}`);
+      continue;
+    }
     const dbPodle = new Map(dbRadky.map((r) => [r[klic], r]));
     const zalohaPodle = new Map(zalohaRadky.map((r) => [r[klic], r]));
 
