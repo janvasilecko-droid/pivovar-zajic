@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { smiSePredstih, nactiVPredstihu, OBRAZOVKY_V_PREDSTIHU } from './predstih';
+import { smiSePredstih, nactiVPredstihu, OBRAZOVKY_V_PREDSTIHU, OKNA_V_PREDSTIHU } from './predstih';
 
 function pripojeni(hodnoty: { saveData?: boolean; effectiveType?: string } | undefined) {
   Object.defineProperty(navigator, 'connection', { value: hodnoty, configurable: true });
@@ -84,6 +84,30 @@ describe('přednačtení obrazovek', () => {
       const cesta = String(nacti).match(/screens\/(\w+)/)?.[1];
       expect(cesta, String(nacti)).toBeTruthy();
       expect(app, `App.tsx nemá lazy import ./screens/${cesta}`).toContain(`./screens/${cesta}`);
+    }
+  });
+
+  it('bez vlastního seznamu se přednačítají obrazovky a po nich okna z plochy', async () => {
+    // Výchozí seznam se tu nepouští naostro (stáhl by skutečné obrazovky) — hlídá se zápis.
+    const { readFileSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const zdroj = readFileSync(resolve(process.cwd(), 'src/lib/predstih.ts'), 'utf8');
+    expect(zdroj).toMatch(/seznam: \(\(\) => Promise<unknown>\)\[\] = \[\.\.\.OBRAZOVKY_V_PREDSTIHU, \.\.\.OKNA_V_PREDSTIHU\],/);
+  });
+
+  it('okna z plochy se přednačítají jen ta, která plocha opravdu načítá až při otevření', async () => {
+    // Stejná pojistka jako u obrazovek: přejmenované okno by se tiše nestahovalo. A okno, které by
+    // plocha importovala napřímo, je ve startu — přednačítat ho nemá smysl a do startu nepatří.
+    const { readFileSync, existsSync } = await import('node:fs');
+    const { resolve } = await import('node:path');
+    const plocha = readFileSync(resolve(process.cwd(), 'src/screens/HomeScreen.tsx'), 'utf8');
+    expect(OKNA_V_PREDSTIHU.length).toBeGreaterThanOrEqual(2);
+    for (const nacti of OKNA_V_PREDSTIHU) {
+      const jmeno = String(nacti).match(/components\/(\w+)/)?.[1];
+      expect(jmeno, String(nacti)).toBeTruthy();
+      expect(existsSync(resolve(process.cwd(), `src/components/${jmeno}.tsx`)), `chybí src/components/${jmeno}.tsx`).toBe(true);
+      expect(plocha, `HomeScreen.tsx nenačítá ${jmeno} až při otevření`).toContain(`import('../components/${jmeno}')`);
+      expect(plocha, `HomeScreen.tsx importuje ${jmeno} napřímo`).not.toMatch(new RegExp(`^import [^\\n]*from '\\.\\./components/${jmeno}'`, 'm'));
     }
   });
 });

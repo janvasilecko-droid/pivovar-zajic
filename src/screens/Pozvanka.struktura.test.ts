@@ -16,8 +16,12 @@ describe('pozvánka a instalace na plochu', () => {
     expect(z.indexOf('Instalace aplikace')).toBeLessThan(z.indexOf('Návod k použití & Přehled funkcí'));
   });
 
-  it('okno instalace z horní lišty používá tytéž kroky', () => {
-    expect(readFileSync('src/components/Layout.tsx', 'utf8')).toContain('<InstalaceKroky');
+  it('horní lišta vlastní okno instalace nemá — kroky jsou jen v Nastavení a na stránce /instalace', () => {
+    // Okno v liště nešlo od září 2026 otevřít (hlavička je prázdná) a jen zvětšovalo start appky;
+    // 5. 12. 2026 odstraněno. Druhá kopie kroků se sem nemá vrátit — rozešla by se s Nastavením.
+    const z = readFileSync('src/components/Layout.tsx', 'utf8');
+    expect(z).not.toContain('InstalaceKroky');
+    expect(z).not.toContain('InstallModal');
   });
 });
 

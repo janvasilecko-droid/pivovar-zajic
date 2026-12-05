@@ -31,6 +31,34 @@ describe('čtvrtletní přehled údržby', () => {
     expect(node('[u.zranitelnosti({}), u.zranitelnosti(null)]')).toEqual([{ celkem: 0, vazne: 0, kriticke: 0 }, { celkem: 0, vazne: 0, kriticke: 0 }]);
   });
 
+  it('Android knihovna je v npm „vývojová", ale její chyba je chyba v APK — počítá se zvlášť a hoří', () => {
+    // 5. 12. 2026: kritická chyba @capacitor/android ležela mezi „vývojovými nástroji".
+    const sApk = { ...audit(3, 1, 1), vulnerabilities: {
+      '@capacitor/android': { name: '@capacitor/android', severity: 'critical' },
+      vitest: { name: 'vitest', severity: 'high' }, postcss: { name: 'postcss', severity: 'moderate' },
+    } };
+    expect(node(`u.zranitelnostiBalicku(${JSON.stringify(sApk)}, u.DO_APK)`)).toEqual({ celkem: 1, vazne: 1, kriticke: 1 });
+    expect(node('[u.zranitelnostiBalicku({}, u.DO_APK), u.zranitelnostiBalicku(null, u.DO_APK)]')).toEqual([{ celkem: 0, vazne: 0, kriticke: 0 }, { celkem: 0, vazne: 0, kriticke: 0 }]);
+    expect(node('u.DO_APK')).toContain('@capacitor/android');
+
+    const text = node(`u.prehledUdrzby({
+      appka: { outdated: {}, audit: ${JSON.stringify(sApk)}, auditProvoz: ${JSON.stringify(audit(0))} },
+      most: { outdated: {}, audit: ${JSON.stringify(audit(0))} },
+    }, '2027-01-01')`) as string;
+    expect(text.split('\n')[0]).toContain('🚨 **Je tu zranitelnost v tom, co běží v provozu — udělat hned.**');
+    expect(text).toContain('- Android aplikace (APK — `@capacitor/android`): 1 hlášených zranitelností (z toho vážných 1)');
+    // Do vývojových nástrojů se už nepočítá podruhé: zbývají 2, z toho 1 vážná (vitest).
+    expect(text).toContain('běží při sestavení a testech): 2 hlášených zranitelností (z toho vážných 1)');
+
+    const bezApk = { ...audit(2, 1, 0), vulnerabilities: { vitest: { name: 'vitest', severity: 'high' }, postcss: { name: 'postcss', severity: 'moderate' } } };
+    const klid = node(`u.prehledUdrzby({
+      appka: { outdated: {}, audit: ${JSON.stringify(bezApk)}, auditProvoz: ${JSON.stringify(audit(0))} },
+      most: { outdated: {}, audit: ${JSON.stringify(audit(0))} },
+    }, '2027-01-01')`) as string;
+    expect(klid.split('\n')[0]).toContain('V provozu nic nehoří');
+    expect(klid).toContain('- Android aplikace (APK — `@capacitor/android`): žádná hlášená zranitelnost');
+  });
+
   it('klid v provozu: zranitelnosti jen ve vývojových nástrojích se počítají zvlášť a nehoří', () => {
     const text = node(`u.prehledUdrzby({
       appka: { outdated: { react: { current: '18.3.1', latest: '19.0.0' }, pino: { current: '9.1.0', latest: '9.4.0' } }, audit: ${JSON.stringify(audit(30, 12, 4))}, auditProvoz: ${JSON.stringify(audit(0))} },
@@ -61,6 +89,8 @@ describe('čtvrtletní přehled údržby', () => {
     const text = node(`u.prehledUdrzby({ appka: {}, most: {} }, '2027-07-01')`) as string;
     expect(text).toContain('npm run zkouska-verze');
     expect(text).toContain('Velké skoky (**velký skok**) po jednom');
+    expect(text).toContain('„Knihovny: co se drží a proč"');
+    expect(text).toContain('Ne holé `npm update`');
     expect(text).toContain('Tailwind 4 nejde, dokud appka drží starý Android (Chrome 66)');
   });
 });

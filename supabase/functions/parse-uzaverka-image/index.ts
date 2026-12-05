@@ -21,6 +21,7 @@
 // aplikace ho ukáže nad fotkou a obsluha ho opraví. Nic se nezapisuje tady,
 // jen čte.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { zeptejSeClaude } from "../_shared/claude-zprava.ts";
 import { odpovedVisionGoogle } from "../_shared/google-ocr.ts";
 import { readJsonWithLimit, requireApprovedUser } from "../_shared/require-user.ts";
 import { PROMPT_UZAVERKA } from "../_shared/uzaverka.ts";
@@ -107,26 +108,21 @@ Deno.serve(async (req: Request) => {
       poskytovatele.push({
         nazev: "anthropic",
         cti: async (sekcePrepisu: string) => {
-          const resp = await fetch("https://api.anthropic.com/v1/messages", {
-            signal: AbortSignal.timeout(AI_TIMEOUT_MS.anthropic),
-            method: "POST",
-            headers: { "Content-Type": "application/json", "x-api-key": anthropicKey, "anthropic-version": "2023-06-01" },
-            body: JSON.stringify({
-              model: "claude-sonnet-4-5-20250929",
-              max_tokens: 8192,
-              temperature: 0,
-              messages: [{
-                role: "user",
-                content: [
-                  { type: "text", text: PROMPT_UZAVERKA + sekcePrepisu },
-                  { type: "image", source: { type: "base64", media_type: imageMimeType, data: imageBase64 } },
-                ],
-              }],
-            }),
+          // Model, tvar dotazu a čtení odpovědi: _shared/claude-zprava.ts (5. 12. 2026 — dosavadní
+          // model Anthropic vypnul). Limit odpovědi je větší než dřív (8192): stejný text je
+          // u nového modelu asi o 30 % víc tokenů. Odmítnutí i useknutá odpověď jsou chyba —
+          // čte pak další AI v pořadí.
+          const odpoved = await zeptejSeClaude({
+            klic: anthropicKey,
+            obsah: [
+              { type: "text", text: PROMPT_UZAVERKA + sekcePrepisu },
+              { type: "image", source: { type: "base64", media_type: imageMimeType, data: imageBase64 } },
+            ],
+            maxTokenu: 12_000,
+            timeoutMs: AI_TIMEOUT_MS.anthropic,
           });
-          if (!resp.ok) throw new Error(`Anthropic HTTP ${resp.status}: ${(await resp.text()).slice(0, 300)}`);
-          const data = await resp.json();
-          return data?.content?.[0]?.text ?? "";
+          if (!odpoved.ok) throw new Error(odpoved.chyba);
+          return odpoved.text;
         },
       });
     }

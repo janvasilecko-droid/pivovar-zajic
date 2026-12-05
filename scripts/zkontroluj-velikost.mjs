@@ -22,10 +22,11 @@
  * Když limit padne kvůli skutečné nové funkci, zvedne se ROZMYSLNĚ tady
  * v konstantě — ne tichým zvýšením v CI.
  */
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { coNepatriDoStartu } from './lib/startAppky.mjs';
 
 const KOREN = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(KOREN, 'dist');
@@ -53,6 +54,12 @@ const DIST = join(KOREN, 'dist');
  * Zbylých ~4 kB být ve startu musí: rozhodují už o PRVNÍM dotazu (jistič
  * spojení, přihlášení bez signálu, čtení kopie z telefonu). Naměřeno 265,9 kB,
  * strop se proto zvedá na 270 kB.
+ *
+ * 5. 12. 2026: úklid startu (prověrka údržby, docs/udrzba.md). Naměřeno 268,0 kB — a v tom okna,
+ * která se otevírají klepnutím (poznámky, hledání), přihlašovací obrazovka, okno měsíčního úklidu
+ * a dvě okna v horní liště, která už nešla otevřít. Po vyndání 246,4 kB. STROP SE NEZVEDÁ a nově
+ * se hlídá i to, CO ve startu je: scripts/lib/startAppky.mjs (okna zpátky ve startu = chyba).
+ * Když start přeroste příště, nejdřív se ptej, co z něj jde ven — ne o kolik zvednout strop.
  */
 const STROP_KB = 270;
 
@@ -72,7 +79,7 @@ const cesty = [
 const kusy = cesty.map((cesta) => {
   const soubor = join(DIST, cesta.replace(/^\//, ''));
   const obsah = readFileSync(soubor);
-  return { cesta, kb: gzipSync(obsah).length / 1024 };
+  return { cesta, kb: gzipSync(obsah).length / 1024, obsah: obsah.toString('utf8') };
 });
 
 const celkem = kusy.reduce((a, k) => a + k.kb, 0);
@@ -94,4 +101,15 @@ if (celkem > STROP_KB) {
   process.exit(1);
 }
 
-console.log(`Velikost startu: ${celkem.toFixed(1)} kB gzip (strop ${STROP_KB} kB).`);
+// Co ve startu být nemá (okna otevíraná klepnutím, přihlášení, grafy…) — viz scripts/lib/startAppky.mjs.
+const veStartu = new Set(cesty.map((c) => c.replace(/^\//, '')));
+const ostatni = readdirSync(join(DIST, 'assets'))
+  .filter((j) => /\.m?js$/.test(j) && !veStartu.has(`assets/${j}`))
+  .map((j) => ({ cesta: `/assets/${j}`, obsah: readFileSync(join(DIST, 'assets', j), 'utf8') }));
+const nalezy = coNepatriDoStartu(kusy, ostatni);
+if (nalezy.length) {
+  for (const n of nalezy) console.error(n);
+  process.exit(1);
+}
+
+console.log(`Velikost startu: ${celkem.toFixed(1)} kB gzip (strop ${STROP_KB} kB); okna otevíraná klepnutím ve startu nejsou.`);

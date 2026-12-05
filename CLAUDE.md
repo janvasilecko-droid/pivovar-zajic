@@ -72,6 +72,29 @@
 - **Strop startu appky (270 kB) se nezvedá**, soubory přes 1 500 řádků se při větší úpravě nerozšiřují (nová logika do
   vlastního modulu s testem) a **nasazení se sdružují** — změna jen v `whatsapp-bridge/`, `docs/`, `CLAUDE.md` nebo
   `zalohy/` appku nenasazuje (`paths-ignore` v `deploy.yml`).
+- **Start appky** (úklid 5. 12. 2026: 268,0 → 246,4 kB): okno otevírané klepnutím se načítá přes `lazyStranka` +
+  `OknoAzPriOtevreni` (poznámky, hledání), přihlašovací obrazovku stahuje jen nepřihlášený a okno měsíčního úklidu má ve
+  startu jen bránu (`MesicniUklidBrana.tsx`; pravidlo „kdy se ukáže" je v `lib/mesicniUklidOkno.ts` a ptá se ho brána
+  i okno). Co je na ploše vidět hned (Co stočit, Nakládka, tanky), ve startu zůstává. `zkontroluj-velikost` hlídá i to,
+  CO ve startu je (`scripts/lib/startAppky.mjs`) — okno zpátky ve startu je chyba sestavení. Postup: `docs/udrzba.md`.
+- **Knihovny** (5. 12. 2026): holé `npm update` nedělat — zvedne i Supabase klienta (+4,6 kB startu) a ikony. Aktualizuje se
+  cíleně: bezpečnostní opravy a vývojové nástroje (`npm update <jména>` + `npm audit fix`), knihovny do telefonů jen
+  s důvodem. `@capacitor/android` je v npm „vývojový", ale jde do APK — 5. 12. v něm byla kritická chyba (opraveno 8.6.3).
+  Co se drží a proč (`wrangler`, `vitest`, `supabase-js`, `lucide-react`, `recharts`): `docs/udrzba.md`.
+- **AI služby** (5. 12. 2026): který model kde běží, je v `scripts/lib/aiSluzby.mjs` (jména zůstávají v kódu funkcí, seznam
+  je opisuje a `src/lib/aiSluzby.test.ts` hlídá, že sedí — nový model ve funkci bez řádku v seznamu shodí testy). Každé pondělí
+  se workflow „Kontrola AI služeb" (`scripts/zkontroluj-ai-sluzby.mjs`) zeptá každé služby na seznam modelů: pozná neplatný klíč
+  a vypnutý model, založí issue a po nápravě ho samo zavře. Žádnou AI nevolá (nic nestojí) — vyčerpaný kredit proto nepozná.
+  **Kontrolu nepouštěj u sebe** (pracuje s klíči majitele; mimo Actions se bez `--mimo-actions` ani nespustí) — pouští se
+  v Actions: https://github.com/janvasilecko-droid/pivovar-zajic/actions/workflows/ai-sluzby.yml
+- **Claude v hlavní appce** (počítání lahví z fotky, rozbor recenzí, druhá AI u čtení uzávěrky): jedno společné volání
+  `supabase/functions/_shared/claude-zprava.ts`. Do 5. 12. 2026 ty tři funkce volaly model, který Anthropic 30. 11. vypnul
+  (404) — nikdo si nevšiml: počítání z fotky ani rozbor recenzí nemají od zavedení omezovače volání (migrace z 22. 8. 2026)
+  v `edge_rate_limits` jediné volání, čtení uzávěrky naposledy 16. 10. Nástupce
+  `claude-sonnet-5-5` má jiný tvar dotazu (bez `temperature`, přemýšlení `between_tools`, `effort`, odpověď se čte podle typu
+  bloku) — stejný, jaký už používá zpracování knih. **Naostro to ověřené není** (klíč majitele se z vývoje nepoužívá): když
+  majitel hlásí chybu u „spočítat z fotky", hláška v appce nese stav a odpověď služby („Anthropic HTTP …" nebo „Claude dotaz
+  odmítl / nevešla se do limitu") — začni jí, nehádat. `analyze-reviews` v appce nikdo nevolá (kandidát na smazání — rozhodne majitel).
 - Repozitář je veřejný: jména lidí, obsah zpráv a tabulek sem nepsat (ani do testů a PR).
 
 ## Sudy odběratele (Duck and Dog)

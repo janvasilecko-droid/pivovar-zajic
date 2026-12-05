@@ -34,6 +34,20 @@ export function zranitelnosti(audit) {
 const veta = (z) => (z.celkem === 0 ? 'žádná hlášená zranitelnost' : `${z.celkem} hlášených zranitelností (z toho vážných ${z.vazne})`);
 
 /**
+ * Balíčky, které npm vede jako vývojové, ale jejich kód jde do APK — zranitelnost v nich je
+ * zranitelnost v provozu. 5. 12. 2026 takhle mezi „vývojovými nástroji" ležela kritická chyba
+ * `@capacitor/android` (cizí obsah šel načíst na adrese aplikace) a nikdo o ní nevěděl.
+ */
+export const DO_APK = ['@capacitor/android'];
+
+/** Zranitelnosti vyjmenovaných balíčků z `npm audit --json` (stejný tvar jako `zranitelnosti`). */
+export function zranitelnostiBalicku(audit, jmena) {
+  const nalezene = Object.values(audit?.vulnerabilities ?? {}).filter((v) => jmena.includes(v?.name));
+  const vazne = nalezene.filter((v) => v.severity === 'high' || v.severity === 'critical').length;
+  return { celkem: nalezene.length, vazne, kriticke: nalezene.filter((v) => v.severity === 'critical').length };
+}
+
+/**
  * Text issue. `vstupy` = { appka: { outdated, audit, auditProvoz }, most: { outdated, audit } }
  * — auditProvoz je audit jen knihoven, které jdou do telefonů (bez vývojových nástrojů).
  */
@@ -43,16 +57,18 @@ export function prehledUdrzby(vstupy, datum) {
   const zProvoz = zranitelnosti(vstupy.appka?.auditProvoz);
   const zVse = zranitelnosti(vstupy.appka?.audit);
   const zMost = zranitelnosti(vstupy.most?.audit);
+  const zApk = zranitelnostiBalicku(vstupy.appka?.audit, DO_APK);
   const seznam = (polozky) => (polozky.length
     ? polozky.map((b) => `- ${b.skok ? '**velký skok** ' : ''}\`${b.jmeno}\` ${b.mam} → ${b.nova}`)
     : ['- všechno aktuální']);
-  const naleha = zProvoz.celkem > 0 || zMost.celkem > 0;
+  const naleha = zProvoz.celkem > 0 || zMost.celkem > 0 || zApk.celkem > 0;
   return [
     `Přehled k ${datum}. ${naleha ? '🚨 **Je tu zranitelnost v tom, co běží v provozu — udělat hned.**' : 'V provozu nic nehoří; stačí běžná údržba.'}`,
     '',
     '## Zranitelnosti',
     `- Appka (co jde do telefonů): ${veta(zProvoz)}`,
-    `- Vývojové nástroje appky (do telefonů nejdou, běží při sestavení a testech): ${veta({ celkem: Math.max(0, zVse.celkem - zProvoz.celkem), vazne: Math.max(0, zVse.vazne - zProvoz.vazne) })}`,
+    `- Android aplikace (APK — \`${DO_APK.join('`, `')}\`): ${veta(zApk)}`,
+    `- Vývojové nástroje appky (do telefonů nejdou, běží při sestavení a testech): ${veta({ celkem: Math.max(0, zVse.celkem - zProvoz.celkem - zApk.celkem), vazne: Math.max(0, zVse.vazne - zProvoz.vazne - zApk.vazne) })}`,
     `- WhatsApp most (běží na Renderu): ${veta(zMost)}`,
     '',
     `## Zastaralé knihovny appky (${appka.length}, velkých skoků ${appka.filter((b) => b.skok).length})`,
@@ -62,8 +78,9 @@ export function prehledUdrzby(vstupy, datum) {
     ...seznam(most),
     '',
     '## Postup',
-    '1. Drobné verze a opravy: `npm update && npm audit fix` (appka), `cd whatsapp-bridge && npm audit fix --omit=dev --ignore-scripts --package-lock-only` (most).',
-    '2. Appka: `npx tsc --noEmit -p .`, `npx vitest run`, `npm run build`, `npm run zkontroluj-css-podlaha`, `npm run zkontroluj-velikost`, `node scripts/e2e.mjs`.',
+    '0. Nejdřív `docs/udrzba.md` → „Knihovny: co se drží a proč" — některé se neaktualizují naslepo.',
+    '1. Bezpečnostní opravy a vývojové nástroje: `npm update <jména>` a `npm audit fix` (appka), `cd whatsapp-bridge && npm audit fix --omit=dev --ignore-scripts --package-lock-only` (most). Ne holé `npm update` — zvedne i knihovny, které jdou do telefonů.',
+    '2. Appka: `npx tsc --noEmit -p .`, `npx vitest run`, `npm run build`, `npm run zkontroluj-css-podlaha`, `npm run zkontroluj-velikost`, `node scripts/e2e.mjs`. Knihovnu, která jde do telefonů (Supabase klient, ikony, grafy), jen s důvodem, s měřením startu a se zkouškou v prohlížeči.',
     '3. Most: `npm ci --omit=dev --ignore-scripts && npm run check && npm test && npm run zkouska-verze`; po sloučení ověřit `whatsapp_most_stav.verze`.',
     '4. Velké skoky (**velký skok**) po jednom, každý zvlášť a s celými testy — ne v jedné změně s ostatním.',
     '5. Tailwind 4 nejde, dokud appka drží starý Android (Chrome 66) — viz `docs/starsi-telefony.md`.',
