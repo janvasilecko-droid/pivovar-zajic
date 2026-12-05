@@ -4,7 +4,8 @@ Vzniklo z prověrky 4. 12. 2026 („projdi aplikaci a zjisti, jak ji udržet dlo
 a udržitelnou"). Appka byla v provozu stabilní (od října 14 záznamů chyb, 58 z 60 nasazení bez
 chyby), slabá místa byla **kolem ní**: záloha, vnější služby a to, že se na některé věci nikdo
 nedíval. Tenhle soubor říká, co se teď hlídá samo, co zůstává na člověku a jaká pravidla platí
-pro změny.
+pro změny. Z čeho je projekt postavený, kde se spravují služby a přístupy a jak ho spustit, je
+v [`predani.md`](predani.md).
 
 ## Co se hlídá samo
 
@@ -19,7 +20,7 @@ Když něco z toho selže, založí se **issue na GitHubu**
 | Bez přihlášení není v databázi vidět nic | denně | `.github/workflows/opravneni.yml`, `scripts/zkontroluj-bez-prihlaseni.mjs` | Opravit pravidla (RLS) migrací — politiky jen pro přihlášené |
 | Přehled zastaralých a zranitelných knihoven | 1. 1., 1. 4., 1. 7., 1. 10. | `.github/workflows/udrzba.yml`, `scripts/prehled-udrzby.mjs` | Udělat údržbu podle postupu v issue |
 | Testy, velikost startu, starý Android, e2e | každé nasazení | `.github/workflows/deploy.yml` | Viz issue „Nasazení selhalo" |
-| WhatsApp most žije | průběžně | dlaždice „WhatsApp nechodí !" na Ploše, tabulka `whatsapp_most_stav` | `whatsapp-bridge/README.md` → „Když WhatsApp nechodí" |
+| WhatsApp most žije | průběžně | dlaždice „WhatsApp nechodí !" na Ploše, tabulka `whatsapp_most_stav` | `whatsapp-bridge/README.md` → „Když WhatsApp nechodí"; do opravy Objednávky → WhatsApp → „Vložit ručně" |
 | Chyby v appce | průběžně | tabulka `app_errors`, Audit v appce | Podle zprávy; viz `CLAUDE.md` |
 
 Pojistky zálohy jsou tři a navzájem se kryjí: test čte `CREATE TABLE` z migrací, druhý test čte
@@ -38,6 +39,8 @@ Tohle žádný skript neověří:
   nasazení funkcí zčervená a v souhrnu běhu jsou odkazy na výměnu.
 - **Klíče AI služeb** (Gemini, Anthropic, OpenAI, Groq, Mistral, OpenRouter, Google Vision) —
   kredit a platnost. Poskytovatelé staré modely vypínají; appka má záložní řetěz, ale ne nekonečný.
+- **Podpisový klíč APK** (secret `ANDROID_DEBUG_KEYSTORE`, postup v `predani.md`) — kopii mít i
+  mimo GitHub. Když se ztratí, další APK chce na každém telefonu odinstalovat starou verzi.
 
 ## Pravidla pro změny
 

@@ -77,6 +77,8 @@ npm run build             # sestavení do dist/
 Každý push do `main` spustí [GitHub Actions](https://github.com/janvasilecko-droid/pivovar-zajic/actions)
 (`.github/workflows/deploy.yml`): testy a kontroly vzhledu → sestavení a nasazení webu na Cloudflare → APK do
 Releases → nasazení serverových funkcí. Když cokoli spadne, nic se nevydá a vznikne issue (přijde e-mailem).
+Výjimka: změna jen v `whatsapp-bridge/`, `docs/`, `CLAUDE.md` nebo `zalohy/` appku nenasazuje (`paths-ignore`) —
+most si z `main` bere Render sám.
 CI samo přidává commity „chore: bump version [skip ci]“ — před pushem `git pull --rebase origin main`.
 
 Migrace se do appky dostanou s nasazením, ale **spouští je majitel** (Audit → Databázové migrace).
@@ -87,6 +89,8 @@ Migrace se do appky dostanou s nasazením, ale **spouští je majitel** (Audit �
   Heslo je `ZALOHA_HESLO`.
 - Obnova: `node scripts/obnov-ze-zalohy.mjs` (bez přepínače jen ukáže, co by se změnilo; zapisuje až s `--opravdu`).
   Zkouška obnovy běží 1. den v měsíci (`zkouska-obnovy.yml`).
+- Záloha si při každém běhu ověří, že v ní je každá tabulka z databáze; nová tabulka patří do
+  `scripts/lib/zalohaTabulky.mjs`. Co dalšího se hlídá samo a co je na člověku: [`udrzba.md`](udrzba.md).
 
 ## WhatsApp
 
@@ -112,6 +116,7 @@ Migrace se do appky dostanou s nasazením, ale **spouští je majitel** (Audit �
 
 ## Kde hledat další dokumentaci
 
-- `docs/offline.md` — práce bez signálu, `docs/starsi-telefony.md` — podpora starších telefonů,
+- `docs/udrzba.md` — provoz a dlouhodobá údržba (co se hlídá samo, pravidla pro změny), `docs/README.md` — rozcestník,
+  `docs/offline.md` — práce bez signálu, `docs/starsi-telefony.md` — podpora starších telefonů,
   `docs/pivovarska-bible/` — bible a AI sládek, `whatsapp-bridge/README.md` — most, `TESTING.md` — testy.
 - Rozhodnutí majitele s datem jsou v `CLAUDE.md` u příslušného tématu.

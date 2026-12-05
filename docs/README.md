@@ -7,6 +7,7 @@ Tady je zbytek. **Platné návody** se udržují; **seznamy návrhů** jsou hist
 
 | Soubor | O čem je |
 |---|---|
+| [`predani.md`](predani.md) | Předání projektu: z čeho je postavený, služby, přístupy (jen názvy), spuštění, nasazení |
 | [`udrzba.md`](udrzba.md) | Provoz a dlouhodobá údržba: co se hlídá samo, co je na člověku, pravidla pro změny |
 | [`offline.md`](offline.md) | Práce bez signálu — jak funguje, omezení, jak ji zkoušet |
 | [`starsi-telefony.md`](starsi-telefony.md) | Starší Android — podlaha prohlížeče (Chrome 66) a co se kvůli ní nesmí |
