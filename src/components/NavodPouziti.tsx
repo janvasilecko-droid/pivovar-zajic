@@ -421,7 +421,7 @@ const ODDILY: Oddil[] = [
       },
       {
         co: 'Vrátit na sklad',
-        jak: 'Přepínačem „Vrácení“ se zápis obrátí — pivo se přičte zpátky. Po uložení se přepínač sám vypne, aby další zápis omylem nepřičítal.',
+        jak: 'U každého zapsaného řádku je tlačítko „↩ Vrátit“: řádek se pak zapíše se záporným počtem (modře, např. „−12 ks“) a pivo se přičte zpátky — ostatní řádky se dál fasují. Fasovat i vracet jde v jednom uložení; appka se před uložením zeptá a obě skupiny vypíše zvlášť. Zaškrtávátko „↩ Odfasovat vše“ převrátí všechny řádky najednou. Po uložení je všechno zase na fasování, aby další zápis omylem nepřičítal.',
       },
       {
         co: 'Vrátit zpět',

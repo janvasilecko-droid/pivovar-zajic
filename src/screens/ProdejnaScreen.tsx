@@ -25,6 +25,10 @@ import { zavibruj } from '../lib/haptika';
 import { klicVyberu, nactiNaposled, zapamatujVyber, serazPodleNaposled } from '../lib/naposledyPouzite';
 import { usePosledniNacteni, prvniChyba } from '../lib/nacitani';
 import { FotkyZaznamu } from '../components/FotkyZaznamu';
+import { ZapsanoRadky } from '../components/ZapsanoRadky';
+import { hlaskaSmesi, jeKZapisu, jeSmes, nazevUlozeni, otazkaSmeru, poznamkaZapisu, rozdelSmery, smerUlozeni, souhrnPruhu, textUlozeni, vraci, znamenko } from '../lib/vraceniRadku';
+import { useVraceniRadku } from '../lib/useVraceniRadku';
+import { HintSmeru } from '../components/PrepinacVraceni';
 import { smaz } from '../lib/uloziste';
 import { platneDatum, radkyZKonceptu, useRozepsanyZapis } from '../lib/rozepsanyZapis';
 import RozepsanyZapisPruh from '../components/RozepsanyZapisPruh';
@@ -70,8 +74,9 @@ const druhVydeje = (tabulka: string) =>
 
 const ROW_COUNT = 12;
 const FASOVANI_ROW_COUNT = 6;
-type RowInput = { beerId: string; pkgId: string; qty: string; vycep: boolean; who?: string };
-const emptyItem = (): RowInput => ({ beerId: '', pkgId: '', qty: '', vycep: false, who: '' });
+// `vrat`: řádek se vrací na sklad (záporný zápis) — každý řádek zvlášť (lib/vraceniRadku.ts, 7. 12. 2026).
+type RowInput = { beerId: string; pkgId: string; qty: string; vycep: boolean; who?: string; vrat?: boolean };
+const emptyItem = (): RowInput => ({ beerId: '', pkgId: '', qty: '', vycep: false, who: '', vrat: false });
 const emptyRows = (count: number): RowInput[] => Array.from({ length: count }, emptyItem);
 // Řádek z fotky z víc dnů — vždy s vlastním dnem (lib/zapisPoDnech.ts). Drží se zvlášť
 // od formuláře (ten má jedno datum) a ukládá se společně s ním.
@@ -176,8 +181,10 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
       && !(await potvrd('Smazat všechny rozepsané řádky? Nic uloženého v databázi se nemění.', { titulek: 'Vymazat rozepsané', potvrdit: 'Vymazat' }))) return;
     vymazRozepsane();
   }
-  // Vrácení na sklad (odfasování) — zapisuje se záporným množstvím.
-  const [vraceni, setVraceni] = useState(false);
+  // Vrácení na sklad (odfasování) — zapisuje se záporným množstvím, a to PRO KAŽDÝ ŘÁDEK ZVLÁŠŤ (`vrat` u řádku,
+  // lib/vraceniRadku.ts; majitel 7. 12. 2026: „v jednom uložení fasovat i vracet"). Zaškrtávátko „Odfasovat" je zkratka
+  // pro všechny řádky; `vraceniVse` říká, jestli se vrací všechno.
+  const { setVraceni, vraceniVse, prepniVraceniRadku, prepniVraceniFota, nastavVraceniVsem } = useVraceniRadku(entryRows, setEntryRows, fotoDny, setFotoDny);
   const [expandedProdejnaBeerId, setExpandedProdejnaBeerId] = useState<string | null>(null);
   const expandedProdejnaBeer = beers.find((b) => b.id === expandedProdejnaBeerId) ?? null;
   const [saving, setSaving] = useState(false);
@@ -229,12 +236,17 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
   const rowsSummary = useMemo(() => {
     let totalQty = 0;
     let totalL = 0;
+    let vraceneQty = 0;
+    let vraceneL = 0;
     entryRows.forEach((r) => {
       const pkg = packages.find((p) => p.id === r.pkgId);
       const n = Number(r.qty);
-      if (pkg && n > 0) { totalQty += n; totalL += n * Number(pkg.volume_l); }
+      if (pkg && n > 0) {
+        totalQty += n; totalL += n * Number(pkg.volume_l);
+        if (vraci(r)) { vraceneQty += n; vraceneL += n * Number(pkg.volume_l); }
+      }
     });
-    return { totalQty, totalL };
+    return { totalQty, totalL, vraceneQty, vraceneL };
   }, [entryRows, packages]);
 
   // Prodejna = lahve + sudy (lahve na začátku)
@@ -324,7 +336,7 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
       const idx = rs.findIndex((r) => r.beerId === beerId && r.pkgId === pkgId);
       if (idx >= 0) return rs.map((r, i) => (i === idx ? { ...r, ...patch } : r));
       const emptyIdx = rs.findIndex((r) => !r.beerId && !r.pkgId);
-      const base: RowInput = { ...emptyItem(), beerId, pkgId };
+      const base: RowInput = { ...emptyItem(), beerId, pkgId, vrat: vraceniVse };
       if (emptyIdx >= 0) return rs.map((r, i) => (i === emptyIdx ? { ...base, ...patch } : r));
       return [...rs, { ...base, ...patch }];
     });
@@ -353,10 +365,9 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
       return;
     }
     // Zapisuje se formulář (na jeho datum) a řádky z fotky po dnech (každý na svůj den).
-    const radekKZapisu = (r: RowInput) => !!r.beerId && !!r.pkgId && Number(r.qty) > 0;
-    const zFotky = fotoDny.filter((r) => radekKZapisu(r) && platnyDen(r.datum) !== null);
+    const zFotky = fotoDny.filter((r) => jeKZapisu(r) && platnyDen(r.datum) !== null);
     const filled: RadekFoto[] = [
-      ...entryRows.filter(radekKZapisu).map((r) => ({ ...r, datum: date })),
+      ...entryRows.filter(jeKZapisu).map((r) => ({ ...r, datum: date })),
       ...zFotky,
     ];
     if (filled.length === 0) { setErr('Vyplň alespoň jeden řádek (pivo, obal a množství).'); return; }
@@ -402,6 +413,18 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
       if (dotaz && !(await potvrd(dotaz, { titulek: 'Zkontrolujte množství', potvrdit: 'Ano, uložit' }))) return;
     }
 
+    // ↩️ Fasuje se i vrací v jednom uložení (7. 12. 2026): zápis s opačným znaménkem hýbe skladem
+    // na druhou stranu, proto se před uložením vypíšou obě skupiny zvlášť. Samé fasování nebo samé
+    // vrácení se neptá (tlačítko nahoře má v těch případech jiný nápis a barvu).
+    const smery = rozdelSmery(filled);
+    if (jeSmes(smery)) {
+      const popisRadku = (r: RadekFoto) => {
+        const den = r.datum !== date ? ` — ${popisDne(r.datum, dnesPriZapisu)?.text ?? r.datum}` : '';
+        return `${beers.find((b) => b.id === r.beerId)?.name ?? 'Pivo'} · ${packages.find((p) => p.id === r.pkgId)?.label?.trim() ?? 'obal'} × ${r.qty} ks${den}`;
+      };
+      if (!(await potvrd(otazkaSmeru(smery.vydej.map(popisRadku), smery.vraceni.map(popisRadku)), { titulek: 'Fasuje se i vrací', potvrdit: 'Ano, uložit takhle' }))) return;
+    }
+
     setSaving(true);
 
     // Tabulka `writeoffs` nemá sloupec `note` (jen `who` a `reason`) — na
@@ -419,11 +442,11 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
         entry_date: r.datum,
         who: person || null,
         beer_id: r.beerId || null, beer_name: beer?.name ?? null,
-        // Vrácení na sklad = ZÁPORNÝ řádek do téže tabulky. Původní výdej se
-        // nemaže: co se vydalo, se doopravdy vydalo, a smazáním by se ztratila
+        // Vrácení na sklad = ZÁPORNÝ řádek do téže tabulky (znaménko má každý řádek své, `vrat`).
+        // Původní výdej se nemaže: co se vydalo, se doopravdy vydalo, a smazáním by se ztratila
         // stopa (a rozházel měsíc, který už může být napočítaný).
-        package_id: r.pkgId, package_label: pkg?.label ?? null, quantity: vraceni ? -n : n,
-        ...(isWriteoffs ? {} : { note: (vraceni ? (note ? `Vráceno na sklad — ${note}` : 'Vráceno na sklad') : note) || null }),
+        package_id: r.pkgId, package_label: pkg?.label ?? null, quantity: znamenko(n, vraci(r)),
+        ...(isWriteoffs ? {} : { note: poznamkaZapisu(note, vraci(r)) }),
       };
     });
 
@@ -441,8 +464,8 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
         return {
           entry_date: r.datum,
           beer_id: r.beerId || null, beer_name: beer?.name ?? null,
-          package_id: r.pkgId, package_label: pkg?.label ?? null, quantity: vraceni ? -n : n,
-          ...(isWriteoffs ? {} : { note: (vraceni ? (combinedNote ? `Vráceno na sklad — ${combinedNote}` : 'Vráceno na sklad') : combinedNote) || null }),
+          package_id: r.pkgId, package_label: pkg?.label ?? null, quantity: znamenko(n, vraci(r)),
+          ...(isWriteoffs ? {} : { note: poznamkaZapisu(combinedNote, vraci(r)) }),
         };
       });
       const res = await supabase.from(table).insert(fallbackPayloads).select('id');
@@ -474,13 +497,16 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
     // smazalo zápis toho druhého. Hlídá to test v pravidlaObrazovek.ts.
     const idVlozenych = ((vlozene as { id: string }[]) ?? []).map((v) => v.id);
     const kusuCelkem = filled.reduce((a, r) => a + Number(r.qty), 0);
+    const kusu = (rs: RadekFoto[]) => rs.reduce((a, r) => a + Number(r.qty), 0);
     // Zápis na jiný den než dnešek se v hlášce řekne — v seznamu „Dnes uloženo" by se
     // po návratu na dnešek neukázal a vypadalo by to, že se neuložil. (Řádky z fotky
     // z víc dnů mají každý svůj den; ty se vypisují v seznamu po dnech.)
     const kDni = dovetekDnu(filled.map((r) => r.datum), dnesPriZapisu);
     if (idVlozenych.length > 0) {
       toastZpet(
-        `Uloženo ${filled.length} ${filled.length === 1 ? 'řádek' : 'řádky'} — ${kusuCelkem} ks${kDni ? ` (${kDni})` : ''}.`,
+        jeSmes(smery)
+          ? `${hlaskaSmesi(filled.length, kusu(smery.vydej), kusu(smery.vraceni))}${kDni ? ` (${kDni})` : ''}.`
+          : `Uloženo ${filled.length} ${filled.length === 1 ? 'řádek' : 'řádky'} — ${kusuCelkem} ks${kDni ? ` (${kDni})` : ''}.`,
         async () => {
           const { error: chybaMazani } = await supabase.from(table).delete().in('id', idVlozenych);
           if (chybaMazani) throw chybaMazani;
@@ -707,7 +733,7 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
       for (const p of parsed) {
         while (cursor < next.length && (next[cursor].beerId || next[cursor].pkgId || next[cursor].qty)) cursor++;
         if (cursor >= next.length) break;
-        next[cursor] = { beerId: p.beer_id ?? '', pkgId: p.package_id ?? '', qty: p.quantity != null ? String(p.quantity) : '', vycep: false };
+        next[cursor] = { beerId: p.beer_id ?? '', pkgId: p.package_id ?? '', qty: p.quantity != null ? String(p.quantity) : '', vycep: false, vrat: vraceniVse };
         cursor++;
       }
       return next;
@@ -736,7 +762,7 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
     // do formuláře jako dosud (lib/zapisPoDnech.ts rozdelPodleDnu).
     const { formular: rows, poDnech } = rozdelPodleDnu(vsechnyRadky);
     if (poDnech.length > 0) {
-      setFotoDny((prev) => [...prev, ...poDnech.map((r) => ({ beerId: r.beerId, pkgId: r.pkgId, qty: r.qty, vycep: false, who: '', datum: r.datum as string }))]);
+      setFotoDny((prev) => [...prev, ...poDnech.map((r) => ({ beerId: r.beerId, pkgId: r.pkgId, qty: r.qty, vycep: false, who: '', vrat: vraceniVse, datum: r.datum as string }))]);
     }
     // Čtení tabulky z Excelu ví, z jakého dne řádky jsou — zápis dostane stejné datum.
     // Samé řádky po dnech datum formuláře nemění (každý nese svůj den).
@@ -746,7 +772,7 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
       let cursor = 0;
       for (const r of rows) {
         while (cursor < next.length && (next[cursor].beerId || next[cursor].pkgId || next[cursor].qty)) cursor++;
-        const novy: RowInput = { beerId: r.beerId, pkgId: r.pkgId, qty: r.qty, vycep: false, who: '' };
+        const novy: RowInput = { beerId: r.beerId, pkgId: r.pkgId, qty: r.qty, vycep: false, who: '', vrat: vraceniVse };
         if (cursor >= next.length) next.push(novy);
         else next[cursor] = novy;
         cursor++;
@@ -767,6 +793,9 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
     if (parts.length < 3) return d;
     return `${parts[2]}.${parts[1]}.`;
   }
+
+  // Co se teď uloží: samé fasování, samé vrácení, nebo obojí (stejné řádky jako v add()).
+  const smer = smerUlozeni(rozdelSmery([...entryRows, ...fotoDny.filter((r) => platnyDen(r.datum) !== null)]));
 
   return (
     <div className="space-y-6 pb-12">
@@ -798,21 +827,24 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
         <form onSubmit={add} className={`card px-2 py-3 mb-5 transition-all duration-200 ${flash ? 'ring-4 ring-emerald-500/20' : ''}`}>
           {/* 💾 Uložit nahoře (30. 10. 2026: „musí být všude nahoře") — pruh se
               při rolování přilepí pod hlavičku, viz components/PruhUlozeni.tsx.
-              Tlačítko samo mění text i barvu podle „Odfasovat" dole. */}
+              Tlačítko samo mění text podle toho, co se uloží (fasování, vrácení, obojí); u samých vrácení i barvu. */}
           <PruhUlozeni
-            souhrn={rowsSummary.totalQty > 0 ? `Zatím zapsáno ${rowsSummary.totalQty} ks · ${rowsSummary.totalL.toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} L${dovetekZapisu ? ` · ${dovetekZapisu}` : ''}` : null}
+            souhrn={(() => {
+              const veta = souhrnPruhu({ kusu: rowsSummary.totalQty, litru: rowsSummary.totalL, vraceneKusu: rowsSummary.vraceneQty, vraceneLitru: rowsSummary.vraceneL });
+              return veta ? `${veta}${dovetekZapisu ? ` · ${dovetekZapisu}` : ''}` : null;
+            })()}
             chyba={err}
           >
             <button
               type="submit"
               disabled={saving}
               className={`!rounded text-xs font-black shadow-md ${
-                vraceni
+                smer === 'vraceni'
                   ? 'px-4 py-2.5 min-h-[44px] rounded bg-sky-700 hover:bg-sky-600 text-white'
                   : 'btn-primary !from-emerald-600 !to-emerald-700 hover:!from-emerald-500 hover:!to-emerald-600 !shadow-emerald-600/30'
               }`}
             >
-              {saving ? 'Ukládám…' : vraceni ? '↩ Vrátit na sklad' : 'Uložit fasování'}
+              {saving ? 'Ukládám…' : textUlozeni(smer)}
             </button>
           </PruhUlozeni>
           <RozepsanyZapisPruh obnoveno={obnovenyKoncept} onZahodit={vymazRozepsane} className="mb-3" />
@@ -926,7 +958,7 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
             <KrokoveZadavani
               key={expandedProdejnaBeer.id}
               beer={expandedProdejnaBeer}
-              podtitul={`${title}${vraceni ? ' · vrácení na sklad' : ''}`}
+              podtitul={`${title}${vraceniVse ? ' · vrácení na sklad' : ''}`}
               onZavrit={() => setExpandedProdejnaBeerId(null)}
               den={date === denDnes ? 'dnes' : date}
               zmenaDne={{ den: date, dnes: denDnes, zmen: setDate, uzamceno: jeMesicUzamcen(inventoryRows, date) }}
@@ -948,26 +980,8 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
             />
           )}
 
-          {/* Souhrn zapsaných položek — jen ke čtení, úprava se dělá kliknutím na dlaždici výše. */}
-          {entryRows.some((r) => r.pkgId && Number(r.qty) > 0) && (
-            <div className="rounded border border-neutral-200 bg-white p-3 space-y-1.5 mb-4">
-              <div className="text-[11px] font-black uppercase tracking-wider text-neutral-500 mb-1">Zapsáno</div>
-              {entryRows.filter((r) => r.pkgId && Number(r.qty) > 0).map((r, i) => {
-                const beer = beers.find((b) => b.id === r.beerId);
-                const pkg = packages.find((p) => p.id === r.pkgId);
-                return (
-                  <div key={i} className="flex items-center justify-between gap-2 text-xs font-bold text-neutral-800 py-1.5 border-b border-neutral-100 last:border-0">
-                    <span className="flex items-center gap-1.5 min-w-0">
-                      <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/20" style={{ backgroundColor: beerBg(beer) }} />
-                      <span className="truncate">{beerName(beer)} {pkg ? `· ${formatPackageLabel(pkg.label)}` : ''}</span>
-                      {showWhoColumn && r.who && <span className="text-neutral-400 font-medium shrink-0">· {r.who}</span>}
-                    </span>
-                    <span className="font-black text-emerald-700 shrink-0">{r.qty} ks</span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
+          {/* Souhrn zapsaných položek — počet se upravuje klepnutím na dlaždici výše; u každého řádku je přepínač „↩ Vrátit". */}
+          <ZapsanoRadky radky={entryRows} beers={beers} packages={packages} zobrazKdo={showWhoColumn} onPrepni={prepniVraceniRadku} />
 
           {/* 📅 Řádky z fotky z víc dnů — každý se zapíše na svůj den (lib/zapisPoDnech.ts) */}
           {fotoDny.length > 0 && (
@@ -978,7 +992,9 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
                 onKusy={(i, qty) => setFotoDny((rs) => rs.map((r, j) => (j === i ? { ...r, qty } : r)))}
                 onOdeber={(i) => setFotoDny((rs) => rs.filter((_, j) => j !== i))}
                 onZahodit={() => setFotoDny([])}
-                napoveda={`Uloží se spolu se zápisem tlačítkem „${vraceni ? 'Vrátit na sklad' : 'Uložit fasování'}“ nahoře — každý řádek na svůj den.`}
+                vraci={vraci}
+                onPrepniVraceni={prepniVraceniFota}
+                napoveda={`Uloží se spolu se zápisem tlačítkem „${nazevUlozeni(smer)}“ nahoře — každý řádek na svůj den.`}
               />
             </div>
           )}
@@ -997,27 +1013,23 @@ export default function ProdejnaScreen({ setPage, mode = 'all', table = 'fasovan
               Dřív tu byla dvě tlačítka ("Vydat ze skladu" / "Odfasovat") a
               vedle nich ještě samostatné "Uložit fasování" — vypadalo to
               jako dvě různá tlačítka pro totéž. Výdej je výchozí stav, na
-              nic se tedy nekliká; jediný přepínač je tenhle checkbox a
-              hlavní tlačítko (v pruhu nahoře) samo změní text i barvu, ať se
-              vrácení neuloží omylem místo výdeje. */}
-          <label className={`mt-3 inline-flex items-center gap-2 px-3 py-2 rounded border-2 min-h-[44px] cursor-pointer transition select-none w-fit ${vraceni ? 'bg-sky-50 border-sky-300' : 'bg-white border-neutral-300'}`}>
+              nic se tedy nekliká; hlavní tlačítko (v pruhu nahoře) samo změní
+              text, ať se vrácení neuloží omylem místo výdeje.
+              Od 7. 12. 2026 má vrácení každý řádek zvlášť (přepínač „↩ Vrátit"
+              u řádku, lib/vraceniRadku.ts) a tenhle checkbox je zkratka „vrať
+              všechny řádky" — v jednom uložení tak jde fasovat i vracet. */}
+          <label className={`mt-3 inline-flex items-center gap-2 px-3 py-2 rounded border-2 min-h-[44px] cursor-pointer transition select-none w-fit ${vraceniVse ? 'bg-sky-50 border-sky-300' : 'bg-white border-neutral-300'}`}>
             <input
               type="checkbox"
-              checked={vraceni}
-              onChange={(e) => setVraceni(e.target.checked)}
+              checked={vraceniVse}
+              onChange={(e) => nastavVraceniVsem(e.target.checked)}
               className="w-4 h-4 accent-sky-700"
             />
-            <span className={`font-black text-xs ${vraceni ? 'text-sky-900' : 'text-neutral-600'}`}>
-              ↩ Odfasovat (vrátit na sklad)
+            <span className={`font-black text-xs ${vraceniVse ? 'text-sky-900' : 'text-neutral-600'}`}>
+              ↩ Odfasovat vše (vrátit všechny řádky na sklad)
             </span>
           </label>
-          {vraceni && (
-            <div className="mt-2">
-              <span className="text-[11px] font-bold text-sky-900 bg-sky-50 border border-sky-300 rounded px-2 py-1">
-                Zapíše se záporný řádek — kusy se vrátí na sklad.
-              </span>
-            </div>
-          )}
+          <HintSmeru smer={smer} />
 
           {/* Uložit je nahoře v pruhu (PruhUlozeni); dole zůstává jen mazání. */}
           <div className="flex items-center mt-4">

@@ -727,3 +727,39 @@ jobs:
             -H "Content-Type: application/json" \
             -H "x-send-token: $SEND_TOKEN" \
             -d "{\"chatId\":\"$BRIDGE_CHAT_ID\",\"text\":\"$ZPRAVA\"}"
+
+  # Vyřešené hlášení nemá viset. Po nasazení, které prošlo CELÉ (web, databáze a funkce, APK),
+  # se starší issue „Nasazení selhalo" a „Nasazení zčásti selhalo" zavřou — otevřené issue pak
+  # znamená „teď je něco špatně", ne „někdy v říjnu spadl test". 7. 12. 2026 jich viselo 81
+  # (od září) a skutečný poplach (záloha, oprávnění, AI služby) by mezi nimi zapadl.
+  #
+  # Zavírají se jen hlášení ze STARŠÍCH běhů: když dva běhy doběhnou v opačném pořadí
+  # a ten novější spadne, jeho issue zůstane, dokud neprojde další nasazení.
+  uklid-hlaseni:
+    runs-on: ubuntu-latest
+    needs: [test, build-and-deploy, build-apk, nasad-databazi-a-funkce]
+    if: success()
+
+    steps:
+      # continue-on-error: úklid nesmí obarvit na červeno nasazení, které prošlo.
+      - name: Zavřít vyřešená hlášení o selhání nasazení
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const kde = { owner: context.repo.owner, repo: context.repo.repo };
+            const beh = `${context.serverUrl}/${kde.owner}/${kde.repo}/actions/runs/${context.runId}`;
+            const otevrena = await github.paginate(github.rest.issues.listForRepo, { ...kde, state: 'open', per_page: 100 });
+            const vyresena = otevrena.filter((i) => {
+              if (i.pull_request) return false;
+              const m = /^Nasazení (?:zčásti )?selhalo — běh #(\d+)$/.exec(i.title);
+              return !!m && Number(m[1]) < context.runNumber;
+            });
+            for (const i of vyresena) {
+              // Komentář jen u pár kusů — při velkém úklidu by to byly desítky e-mailů navíc.
+              if (vyresena.length <= 3) {
+                await github.rest.issues.createComment({ ...kde, issue_number: i.number, body: `✅ Nasazení #${context.runNumber} prošlo celé (${beh}) — zavírám.` });
+              }
+              await github.rest.issues.update({ ...kde, issue_number: i.number, state: 'closed', state_reason: 'completed' });
+            }
+            core.info(`Zavřeno vyřešených hlášení o nasazení: ${vyresena.length}.`);

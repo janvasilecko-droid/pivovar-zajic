@@ -8,6 +8,7 @@
 import { CalendarDays, Trash2 } from 'lucide-react';
 import { datumCesky } from '../../supabase/functions/_shared/tabulka-staceni';
 import { seskupPoDnech, souhrnDnu, type RadekSDnem } from '../lib/zapisPoDnech';
+import { PrepinacVraceni } from './PrepinacVraceni';
 
 type Props<R extends RadekSDnem & { qty: string }> = {
   radky: R[];
@@ -16,11 +17,14 @@ type Props<R extends RadekSDnem & { qty: string }> = {
   onKusy: (index: number, qty: string) => void;
   onOdeber: (index: number) => void;
   onZahodit: () => void;
+  /** Volitelné (Fasování, 7. 12. 2026): vrací se řádek na sklad? Spolu s `onPrepniVraceni` ukáže u řádku přepínač „↩ Vrátit". */
+  vraci?: (r: R) => boolean;
+  onPrepniVraceni?: (index: number) => void;
   /** Věta pod seznamem: kdy a čím se řádky uloží. */
   napoveda: string;
 };
 
-export default function RadkyZFotkyPoDnech<R extends RadekSDnem & { qty: string }>({ radky, popisek, onKusy, onOdeber, onZahodit, napoveda }: Props<R>) {
+export default function RadkyZFotkyPoDnech<R extends RadekSDnem & { qty: string }>({ radky, popisek, onKusy, onOdeber, onZahodit, vraci, onPrepniVraceni, napoveda }: Props<R>) {
   const dny = seskupPoDnech(radky);
   if (dny.length === 0) return null;
   const pocet = dny.reduce((soucet, d) => soucet + d.radky.length, 0);
@@ -40,10 +44,13 @@ export default function RadkyZFotkyPoDnech<R extends RadekSDnem & { qty: string 
             {den.radky.map(({ radek, index }) => {
               const kusu = Number(radek.qty) || 0;
               const nazev = `${popisek(radek)}, ${datumCesky(den.den)}`;
+              const vrat = !!vraci?.(radek);
               return (
-                <li key={index} className={`flex items-center justify-between gap-2 bg-white border border-neutral-200 px-2.5 py-1.5 ${kusu > 0 ? '' : 'opacity-50'}`}>
-                  <span className="text-xs font-bold text-neutral-800 truncate">{popisek(radek)}</span>
-                  <div className="flex items-center gap-1 shrink-0">
+                <li key={index} data-vraceni={vrat ? 'ano' : 'ne'} className={`flex items-center justify-between gap-2 border px-2.5 py-1.5 ${onPrepniVraceni ? 'flex-wrap' : ''} ${vrat ? 'bg-sky-50 border-sky-300' : 'bg-white border-neutral-200'} ${kusu > 0 ? '' : 'opacity-50'}`}>
+                  {/* S přepínačem se název láme (velikost obalu se nesmí useknout) a počet kusů se na úzkém telefonu zalomí pod něj. */}
+                  <span className={`text-xs font-bold text-neutral-800 ${onPrepniVraceni ? 'flex-1 min-w-[8rem] break-words' : 'truncate'}`}>{vrat ? '↩ ' : ''}{popisek(radek)}</span>
+                  {onPrepniVraceni && <PrepinacVraceni vraci={vrat} onPrepni={() => onPrepniVraceni(index)} />}
+                  <div className="flex items-center gap-1 shrink-0 ml-auto">
                     <button type="button" className="btn-pocet disabled:opacity-30" title="Ubrat kus" disabled={kusu <= 0} onClick={() => onKusy(index, String(Math.max(0, kusu - 1)))}>−</button>
                     <input
                       type="number"

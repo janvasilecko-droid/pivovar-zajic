@@ -64,8 +64,12 @@
   pravidla (RLS) jen pro přihlášené. Hlídá to test nad migracemi, záloha sama (zeptá se živé databáze) a denní kontrola
   „bez přihlášení není vidět nic" (`scripts/zkontroluj-bez-prihlaseni.mjs`, workflow `opravneni.yml`). Do 4. 12. se dvanáct
   novějších tabulek nezálohovalo — pojistka četla `database.types.ts`, který se neobnovoval.
-- **Když založí workflow issue** (záloha, oprávnění, nasazení, čtvrtletní údržba knihoven): je v něm, co selhalo a co s tím.
-  Nehádat — přečíst souhrn běhu.
+- **Když založí workflow issue** (záloha, oprávnění, nasazení, AI služby, čtvrtletní údržba knihoven): je v něm, co selhalo
+  a co s tím. Nehádat — přečíst souhrn běhu. Otevřené issue má znamenat „teď je něco špatně": hlášení „Nasazení selhalo" se po
+  dalším nasazení, které projde celé, zavírají sama (job `uklid-hlaseni` v `deploy.yml`, 7. 12. 2026 — do té doby jich viselo 81).
+- **Plánované běhy GitHub pouští se zpožděním** (změřeno 20. 11.–6. 12. 2026): záloha z 2:30 UTC běží kolem 10–12 h UTC,
+  2. 12. až další den. Když ráno plánovaný běh chybí (záloha, oprávnění, pondělní kontrola AI služeb), není to chyba — nehlásit
+  to majiteli jako výpadek; poplach je až issue.
 - **Zkoušky proti databázi pouštěj přes Node, ne přes Python/curl:** síťová brána této relace přidává do dotazů (mimo Node)
   vlastní přístup k Supabase, takže „co vidí nepřihlášený" přes ni vyjde nesmyslně (4. 12. to vypadalo, že je vidět všechno).
   Pojistka: dotaz úplně bez klíče musí vrátit 401.
@@ -311,6 +315,21 @@
   / „Inventura" (Úprava skladu, měsíční Inventura, inventura obchodu) je `src/components/PoleSVypoctem.tsx`: číslo jako
   dřív, nebo výpočet `58+17×12+2`, `12x7`, `100/3` (setiny); nad polem lišta + − × ÷ =, do inventury jde vždy jen číslo.
 - Výpočet je `src/lib/vypocetPole.ts` — vlastní rozklad, **nikdy `eval` ani `Function`**. Co spočítat nejde, se neuloží.
+
+## Fasování: vrácení na sklad po řádcích
+- Majitel 4. 12. 2026: u jednoho fasování dával „odfasovat" jen u poslední položky, ale zaškrtávátko platilo pro celé
+  uložení — řádek se zapsal jako fasování (+) a sklad se místo přičtení odečetl. 7. 12. 2026 vybral „Vrácení u každého
+  řádku": každý řádek ve Fasování, Prodejně, Personálu i Odpisu má vlastní přepínač „↩ Vrátit" a v jednom uložení jde
+  fasovat i vracet. Zaškrtávátko zůstává jako zkratka „↩ Odfasovat vše" (nastaví všem řádkům totéž).
+- Pravidla jsou v `src/lib/vraceniRadku.ts` (čistá logika s testy), stav v háku `src/lib/useVraceniRadku.ts`, seznam
+  „Zapsáno" je `ZapsanoRadky.tsx`, přepínač `PrepinacVraceni.tsx`. Řádky z fotky po dnech mají přepínač taky
+  (`RadkyZFotkyPoDnech` ho ukáže, jen když dostane `onPrepniVraceni`; Stáčení KEG ho nepoužívá). Vrácení je pořád
+  **záporný řádek do téže tabulky** (`quantity` < 0, poznámka „Vráceno na sklad — …"; `writeoffs` poznámku nemá),
+  původní zápis se nemaže ani nepřepisuje. Rozepsaný koncept v telefonu si pamatuje `vrat` u řádku; starý koncept bez něj
+  = fasování.
+- Při **směsi** (v jednom uložení obojí) se appka před uložením zeptá a obě skupiny vypíše zvlášť; hlavní tlačítko mění
+  nápis i barvu („Uložit fasování" / „↩ Vrátit na sklad" / „Uložit fasování i vrácení"). Zápis z 4. 12. (uložený jako
+  fasování místo vrácení) se nepřepisoval — pravidlo „Data neopravuj"; opraví ho majitel sám v appce.
 
 ## Odběratel ze zprávy a naučené zkratky
 - Majitel 2. 12. 2026 ke zprávě od Petra „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva

@@ -11,6 +11,9 @@ v [`predani.md`](predani.md).
 
 Když něco z toho selže, založí se **issue na GitHubu**
 (https://github.com/janvasilecko-droid/pivovar-zajic/issues) — tam se dívej jako první.
+Otevřené issue má znamenat „teď je něco špatně": hlášení o nasazení a o AI službách se po nápravě
+zavírají sama. (Do 7. 12. 2026 se hlášení „Nasazení selhalo" nezavírala — viselo jich 81 od září
+a skutečný poplach by mezi nimi zapadl.)
 
 | Co | Kdy | Kde | Co dělat, když spadne |
 |---|---|---|---|
@@ -19,12 +22,18 @@ Když něco z toho selže, založí se **issue na GitHubu**
 | Zkouška obnovy zálohy | 1. den v měsíci | `.github/workflows/zkouska-obnovy.yml` | Viz `zalohy/OBNOVA.md` |
 | Bez přihlášení není v databázi vidět nic | denně | `.github/workflows/opravneni.yml`, `scripts/zkontroluj-bez-prihlaseni.mjs` | Opravit pravidla (RLS) migrací — politiky jen pro přihlášené |
 | Přehled zastaralých a zranitelných knihoven | 1. 1., 1. 4., 1. 7., 1. 10. | `.github/workflows/udrzba.yml`, `scripts/prehled-udrzby.mjs` | Udělat údržbu podle postupu v issue |
-| Testy, velikost startu, starý Android, e2e | každé nasazení | `.github/workflows/deploy.yml` | Viz issue „Nasazení selhalo" |
+| Testy, velikost startu, starý Android, e2e | každé nasazení | `.github/workflows/deploy.yml` | Viz issue „Nasazení selhalo". Po dalším nasazení, které projde celé, se issue zavře samo (job `uklid-hlaseni`) |
 | Co je ve startu appky (okna otevíraná klepnutím, přihlášení, grafy, Excel, PDF tam být nesmí) | každé nasazení | `scripts/zkontroluj-velikost.mjs`, `scripts/lib/startAppky.mjs` | Okno načítat přes `lazyStranka` + `OknoAzPriOtevreni`, ne přímým importem |
 | Klíče AI služeb platí a modely, které appka volá, služby ještě nabízejí | každé pondělí | `.github/workflows/ai-sluzby.yml`, `scripts/zkontroluj-ai-sluzby.mjs` | Podle issue: vyměnit klíč (odkaz je v issue), nebo nahradit model v kódu. Po nápravě se issue zavře samo |
 | Seznam modelů (`scripts/lib/aiSluzby.mjs`) odpovídá kódu | každé nasazení | `src/lib/aiSluzby.test.ts` | Model ve funkci dopsat do seznamu (nebo ze seznamu vyřadit ten, který v kódu už není) |
 | WhatsApp most žije | průběžně | dlaždice „WhatsApp nechodí !" na Ploše, tabulka `whatsapp_most_stav` | `whatsapp-bridge/README.md` → „Když WhatsApp nechodí"; do opravy Objednávky → WhatsApp → „Vložit ručně" |
 | Chyby v appce | průběžně | tabulka `app_errors`, Audit v appce | Podle zprávy; viz `CLAUDE.md` |
+
+**Plánované běhy GitHub nepouští přesně.** Změřeno 20. 11.–6. 12. 2026: záloha plánovaná na
+2:30 UTC běží většinou mezi 10. a 12. hodinou UTC, 1. 12. běžela až v 19:36 a běh z 2. 12. se
+spustil až 3. 12. v 0:44 — ten den tedy záloha nevznikla. Měsíční zkouška obnovy 1. 12. běžela
+ve 23:26. Když ráno plánovaný běh „chybí", není to chyba, přijde později; poplach je až issue.
+Záloha je pokaždé celý snímek, takže zpožděný běh nic neztrácí — jen je poslední záloha starší.
 
 Pojistky zálohy jsou tři a navzájem se kryjí: test čte `CREATE TABLE` z migrací, druhý test čte
 `src/lib/database.types.ts` (starší tabulky bez migrace) a záloha se při běhu zeptá živé
