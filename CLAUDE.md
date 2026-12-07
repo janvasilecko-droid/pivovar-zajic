@@ -64,8 +64,12 @@
   pravidla (RLS) jen pro přihlášené. Hlídá to test nad migracemi, záloha sama (zeptá se živé databáze) a denní kontrola
   „bez přihlášení není vidět nic" (`scripts/zkontroluj-bez-prihlaseni.mjs`, workflow `opravneni.yml`). Do 4. 12. se dvanáct
   novějších tabulek nezálohovalo — pojistka četla `database.types.ts`, který se neobnovoval.
-- **Když založí workflow issue** (záloha, oprávnění, nasazení, čtvrtletní údržba knihoven): je v něm, co selhalo a co s tím.
-  Nehádat — přečíst souhrn běhu.
+- **Když založí workflow issue** (záloha, oprávnění, nasazení, AI služby, čtvrtletní údržba knihoven): je v něm, co selhalo
+  a co s tím. Nehádat — přečíst souhrn běhu. Otevřené issue má znamenat „teď je něco špatně": hlášení „Nasazení selhalo" se po
+  dalším nasazení, které projde celé, zavírají sama (job `uklid-hlaseni` v `deploy.yml`, 7. 12. 2026 — do té doby jich viselo 81).
+- **Plánované běhy GitHub pouští se zpožděním** (změřeno 20. 11.–6. 12. 2026): záloha z 2:30 UTC běží kolem 10–12 h UTC,
+  2. 12. až další den. Když ráno plánovaný běh chybí (záloha, oprávnění, pondělní kontrola AI služeb), není to chyba — nehlásit
+  to majiteli jako výpadek; poplach je až issue.
 - **Zkoušky proti databázi pouštěj přes Node, ne přes Python/curl:** síťová brána této relace přidává do dotazů (mimo Node)
   vlastní přístup k Supabase, takže „co vidí nepřihlášený" přes ni vyjde nesmyslně (4. 12. to vypadalo, že je vidět všechno).
   Pojistka: dotaz úplně bez klíče musí vrátit 401.
