@@ -83,6 +83,6 @@ describe('HintSmeru', () => {
     rerender(<HintSmeru smer="vraceni" />);
     expect(screen.getByText('Zapíše se záporný řádek — kusy se vrátí na sklad.')).toBeTruthy();
     rerender(<HintSmeru smer="smes" />);
-    expect(screen.getByText(/Vrací se jen řádky označené „Vrací se" \(modře\)/)).toBeTruthy();
+    expect(screen.getByText(/Vrací se jen řádky označené „Vrací se“ \(modře\)/)).toBeTruthy();
   });
 });

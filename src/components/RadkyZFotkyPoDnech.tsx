@@ -46,10 +46,11 @@ export default function RadkyZFotkyPoDnech<R extends RadekSDnem & { qty: string 
               const nazev = `${popisek(radek)}, ${datumCesky(den.den)}`;
               const vrat = !!vraci?.(radek);
               return (
-                <li key={index} data-vraceni={vrat ? 'ano' : 'ne'} className={`flex items-center justify-between gap-2 border px-2.5 py-1.5 ${vrat ? 'bg-sky-50 border-sky-300' : 'bg-white border-neutral-200'} ${kusu > 0 ? '' : 'opacity-50'}`}>
-                  <span className="text-xs font-bold text-neutral-800 truncate">{vrat ? '↩ ' : ''}{popisek(radek)}</span>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {onPrepniVraceni && <PrepinacVraceni vraci={vrat} onPrepni={() => onPrepniVraceni(index)} />}
+                <li key={index} data-vraceni={vrat ? 'ano' : 'ne'} className={`flex items-center justify-between gap-2 border px-2.5 py-1.5 ${onPrepniVraceni ? 'flex-wrap' : ''} ${vrat ? 'bg-sky-50 border-sky-300' : 'bg-white border-neutral-200'} ${kusu > 0 ? '' : 'opacity-50'}`}>
+                  {/* S přepínačem se název láme (velikost obalu se nesmí useknout) a počet kusů se na úzkém telefonu zalomí pod něj. */}
+                  <span className={`text-xs font-bold text-neutral-800 ${onPrepniVraceni ? 'flex-1 min-w-[8rem] break-words' : 'truncate'}`}>{vrat ? '↩ ' : ''}{popisek(radek)}</span>
+                  {onPrepniVraceni && <PrepinacVraceni vraci={vrat} onPrepni={() => onPrepniVraceni(index)} />}
+                  <div className="flex items-center gap-1 shrink-0 ml-auto">
                     <button type="button" className="btn-pocet disabled:opacity-30" title="Ubrat kus" disabled={kusu <= 0} onClick={() => onKusy(index, String(Math.max(0, kusu - 1)))}>−</button>
                     <input
                       type="number"

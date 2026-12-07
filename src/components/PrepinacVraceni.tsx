@@ -22,17 +22,17 @@ export function PrepinacVraceni({ vraci, onPrepni }: Props) {
 }
 
 /**
- * Věta pod zaškrtávátkem „Odfasovat vše": co se při uložení stane se sklade, když se vrací všechno
+ * Věta pod zaškrtávátkem „Odfasovat vše": co se při uložení stane se skladem, když se vrací všechno
  * nebo jen část řádků. U samého fasování nic (výchozí stav nepotřebuje vysvětlení).
  */
 export function HintSmeru({ smer }: { smer: 'vydej' | 'vraceni' | 'smes' }) {
   if (smer === 'vydej') return null;
   return (
     <div className="mt-2">
-      <span className="text-[11px] font-bold text-sky-900 bg-sky-50 border border-sky-300 rounded px-2 py-1">
+      <span className="inline-block text-[11px] font-bold text-sky-900 bg-sky-50 border border-sky-300 rounded px-2 py-1">
         {smer === 'vraceni'
           ? 'Zapíše se záporný řádek — kusy se vrátí na sklad.'
-          : 'Vrací se jen řádky označené „Vrací se" (modře) — ostatní se fasují. Před uložením se zeptám.'}
+          : 'Vrací se jen řádky označené „Vrací se“ (modře) — ostatní se fasují. Před uložením se zeptám.'}
       </span>
     </div>
   );

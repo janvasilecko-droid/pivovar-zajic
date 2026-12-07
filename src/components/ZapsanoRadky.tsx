@@ -22,7 +22,7 @@ export function ZapsanoRadky({ radky, beers, packages, zobrazKdo, onPrepni }: Pr
   return (
     <div className="rounded border border-neutral-200 bg-white p-3 space-y-1.5 mb-4">
       <div className="text-[11px] font-black uppercase tracking-wider text-neutral-500 mb-1">Zapsáno</div>
-      <p className="text-[11px] font-medium text-neutral-600 mb-1">„↩ Vrátit" u řádku = vrátí se na sklad místo fasování.</p>
+      <p className="text-[11px] font-medium text-neutral-600 mb-1">„↩ Vrátit“ u řádku = vrátí se na sklad místo fasování.</p>
       {zapsane.map(({ r, index }) => {
         const beer = beers.find((b) => b.id === r.beerId);
         const pkg = packages.find((p) => p.id === r.pkgId);
@@ -31,15 +31,17 @@ export function ZapsanoRadky({ radky, beers, packages, zobrazKdo, onPrepni }: Pr
           <div
             key={index}
             data-vraceni={vrat ? 'ano' : 'ne'}
-            className={`flex items-center justify-between gap-2 text-xs font-bold py-1.5 border-b border-neutral-100 last:border-0 ${vrat ? 'bg-sky-50 text-sky-900 px-2 rounded' : 'text-neutral-800'}`}
+            className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold py-1.5 border-b border-neutral-100 last:border-0 ${vrat ? 'bg-sky-50 text-sky-900 px-2 rounded' : 'text-neutral-800'}`}
           >
-            <span className="flex items-center gap-1.5 min-w-0">
+            {/* Název se láme, nikdy se neřeže: velikost obalu je to, podle čeho se řádky rozlišují. Přepínač
+                je na telefonu vždy na druhém řádku (vpravo) — všechny řádky vypadají stejně; od šířky „sm" sedí vedle počtu. */}
+            <span className="flex flex-1 min-w-[10rem] items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/20" style={{ backgroundColor: beerBg(beer) }} />
-              <span className="truncate">{beerName(beer)} {pkg ? `· ${formatPackageLabel(pkg.label)}` : ''}</span>
+              <span className="min-w-0 break-words">{beerName(beer)} {pkg ? `· ${formatPackageLabel(pkg.label)}` : ''}</span>
               {zobrazKdo && r.who && <span className="text-neutral-600 font-medium shrink-0">· {r.who}</span>}
             </span>
-            <span className="flex items-center gap-2 shrink-0">
-              <span className={`font-black ${vrat ? 'text-sky-900' : 'text-emerald-700'}`}>{vrat ? '−' : ''}{r.qty} ks</span>
+            <span className={`shrink-0 font-black ${vrat ? 'text-sky-900' : 'text-emerald-700'}`}>{vrat ? '−' : ''}{r.qty} ks</span>
+            <span className="flex w-full shrink-0 justify-end sm:ml-auto sm:w-auto">
               <PrepinacVraceni vraci={vrat} onPrepni={() => onPrepni(index)} />
             </span>
           </div>
