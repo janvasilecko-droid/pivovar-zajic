@@ -94,3 +94,66 @@ describe('RadkyZFotkyPoDnech', () => {
     expect(screen.getByRole('heading')).toHaveTextContent('Řádky z fotky po dnech — 1 řádek');
   });
 });
+
+// ↩️ Volitelný přepínač „vrátit na sklad" u řádku (Fasování, 7. 12. 2026). Stáčení KEG ho nepoužívá.
+describe('RadkyZFotkyPoDnech — přepínač vrácení na sklad (volitelný)', () => {
+  const RADKY_VRAT: (Radek & { vrat?: boolean })[] = [
+    { beerId: 'sv', qty: '2', datum: '2026-10-14', vrat: true },
+    { beerId: 'des', qty: '6', datum: '2026-10-12' },
+    { beerId: 'des', qty: '4', datum: '2026-10-14', vrat: false },
+  ];
+
+  it('bez nových vlastností (Stáčení KEG) žádný přepínač není a řádky vypadají jako dřív', () => {
+    vykresli();
+    expect(screen.queryByRole('button', { name: /↩/ })).toBeNull();
+    for (const li of screen.getAllByRole('listitem')) {
+      expect(li.getAttribute('data-vraceni')).toBe('ne');
+      expect(li.className).toContain('bg-white');
+      expect(li.className).not.toContain('bg-sky-50');
+    }
+  });
+
+  it('s nimi má každý řádek přepínač; vrácený je modrý a nese značku, ostatní zůstávají', () => {
+    const onPrepniVraceni = vi.fn();
+    render(
+      <RadkyZFotkyPoDnech
+        radky={RADKY_VRAT}
+        popisek={popisek}
+        napoveda=""
+        onKusy={vi.fn()} onOdeber={vi.fn()} onZahodit={vi.fn()}
+        vraci={(r) => r.vrat === true}
+        onPrepniVraceni={onPrepniVraceni}
+      />,
+    );
+    expect(screen.getAllByRole('button', { name: /↩/ })).toHaveLength(3);
+    const svetla = screen.getAllByRole('listitem').find((li) => li.textContent?.includes('12° Světlá')) as HTMLElement;
+    expect(svetla.getAttribute('data-vraceni')).toBe('ano');
+    expect(svetla.className).toContain('bg-sky-50');
+    expect(svetla.textContent).toContain('↩ 12° Světlá · 50l');
+    expect(within(svetla).getByRole('button', { name: /Vrací se/ }).getAttribute('aria-pressed')).toBe('true');
+    const des = screen.getAllByRole('listitem').filter((li) => li.textContent?.includes('10° Desítka'));
+    for (const li of des) {
+      expect(li.getAttribute('data-vraceni')).toBe('ne');
+      expect(within(li).getByRole('button', { name: /Vrátit/ }).getAttribute('aria-pressed')).toBe('false');
+    }
+  });
+
+  it('klepnutí předá původní pořadí řádku, ne pozici v seznamu po dnech', () => {
+    const onPrepniVraceni = vi.fn();
+    render(
+      <RadkyZFotkyPoDnech
+        radky={RADKY_VRAT}
+        popisek={popisek}
+        napoveda=""
+        onKusy={vi.fn()} onOdeber={vi.fn()} onZahodit={vi.fn()}
+        vraci={(r) => r.vrat === true}
+        onPrepniVraceni={onPrepniVraceni}
+      />,
+    );
+    // „12° Světlá" 14. 10. je v poli první (index 0), i když je v seznamu až pod 12. 10.
+    fireEvent.click(within(screen.getByTestId('den-2026-10-14')).getAllByRole('button', { name: /↩/ })[0]);
+    expect(onPrepniVraceni).toHaveBeenLastCalledWith(0);
+    fireEvent.click(within(screen.getByTestId('den-2026-10-12')).getByRole('button', { name: /↩/ }));
+    expect(onPrepniVraceni).toHaveBeenLastCalledWith(1);
+  });
+});

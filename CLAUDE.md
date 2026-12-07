@@ -316,6 +316,21 @@
   dřív, nebo výpočet `58+17×12+2`, `12x7`, `100/3` (setiny); nad polem lišta + − × ÷ =, do inventury jde vždy jen číslo.
 - Výpočet je `src/lib/vypocetPole.ts` — vlastní rozklad, **nikdy `eval` ani `Function`**. Co spočítat nejde, se neuloží.
 
+## Fasování: vrácení na sklad po řádcích
+- Majitel 4. 12. 2026: u jednoho fasování dával „odfasovat" jen u poslední položky, ale zaškrtávátko platilo pro celé
+  uložení — řádek se zapsal jako fasování (+) a sklad se místo přičtení odečetl. 7. 12. 2026 vybral „Vrácení u každého
+  řádku": každý řádek ve Fasování, Prodejně, Personálu i Odpisu má vlastní přepínač „↩ Vrátit" a v jednom uložení jde
+  fasovat i vracet. Zaškrtávátko zůstává jako zkratka „↩ Odfasovat vše" (nastaví všem řádkům totéž).
+- Pravidla jsou v `src/lib/vraceniRadku.ts` (čistá logika s testy), stav v háku `src/lib/useVraceniRadku.ts`, seznam
+  „Zapsáno" je `ZapsanoRadky.tsx`, přepínač `PrepinacVraceni.tsx`. Řádky z fotky po dnech mají přepínač taky
+  (`RadkyZFotkyPoDnech` ho ukáže, jen když dostane `onPrepniVraceni`; Stáčení KEG ho nepoužívá). Vrácení je pořád
+  **záporný řádek do téže tabulky** (`quantity` < 0, poznámka „Vráceno na sklad — …"; `writeoffs` poznámku nemá),
+  původní zápis se nemaže ani nepřepisuje. Rozepsaný koncept v telefonu si pamatuje `vrat` u řádku; starý koncept bez něj
+  = fasování.
+- Při **směsi** (v jednom uložení obojí) se appka před uložením zeptá a obě skupiny vypíše zvlášť; hlavní tlačítko mění
+  nápis i barvu („Uložit fasování" / „↩ Vrátit na sklad" / „Uložit fasování i vrácení"). Zápis z 4. 12. (uložený jako
+  fasování místo vrácení) se nepřepisoval — pravidlo „Data neopravuj"; opraví ho majitel sám v appce.
+
 ## Odběratel ze zprávy a naučené zkratky
 - Majitel 2. 12. 2026 ke zprávě od Petra „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva
   takhle, tak je odběratel Míla, Lokálka" (v katalogu „Lokálka Říčany"), ne Petr, který objednávky jen předává. „mi/mně"
