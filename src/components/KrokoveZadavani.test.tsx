@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import { DnesUlozeno, KrokoveZadavani, type KrokDef } from './KrokoveZadavani';
 import type { DnesPolozka } from '../lib/dnesUlozeno';
 import { mnozstviLahve, mnozstviSudu, nastavLahve, nastavSud, type KonceptLahve } from '../lib/krokoveZadavani';
@@ -338,5 +338,221 @@ describe('den zápisu přímo v okně (2. 12. 2026: „dej tam možnost rovnou z
     expect(dnesTlacitko.getAttribute('type')).toBe('button');
     fireEvent.click(dnesTlacitko);
     expect(odeslano).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Okno na malé výšce — majitel 8. 12. 2026: „Když chci dát fasování na sklad, obchod, tak mi ta horní lišta
+// s názvem piva překrývá velikost obalu." S klávesnicí zbyde oknu ~200 px; prohlížeč pak odroluje obsah k číselnému
+// poli a řada velikostí odjede pod barevnou lištu s pivem. Okno se na malé výšce zhustí a řadu velikostí po
+// zaměření pole a po každé změně výšky (klávesnice) odroluje do výhledu. jsdom nemá rozložení, proto se výška okna
+// a rozměry prvků podstrkují (čísla jsou změřená v prohlížeči, viz lib/krokoveZadavani.test.ts).
+describe('okno na malé výšce (8. 12. 2026)', () => {
+  const FasovaniKrok = (mnozstvi: Record<string, number>, nastav: (id: string, n: number) => void): KrokDef => ({
+    stitek: 'Kolik kusů', otazka: 'Kolik kusů?',
+    obaly: [
+      { id: 'l05', label: '0,5 l', skupina: 'Lahve' }, { id: 'l033', label: '0,33 l', skupina: 'Lahve' },
+      { id: 'k50', label: '50 l', skupina: 'Sudy' }, { id: 'k30', label: '30 l', skupina: 'Sudy' },
+    ],
+    jednotka: (o) => `ks ${o.label}`,
+    mnozstvi: (id) => mnozstvi[id] ?? 0,
+    nastav,
+    rychle: () => [5, 12],
+    dalsiText: '+ další obal',
+  });
+  function Okno() {
+    const [m, setM] = useState<Record<string, number>>({});
+    return <KrokoveZadavani beer={beer} podtitul="Fasování" kroky={[FasovaniKrok(m, (id, n) => setM((x) => ({ ...x, [id]: n })))]} onZavrit={() => {}} />;
+  }
+
+  /** Výška okna, kterou „naměří" ResizeObserver; vrací funkci, kterou ji za běhu změníš (klávesnice vyjede / zmizí). */
+  function podstrcVysku(vyska: number) {
+    let aktualni = vyska;
+    const sledovace: (() => void)[] = [];
+    const puvodni = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => aktualni });
+    class FalesnyRO {
+      constructor(private cb: () => void) { sledovace.push(() => this.cb()); }
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', FalesnyRO);
+    return {
+      zmen: (v: number) => { aktualni = v; act(() => { sledovace.forEach((s) => s()); }); },
+      uklid: () => {
+        vi.unstubAllGlobals();
+        if (puvodni) Object.defineProperty(HTMLElement.prototype, 'clientHeight', puvodni);
+        else delete (HTMLElement.prototype as unknown as Record<string, unknown>).clientHeight;
+      },
+    };
+  }
+
+  let uklid: (() => void) | null = null;
+  afterEach(() => { uklid?.(); uklid = null; vi.restoreAllMocks(); });
+
+  const dialog = () => screen.getByRole('dialog');
+  const skupiny = () => screen.getAllByTestId('skupina-obalu');
+
+  it('velké okno: vzhled jako dřív — štítek skupiny je řádek nad obaly, pole je vysoké 80 px, bez značky zhuštění', () => {
+    const v = podstrcVysku(640); uklid = v.uklid;
+    render(<Okno />);
+    expect(dialog().getAttribute('data-kompaktni')).toBeNull();
+    expect(skupiny().every((s) => s.className.split(' ').includes('contents'))).toBe(true);
+    const stitek = screen.getByText('Lahve');
+    expect(stitek.className).toContain('basis-full');
+    expect(stitek.className).not.toContain('w-12');
+    expect(pole().className).toContain('h-20');
+    expect(pole().className).toContain('text-5xl');
+    expect(screen.getByRole('button', { name: 'Ubrat jeden kus' }).className).toContain('min-h-[80px]');
+  });
+
+  it('okno nižší než 400 px se zhustí: štítek skupiny stojí v řádku s obaly, nižší pole, nižší lišty', () => {
+    const v = podstrcVysku(340); uklid = v.uklid;
+    render(<Okno />);
+    expect(dialog().getAttribute('data-kompaktni')).toBe('ano');
+    // každý úsek je vlastní řádek (basis-full) a štítek je jeho součástí, ne samostatný řádek
+    expect(skupiny()).toHaveLength(2);
+    for (const s of skupiny()) {
+      expect(s.className).toContain('basis-full');
+      expect(s.className).toContain('flex');
+      expect(s.className).not.toContain('contents');
+    }
+    expect(within(skupiny()[0]).getByText('Lahve').className).toContain('w-12');
+    expect(within(skupiny()[0]).getAllByRole('radio').map((r) => r.textContent)).toEqual(['0,5 l', '0,33 l']);
+    expect(within(skupiny()[1]).getByText('Sudy').className).toContain('w-12');
+    expect(within(skupiny()[1]).getAllByRole('radio').map((r) => r.textContent)).toEqual(['50 l', '30 l']);
+    expect(pole().className).toContain('h-16');
+    expect(pole().className).toContain('text-4xl');
+    expect(screen.getByRole('button', { name: 'Ubrat jeden kus' }).className).toContain('min-h-[64px]');
+    expect(screen.getByRole('button', { name: 'Přidat jeden kus' }).className).toContain('min-h-[64px]');
+    // spodní tlačítka zůstávají aspoň 44 px (dotykový cíl)
+    expect(screen.getByRole('button', { name: /Hotovo/ }).className).toContain('min-h-[44px]');
+    expect(screen.getByRole('button', { name: /další obal/ }).className).toContain('min-h-[44px]');
+  });
+
+  it('hranice zhuštění: 399 px ano, 400 px ne', () => {
+    const v = podstrcVysku(399); uklid = v.uklid;
+    render(<Okno />);
+    expect(dialog().getAttribute('data-kompaktni')).toBe('ano');
+    v.zmen(400);
+    expect(dialog().getAttribute('data-kompaktni')).toBeNull();
+    v.zmen(399);
+    expect(dialog().getAttribute('data-kompaktni')).toBe('ano');
+  });
+
+  it('klávesnice vyjede a zmizí: okno se zhustí a zase vrátí, rozepsané číslo ani vybraný obal se neztratí', () => {
+    const v = podstrcVysku(640); uklid = v.uklid;
+    render(<Okno />);
+    fireEvent.click(screen.getByRole('radio', { name: '50 l' }));
+    napis('7');
+    v.zmen(330);
+    expect(dialog().getAttribute('data-kompaktni')).toBe('ano');
+    expect(pole().value).toBe('7');
+    expect(screen.getByRole('radio', { name: /^50 l/ }).getAttribute('aria-checked')).toBe('true');
+    v.zmen(640);
+    expect(dialog().getAttribute('data-kompaktni')).toBeNull();
+    expect(pole().value).toBe('7');
+    expect(screen.getByRole('radio', { name: /^50 l/ }).getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('význam pro čtečky se nemění: jedna skupina „Velikost obalu" se čtyřmi volbami v pořadí, v obou vzhledech', () => {
+    const v = podstrcVysku(640); uklid = v.uklid;
+    render(<Okno />);
+    const jmena = () => within(screen.getByRole('radiogroup', { name: 'Velikost obalu' })).getAllByRole('radio').map((r) => r.textContent);
+    expect(jmena()).toEqual(['0,5 l', '0,33 l', '50 l', '30 l']);
+    v.zmen(330);
+    expect(jmena()).toEqual(['0,5 l', '0,33 l', '50 l', '30 l']);
+    expect(screen.getAllByRole('radiogroup')).toHaveLength(1);
+  });
+
+  it('obaly bez skupiny (stáčení lahví, KEG) dostanou jeden úsek bez štítku, i zhuštěné', () => {
+    const v = podstrcVysku(340); uklid = v.uklid;
+    render(<KrokoveZadavani beer={beer} podtitul="Stáčení KEG" kroky={[{
+      stitek: 'Kolik sudů', otazka: 'Kolik sudů?', obaly: [{ id: 'k50', label: '50 l' }, { id: 'k30', label: '30 l' }],
+      jednotka: (o) => `sudů ${o.label}`, mnozstvi: () => 0, nastav: () => {}, rychle: () => [1, 2], dalsiText: '+ další sud',
+    }]} onZavrit={() => {}} />);
+    expect(skupiny()).toHaveLength(1);
+    expect(within(skupiny()[0]).getAllByRole('radio')).toHaveLength(2);
+    expect(within(skupiny()[0]).queryByText(/^(Lahve|Sudy)$/)).toBeNull();
+  });
+
+  describe('řada velikostí se po změně výšky odroluje do výhledu (lib: kamPosunoutObaly)', () => {
+    type Rozmery = { oblast: [number, number]; obaly: [number, number]; pole: [number, number]; posun: number };
+    /**
+     * Podstrčí rozměry jako v prohlížeči: oblast stojí, řada a pole se s rolováním hýbou (zadané rozměry platí
+     * pro posun, se kterým jsou zadané). Díky tomu se ukáže i to, že druhé zarovnání už nic nezmění.
+     */
+    function podstrcRozmery(pocatek: Rozmery) {
+      let zaklad = pocatek;
+      let posun = pocatek.posun;
+      const posunuto = ([a, b]: [number, number]): [number, number] => { const d = posun - zaklad.posun; return [a - d, b - d]; };
+      const obdelnik = ([nahore, dole]: [number, number]) => ({ top: nahore, bottom: dole, left: 0, right: 360, width: 360, height: dole - nahore, x: 0, y: nahore, toJSON: () => ({}) }) as DOMRect;
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        if (this.getAttribute('role') === 'radiogroup') return obdelnik(posunuto(zaklad.obaly));
+        if (this.tagName === 'INPUT' && this.getAttribute('inputmode') === 'numeric') return obdelnik(posunuto(zaklad.pole));
+        if (this.classList.contains('overflow-y-auto')) return obdelnik(zaklad.oblast);
+        return obdelnik([0, 0]);
+      });
+      Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => 544 });
+      Object.defineProperty(HTMLElement.prototype, 'scrollTop', { configurable: true, get: () => posun, set: (n: number) => { posun = n; } });
+      return {
+        posun: () => posun,
+        /** Obsah se přeskládal (klávesnice): nové rozměry platí pro nový posun. */
+        prekresli: (n: Rozmery) => { zaklad = n; posun = n.posun; },
+        uklid: () => { delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollHeight; delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollTop; },
+      };
+    }
+    const nastav = (vyska: number, r: Rozmery) => {
+      const v = podstrcVysku(vyska);
+      const m = podstrcRozmery(r);
+      uklid = () => { v.uklid(); m.uklid(); };
+      return { v, m };
+    };
+
+    it('změřený případ z telefonu (okno 340 px, řada odjela pod lištu): po otevření se posune tak, aby bylo celé pole těsně nad dolním okrajem', () => {
+      // oblast 64–263, řada na −28…112 (schovaná pod lištou), pole 124–204, odrolováno o 222 → cíl 169 (lib: 222 + (204 − 257))
+      const { m } = nastav(340, { oblast: [64, 263], obaly: [-28, 112], pole: [124, 204], posun: 222 });
+      render(<Okno />);
+      expect(m.posun()).toBe(169);
+    });
+
+    it('zarovnání je opakovaně bezpečné: po dalších změnách výšky na stejném místě se nic neposune', () => {
+      const { m, v } = nastav(340, { oblast: [64, 263], obaly: [-28, 112], pole: [124, 204], posun: 222 });
+      render(<Okno />);
+      expect(m.posun()).toBe(169);
+      v.zmen(340);
+      v.zmen(341);
+      expect(m.posun()).toBe(169);
+    });
+
+    it('když je všechno vidět, rolování se nezmění (nesmí skákat)', () => {
+      const { m, v } = nastav(640, { oblast: [64, 563], obaly: [194, 334], pole: [346, 426], posun: 0 });
+      render(<Okno />);
+      expect(m.posun()).toBe(0);
+      v.zmen(641);
+      expect(m.posun()).toBe(0);
+    });
+
+    it('klávesnice vyjede: řada, kterou prohlížeč odrolovat pod lištu, se po změně výšky vrátí těsně pod ni', () => {
+      const { m, v } = nastav(640, { oblast: [64, 563], obaly: [194, 334], pole: [346, 426], posun: 0 });
+      render(<Okno />);
+      expect(m.posun()).toBe(0);
+      // klávesnice: oblast se zmenší na 56–279 a prohlížeč odroloval o 114 → řada na −10…84 je pod lištou, pole 96–160
+      m.prekresli({ oblast: [56, 279], obaly: [-10, 84], pole: [96, 160], posun: 114 });
+      v.zmen(340);
+      // řada má stát na 56 + 6 = 62 → obsah o 72 px zpět: 114 − 72 = 42; pole pak skončí na 232 ≤ 279
+      expect(m.posun()).toBe(42);
+    });
+
+    it('po zaměření jiného obalu (klepnutí na velikost) se zarovná taky, ne jen při změně výšky', () => {
+      const { m } = nastav(340, { oblast: [56, 279], obaly: [62, 156], pole: [164, 228], posun: 0 });
+      render(<Okno />);
+      expect(m.posun()).toBe(0);
+      // obsah se mezitím odrolovat (třeba prstem) tak, že řada je pod lištou
+      m.prekresli({ oblast: [56, 279], obaly: [-40, 54], pole: [62, 126], posun: 102 });
+      fireEvent.click(screen.getByRole('radio', { name: '50 l' }));
+      expect(m.posun()).toBe(102 - 102); // řada na −40 má stát na 62 → o 102 zpět = 0
+    });
   });
 });

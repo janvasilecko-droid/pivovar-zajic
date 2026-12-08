@@ -14,10 +14,10 @@
 // vyhodilo uprostřed (hovor, uspání), rozepsané zůstane v zařízení
 // (lib/rozepsanyZapis.ts, 15. 10. 2026). Zavření NIC nezahazuje: rozepsané
 // jde do zápisu pod dlaždicemi, jako vždycky.
-import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CalendarDays, Check, Pencil, Plus, X } from 'lucide-react';
 import { Beer, beerBg, beerName, beerText } from '../lib/supabase';
-import { kusy } from '../lib/krokoveZadavani';
+import { jeKompaktni, kamPosunoutObaly, kusy, rozdelNaSkupiny } from '../lib/krokoveZadavani';
 import type { DnesPolozka } from '../lib/dnesUlozeno';
 import { useViditelnaOblast } from '../lib/useViditelnaOblast';
 import { DenZapisu } from './DenZapisu';
@@ -100,8 +100,34 @@ type Props = {
 
 const kratky = (stitek: string) => stitek.replace(/^\d+\s*·\s*/, '');
 
+/**
+ * Odroluje okno tak, aby byla vidět řada velikostí obalu i číselné pole (výpočet: kamPosunoutObaly).
+ * Bez toho prohlížeč při zaměření pole dá pole doprostřed a řada velikostí odjede pod barevnou lištu
+ * s pivem (majitel 8. 12. 2026). Volá se po zaměření pole a po každé změně výšky okna (klávesnice).
+ */
+function zarovnejObaly(rol: HTMLElement | null, obaly: HTMLElement | null, pole: HTMLElement | null) {
+  if (!rol || !obaly || !pole) return;
+  const oblast = rol.getBoundingClientRect();
+  const cil = kamPosunoutObaly({
+    oblastNahore: oblast.top,
+    oblastDole: oblast.bottom,
+    obalyNahore: obaly.getBoundingClientRect().top,
+    poleDole: pole.getBoundingClientRect().bottom,
+    posun: rol.scrollTop,
+    posunMax: rol.scrollHeight - rol.clientHeight,
+  });
+  if (cil !== null) rol.scrollTop = cil;
+}
+
 export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dnes, onUpravit, den = 'dnes', zmenaDne, hlavickaVpravo, skrytUlozene }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const oknoRef = useRef<HTMLDivElement>(null);
+  const rolRef = useRef<HTMLDivElement>(null);
+  const obalyRef = useRef<HTMLDivElement>(null);
+  // Výška, kterou okno opravdu má (celá obrazovka, nebo jen nad klávesnicí). Měří se přímo na okně,
+  // ať je jedno, jak klávesnici řeší prohlížeč — pod 400 px se okno zhustí (lib/krokoveZadavani.ts).
+  const [vyskaOkna, setVyskaOkna] = useState<number | null>(null);
+  const kompaktni = jeKompaktni(vyskaOkna);
   const vychozi = (i: number) => {
     const k = kroky[i];
     return k.vychozi ?? k.obaly.find((o) => k.mnozstvi(o.id) > 0)?.id ?? k.obaly[0]?.id ?? '';
@@ -134,12 +160,31 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [koncim]);
 
+  // Měření výšky okna. Hned při prvním vykreslení (před kreslením), ať se okno na malém telefonu
+  // nejdřív neukáže nezhuštěné. Starší prohlížeč bez ResizeObserver (a test) zůstane u plného vzhledu.
+  useLayoutEffect(() => {
+    const okno = oknoRef.current;
+    if (!okno || typeof ResizeObserver === 'undefined') return;
+    const zmer = () => setVyskaOkna(Math.round(okno.clientHeight));
+    zmer();
+    const sledovac = new ResizeObserver(zmer);
+    sledovac.observe(okno);
+    return () => sledovac.disconnect();
+  }, []);
+
   // Po každém přepnutí kroku nebo obalu zpátky do pole a vybrat text, ať se
-  // dá rovnou psát (Popořadě dělá totéž).
+  // dá rovnou psát (Popořadě dělá totéž). O posunu rozhoduje zarovnejObaly (ne prohlížeč, který by
+  // pole dal doprostřed a řadu velikostí schoval pod lištu s pivem).
   useEffect(() => {
-    inputRef.current?.focus();
+    inputRef.current?.focus({ preventScroll: true });
     inputRef.current?.select();
+    zarovnejObaly(rolRef.current, obalyRef.current, inputRef.current);
   }, [krok, vybrany]);
+
+  // Klávesnice (a každá jiná změna výšky okna) obsah přeskládá — řada velikostí se musí znovu dostat do výhledu.
+  useLayoutEffect(() => {
+    zarovnejObaly(rolRef.current, obalyRef.current, inputRef.current);
+  }, [vyskaOkna]);
 
   /** Počet obalu s ohledem na to, co je právě v poli. */
   const pocetObalu = (k: KrokDef, id: string) => (k === kr && id === vybrany ? rozepsano : k.mnozstvi(id));
@@ -262,6 +307,7 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
 
   return (
     <div
+      ref={oknoRef}
       className="fixed inset-0 z-50 bg-black/60 flex items-stretch sm:items-center justify-center sm:p-4"
       // S klávesnicí je okno jen tak vysoké jako viditelná část obrazovky — lišta
       // s „Další“ a „Hotovo“ pak sedí hned nad klávesnicí (30. 10. 2026).
@@ -272,10 +318,11 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
         role="dialog"
         aria-modal="true"
         aria-label={`${podtitul} — ${beerName(beer)}`}
+        data-kompaktni={kompaktni ? 'ano' : undefined}
         className="w-full max-w-xl bg-white dark:bg-neutral-800 flex flex-col sm:rounded overflow-hidden shadow-2xl max-h-full sm:max-h-[94vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-3 py-2.5 flex items-center justify-between gap-2 shrink-0" style={{ backgroundColor: beerBg(beer) }}>
+        <div className={`px-3 ${kompaktni ? 'py-1.5' : 'py-2.5'} flex items-center justify-between gap-2 shrink-0`} style={{ backgroundColor: beerBg(beer) }}>
           <div className={`min-w-0 ${hlavickaVpravo ? 'max-w-[45%]' : 'flex-1'} ${textTrida}`}>
             <div className="font-black text-lg leading-tight truncate">{beerName(beer)}</div>
             <div className="text-xs font-bold opacity-80 truncate">
@@ -288,7 +335,7 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
           </button>
         </div>
 
-        <div className="p-3 space-y-3 overflow-y-auto">
+        <div ref={rolRef} className={`${kompaktni ? 'p-2.5 space-y-2' : 'p-3 space-y-3'} overflow-y-auto`}>
           {kroky.length > 1 && (
             <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${kroky.length}, minmax(0, 1fr))` }}>
               {kroky.map((k, i) => (
@@ -313,35 +360,46 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
 
           <div className="text-2xl font-black text-neutral-900 dark:text-neutral-100" id="krok-otazka">{kr.otazka}</div>
 
-          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Velikost obalu">
-            {kr.obaly.map((o, i) => {
-              const n = pocetObalu(kr, o.id);
-              const vyb = o.id === vybrany;
-              const novaSkupina = o.skupina && o.skupina !== kr.obaly[i - 1]?.skupina;
-              return (
-                <Fragment key={o.id}>
-                {novaSkupina && <div className="basis-full text-udaj font-black uppercase tracking-wider text-neutral-500 mt-0.5">{o.skupina}</div>}
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={vyb}
-                  disabled={zakazany(o.id)}
-                  title={zakazany(o.id) ? 'Víc velikostí najednou nejde' : undefined}
-                  onClick={() => vyber(o.id)}
-                  className={`relative ${vyb ? 'btn-amber' : 'btn-ghost'} !px-3 min-w-[56px]`}
-                >
-                  {o.label}
-                  {n > 0 && (
-                    <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-emerald-700 text-white text-[11px] leading-5 font-black">{n}</span>
-                  )}
-                </button>
-                </Fragment>
-              );
-            })}
+          <div ref={obalyRef} className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Velikost obalu">
+            {rozdelNaSkupiny(kr.obaly).map((skupina, si) => (
+              // Úsek obalů se stejnou skupinou. Plný vzhled: úsek je jen seskupení bez vlastního boxu
+              // (display: contents), štítek je řádek nad obaly. Zhuštěný: štítek stojí v řádku s obaly,
+              // ať nebere další řádek (na malé výšce rozhodují desítky pixelů).
+              <div
+                key={`${si}-${skupina.nazev ?? ''}`}
+                data-testid="skupina-obalu"
+                className={kompaktni ? 'basis-full flex flex-wrap items-center gap-1.5' : 'contents'}
+              >
+                {skupina.nazev && (
+                  <div className={`text-udaj font-black uppercase tracking-wider text-neutral-500 ${kompaktni ? 'w-12 shrink-0' : 'basis-full mt-0.5'}`}>{skupina.nazev}</div>
+                )}
+                {skupina.obaly.map((o) => {
+                  const n = pocetObalu(kr, o.id);
+                  const vyb = o.id === vybrany;
+                  return (
+                    <button
+                      key={o.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={vyb}
+                      disabled={zakazany(o.id)}
+                      title={zakazany(o.id) ? 'Víc velikostí najednou nejde' : undefined}
+                      onClick={() => vyber(o.id)}
+                      className={`relative ${vyb ? 'btn-amber' : 'btn-ghost'} !px-3 min-w-[56px]`}
+                    >
+                      {o.label}
+                      {n > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-emerald-700 text-white text-[11px] leading-5 font-black">{n}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
           </div>
 
           <div className="flex items-stretch gap-2">
-            <button type="button" onClick={() => zmenPocet(-1)} disabled={rozepsano <= 0} className="btn-pocet !w-14 !text-3xl min-h-[80px] disabled:opacity-30" aria-label="Ubrat jeden kus">−</button>
+            <button type="button" onClick={() => zmenPocet(-1)} disabled={rozepsano <= 0} className={`btn-pocet !w-14 !text-3xl ${kompaktni ? 'min-h-[64px]' : 'min-h-[80px]'} disabled:opacity-30`} aria-label="Ubrat jeden kus">−</button>
             <div className="relative flex-1 min-w-0">
               <input
                 ref={inputRef}
@@ -363,7 +421,7 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
                   setZprava('');
                 }}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); potvrdit(hodnota); } }}
-                className="w-full h-20 pb-4 rounded border-[3px] border-amber-500 bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 text-5xl font-black text-center tabular-nums px-3 focus:outline-none focus:ring-4 focus:ring-amber-300/60"
+                className={`w-full ${kompaktni ? 'h-16 text-4xl' : 'h-20 text-5xl'} pb-4 rounded border-[3px] border-amber-500 bg-white dark:bg-neutral-900 text-neutral-950 dark:text-neutral-50 font-black text-center tabular-nums px-3 focus:outline-none focus:ring-4 focus:ring-amber-300/60`}
               />
               {obal && (
                 <span className="absolute inset-x-0 bottom-1 text-center text-xs font-black leading-tight text-neutral-500 pointer-events-none">
@@ -371,7 +429,7 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
                 </span>
               )}
             </div>
-            <button type="button" onClick={() => zmenPocet(1)} className="btn-pocet !w-14 !text-3xl min-h-[80px]" aria-label="Přidat jeden kus">+</button>
+            <button type="button" onClick={() => zmenPocet(1)} className={`btn-pocet !w-14 !text-3xl ${kompaktni ? 'min-h-[64px]' : 'min-h-[80px]'}`} aria-label="Přidat jeden kus">+</button>
           </div>
 
           {varovani && kr.bezMnozstvi && (
@@ -429,12 +487,12 @@ export function KrokoveZadavani({ beer, podtitul, kroky, onZavrit, onHotovo, dne
           </div>
           )}
         </div>
-        <div className="shrink-0 border-t border-neutral-200 dark:border-neutral-700 p-3 bg-white dark:bg-neutral-800" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))' }}>
+        <div className={`shrink-0 border-t border-neutral-200 dark:border-neutral-700 ${kompaktni ? 'px-3 pt-2' : 'p-3'} bg-white dark:bg-neutral-800`} style={{ paddingBottom: `max(${kompaktni ? '0.5rem' : '0.75rem'}, env(safe-area-inset-bottom, 0px))` }}>
           <div className="grid grid-cols-[1fr_1.4fr] gap-2">
-            <button type="button" onClick={dalsi} className="btn-secondary min-h-[52px]">
+            <button type="button" onClick={dalsi} className={`btn-secondary ${kompaktni ? 'min-h-[44px]' : 'min-h-[52px]'}`}>
               <Plus size={16} /> {kr.dalsiText}
             </button>
-            <button type="button" onClick={() => potvrdit(hodnota)} className="btn-emerald min-h-[52px]">
+            <button type="button" onClick={() => potvrdit(hodnota)} className={`btn-emerald ${kompaktni ? 'min-h-[44px]' : 'min-h-[52px]'}`}>
               {posledni ? (onHotovo ? 'Hotovo — uložit' : 'Hotovo') : `Dál → ${kratky(kroky[krok + 1].stitek).toLowerCase()}`}
             </button>
           </div>

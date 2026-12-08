@@ -158,6 +158,78 @@ export function rychleHodnoty(
   return nejcastejsiMnozstvi(rows, beerId, pkgId, zaloha, POCET_RYCHLYCH);
 }
 
+// ---------------------------------------------------------------------------
+// Okno na malé výšce (majitel 8. 12. 2026: „Když chci dát fasování na sklad, obchod, tak mi ta horní
+// lišta s názvem piva překrývá velikost obalu.")
+//
+// Příčina (změřená v prohlížeči, telefon 360 px s klávesnicí, viditelných ~340 px): okno je jen tak
+// vysoké jako viditelná část obrazovky, barevná lišta s pivem a spodní tlačítka z něj vezmou 141 px
+// a na obsah zbyde ~200 px. Prohlížeč pak při zaměření čísla obsah odroluje tak, aby bylo pole
+// uprostřed — řada velikostí (Lahve / Sudy) odjede nahoru pod lištu a velikost, kterou člověk právě
+// volí, není vidět. Fasování má nad řadou ještě řádek s datem a štítky skupin, proto to u něj
+// vyskočilo první. Dvě opatření: okno se na malé výšce zhustí a řada velikostí se po zaměření
+// čísla a po každé změně výšky (klávesnice) posune těsně pod lištu.
+
+/** Pod touhle výškou okna (px) se okno zhustí: nižší lišty a pole, štítky skupin obalů v řádku. */
+export const KOMPAKTNI_POD_PX = 400;
+
+/** Má se okno zhustit? Neznámá (ještě neměřená) výška = ne. */
+export function jeKompaktni(vyskaOkna: number | null | undefined): boolean {
+  return typeof vyskaOkna === 'number' && vyskaOkna > 0 && vyskaOkna < KOMPAKTNI_POD_PX;
+}
+
+/**
+ * Obaly po souvislých úsecích se stejnou skupinou (Fasování: „Lahve“, pak „Sudy“). Štítek patří
+ * úseku, který skupinu má; obaly bez skupiny jsou úsek bez štítku. Stejná skupina, kterou přeruší
+ * obal bez ní (nebo jiná skupina), vyrobí dva úseky — štítek se pak ukáže u obou.
+ */
+export function rozdelNaSkupiny<T extends { skupina?: string }>(obaly: T[]): { nazev: string | undefined; obaly: T[] }[] {
+  const out: { nazev: string | undefined; obaly: T[] }[] = [];
+  for (const o of obaly) {
+    const posledni = out[out.length - 1];
+    if (posledni && posledni.nazev === o.skupina) posledni.obaly.push(o);
+    else out.push({ nazev: o.skupina, obaly: [o] });
+  }
+  return out;
+}
+
+/** Kolik pixelů mezery nechat mezi okrajem rolovací oblasti a řadou velikostí. */
+const ODSTUP_PX = 6;
+
+/** Rozměry potřebné k rozhodnutí, kam odrolovat (vše v px, svislé souřadnice okna prohlížeče). */
+export type MeraRolovani = {
+  /** Horní a dolní okraj viditelné části rolovací oblasti okna. */
+  oblastNahore: number;
+  oblastDole: number;
+  /** Horní okraj řady velikostí obalu. */
+  obalyNahore: number;
+  /** Dolní okraj číselného pole. */
+  poleDole: number;
+  /** Dnešní posun oblasti a největší možný (scrollHeight − clientHeight). */
+  posun: number;
+  posunMax: number;
+};
+
+/**
+ * Kam odrolovat, aby byla vidět řada velikostí obalu i číselné pole; `null` = nechat tak.
+ *
+ * Řada se dá těsně pod horní okraj oblasti, pokud se pod ní vejde i celé pole. Nevejde-li se obojí,
+ * má přednost pole (v něm je navíc napsané, která velikost je zvolená: „ks 0,5 l") a řada se ukáže
+ * tak, kolik se jí vejde. Zbytek (řádek s datem, otázka) odjede nahoru — to nevadí, že se nevidí.
+ */
+export function kamPosunoutObaly(m: MeraRolovani): number | null {
+  const obalyUseknute = m.obalyNahore < m.oblastNahore;
+  const poleUseknute = m.poleDole > m.oblastDole;
+  if (!obalyUseknute && !poleUseknute) return null;
+  const mez = (n: number) => Math.min(Math.max(n, 0), Math.max(m.posunMax, 0));
+  const kObalum = mez(m.posun + (m.obalyNahore - (m.oblastNahore + ODSTUP_PX)));
+  const poleDolePoPosunu = m.poleDole - (kObalum - m.posun);
+  const cil = poleDolePoPosunu <= m.oblastDole
+    ? kObalum
+    : mez(m.posun + (m.poleDole - (m.oblastDole - ODSTUP_PX)));
+  return Math.abs(cil - m.posun) < 1 ? null : Math.round(cil);
+}
+
 /** Pořadí obalů v kroku „kolik lahví": litr, pak půltoraka, půllitr a 0,33 l. */
 export function poradiLahvi<T extends { volume_l: number | string | null }>(obaly: T[]): T[] {
   const poradi = [1, 1.5, 0.5, 0.33];
