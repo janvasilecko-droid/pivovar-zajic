@@ -2,7 +2,7 @@
  "format": "pivovar-zaloha-manifest",
  "v": 1,
  "sada": "hlavni",
- "datum": "2026-12-07T11:48:30.734Z",
+ "datum": "2026-12-08T13:27:56.862Z",
  "tabulky": {
   "beers": {
    "radku": 13,
@@ -34,7 +34,7 @@
   },
   "vycepy": {
    "radku": 5,
-   "sha256": "9d88cf78bcb2cd42198eb5900eb63e797c0d43e57675dd2cc8af475ac927bdde"
+   "sha256": "3f384a07352be9219530179f7810ddf23da271aef9c3bfec062ede9fdc23ef37"
   },
   "merch_items": {
    "radku": 0,
@@ -57,8 +57,8 @@
    "sha256": "bfd8ba632be56f2fffb486a0e5996aadb639c69bf006732d8c864073b0c1b757"
   },
   "calendar_events": {
-   "radku": 387,
-   "sha256": "996ce81d03dd4e16c459084a1ba4c9805fe9025e5dd13c77f76f97fa30242874"
+   "radku": 397,
+   "sha256": "b81558d05c550486f46a67e4725f6812858ac810ec8124ce4ab158a1889e8708"
   },
   "checklisty_hotovo": {
    "radku": 332,
@@ -113,8 +113,8 @@
    "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
   },
   "audit_log": {
-   "radku": 0,
-   "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
+   "radku": 1,
+   "sha256": "835d67a0dca7ec5da621c3a4c409ea26fef2ee486d9f7a07348a7083445eead3"
   },
   "migrace_aplikovane": {
    "radku": 78,
@@ -142,7 +142,7 @@
   },
   "cellar_tanks": {
    "radku": 11,
-   "sha256": "2dde08931b9de66bb6538d30faa28621249131224fd7a04388bd6e9279901f92"
+   "sha256": "c734a9b86ba902514d31080352fde96f757f899bef256ebeea6ec273660613bb"
   },
   "price_list": {
    "radku": 0,
@@ -157,16 +157,16 @@
    "sha256": "23641c707177763f4fb23bd60febd8cfa0ed4e315564fdf765bf777bd22f687d"
   },
   "bottling": {
-   "radku": 290,
-   "sha256": "1fa2296c202e915935a89f72ac1ca5fceb419a86c762a989b7b7a1d060d35cfa"
+   "radku": 296,
+   "sha256": "91dd8e497af21a348c2c3109c2a65215dad7dff85d92c927245f7ba590547b09"
   },
   "fasovani": {
-   "radku": 42,
-   "sha256": "f55e26f5b8de312d952d4e5614e9775ab552eaa6c51f40322910237db37c5e48"
+   "radku": 47,
+   "sha256": "32a57f1b3471f48daea1501c30b228334a0cdeb411f54981c5dcd6cab8765647"
   },
   "fasovani_private": {
-   "radku": 246,
-   "sha256": "cee1162013bf07599fdfd555bb304bb255822a2cdd9dddf0d97dd3014f012103"
+   "radku": 248,
+   "sha256": "952efb8c00e9e7b670320427d5214b2c3676fb303e0f09aebc4755037c77c97d"
   },
   "inventory": {
    "radku": 445,
@@ -201,8 +201,8 @@
    "sha256": "0edc1f49b3860c11e1dbf704476905d75f64cf647f07484a157646550837baa9"
   },
   "tydenni_inventura": {
-   "radku": 126,
-   "sha256": "e84c07130d288a4816c495996e5661629443f75e054591887cf2cff46b8931f1"
+   "radku": 130,
+   "sha256": "3e3df20e5e4698690b29ff7a489318a7dad6028a71d90709a7d50eb579882499"
   },
   "label_purchases": {
    "radku": 0,
@@ -234,7 +234,7 @@
   },
   "male_sudy": {
    "radku": 3,
-   "sha256": "844b158c8a2f2cb0561be9acc06e17a597dae80dc4f1f3ead0d6448c852788b9"
+   "sha256": "727334b0c8cd3547908105ea7b4ee3ddb159f185d91a5a07c351a91a8b213b64"
   },
   "mista_duplicity_ignorovano": {
    "radku": 0,
@@ -289,28 +289,28 @@
    "sha256": "d5b7cdfc0602f4d96779b2ed325e187bc30fdfaa428c9583a96954609d07b1d0"
   },
   "orders": {
-   "radku": 393,
-   "sha256": "ff5c1dce672ce40b08e8e6741c7da567c2c1dbe0777a19b71c04d62f6e3226d6"
+   "radku": 402,
+   "sha256": "4c06ee09589de22a351dbe5cc6b79a9e72259c2742715259c8d9ab24830dae7f"
   },
   "whatsapp_incoming": {
-   "radku": 541,
-   "sha256": "e15ead011dca2aad97d1368d9ed3cf3c379d1d9bf63a1f0dba5506179209eeed"
+   "radku": 545,
+   "sha256": "c2d3e06a0737ccf85fd92bfa7ce0e2bd5861df053d2471dfb96d995db8d54ff1"
   },
   "whatsapp_prijem_log": {
-   "radku": 445,
-   "sha256": "4d9844ffc9e9d67598c1bc35d8438ffd4547d4fd8220af14afa8162bdf127457"
+   "radku": 449,
+   "sha256": "1d32619839514a5e4bca0110fa9e9993023100bf2e709347f4fb9c0f4ac4c35a"
   },
   "order_items": {
-   "radku": 1123,
-   "sha256": "2ed0135b6c9fe4eca04f4b75cdaf8186f72a1c07b4d6179b9be72933f0846f58"
+   "radku": 1169,
+   "sha256": "c5d47c14ddbaa8fd7a140e199538b01bef2381c0bf78dd651292dd999a1c89d1"
   },
   "kegging": {
-   "radku": 468,
-   "sha256": "87cf8c505d8010f132b424e7c0bcf1b9d7e75c4f8d84cf8f9bc41991a2ea1a41"
+   "radku": 471,
+   "sha256": "2a1a91a8c54cffff5943999685c054a492e12006dd2e761f755486e90825d8fb"
   },
   "zavoz_deductions": {
-   "radku": 1120,
-   "sha256": "0005f33b7fbc2b4544272979ddaba3dc4216d2e7f6b9867ed8ba887d6fbbd34a"
+   "radku": 1123,
+   "sha256": "3eabd26d7f3193101e12455aa4c94366f9a42c8c6a391c424da85433ca5437e9"
   },
   "keg_returns": {
    "radku": 0,
@@ -318,7 +318,7 @@
   },
   "vycepy_rezervace": {
    "radku": 2,
-   "sha256": "4f714584dfddd5a9cf14cd8ce0e4329cdcde82e628b664bc0ff8384055afdd95"
+   "sha256": "e2ffca8015f0949524af087f968a36a2df45fa604d3bfe048a4c0cbba5e472ea"
   },
   "zavoz_ukoly_hotovo": {
    "radku": 0,
