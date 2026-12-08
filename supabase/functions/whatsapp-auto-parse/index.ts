@@ -4,6 +4,7 @@ import { normText, matchBeerId, matchPackageId, obalVyslovneVRadku, jeLitrPsanyJ
 import { nactiZvykLahve } from "../_shared/zvyk-lahve.ts";
 import { nactiNauceneOpravy, najdiOpravu, lahevZOprav, prikladyProAI } from "../_shared/naucene-opravy.ts";
 import { poradiPodlePrepisu } from "../_shared/prepis-fotky.ts";
+import { pivaZNadpisu } from "../_shared/nadpisy-piv.ts";
 import { hlaseniZaloznihoCteniFotky } from "../_shared/duvod-neprecteni.ts";
 import { normPlaceName, stripSenderName, resolvePlace, odberatelZHistorie, preferujExaktniOdberatele, wantsOwnOrder as textWantsOwnOrder } from "../_shared/place-match.ts";
 import { nactiHistorii } from "../_shared/historie-objednavek.ts";
@@ -929,7 +930,11 @@ Deno.serve(async (req: Request) => {
           ?? (parsedItems.some(jeOLahvich)
             ? await nactiZvykLahve(supabase, { placeId: parsedPlaceId, placeName: parsedPlaceName, kdy: message.created_at, packages })
             : null);
-        const itemsForStorage = parsedItems.map((item: any) => {
+        // 🍺 Nadpis piva nad řádky bez piva („Winter" a pod ním „3x 30l keg"; 8. 12. 2026 z toho
+        // vyšla 12° Světlá) — viz _shared/nadpisy-piv.ts. Jen u textu: u fotky jsou řádky z přepisu
+        // a zpráva má jiný tvar. Stejné pravidlo používá kontrola čtení v appce.
+        const pivaZNadpisuZpravy = message.media_url ? [] : pivaZNadpisu(parsedItems, message.message_text, beers as any[], aliasMap);
+        const itemsForStorage = parsedItems.map((item: any, poradiPolozky: number) => {
           // Řádek výsledného stavu, ke kterému AI přiložila text CITOVANÉ zprávy
           // (jen ho opakuje, nebo v něm odpověď něco změnila): platí pivo od AI,
           // ne jméno vyčtené z původní zprávy — ta může jmenovat víc piv
@@ -940,7 +945,10 @@ Deno.serve(async (req: Request) => {
           // 🧠 Naučená oprava pro tenhle řádek u tohohle odběratele (zaškrtnuté
           // „Naučit") — vyplněné je jen to, co uživatel tehdy opravil.
           const oprava = zCitace ? null : najdiOpravu(nauceneOpravy, mistoOprav, item.raw_line);
-          const beerId = oprava?.beer_id ?? matchBeerId(polozka, beers, aliasMap);
+          // Pořadí: výslovně naučená oprava → pivo z nadpisu nad řádkem → běžné párování. Řádek
+          // z citace nadpis nemá sám od sebe: v textu odpovědi není (radekJeZCitace to vyžaduje),
+          // takže mu pivaZNadpisu nic nepřiřadí.
+          const beerId = oprava?.beer_id ?? pivaZNadpisuZpravy[poradiPolozky] ?? matchBeerId(polozka, beers, aliasMap);
           // Obal: co v řádku stojí výslovně („15l", „0,33"), přebije i obal od AI
           // i naučenou opravu — kromě řádku z citace, kde ho odpověď mohla změnit
           // (stejně jako pivo).

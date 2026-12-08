@@ -586,3 +586,78 @@ describe('whatsapp-auto-parse: obal podle toho, co ve zprávě stojí', () => {
     expect(prectene('z3')).toEqual(['2× 10° Desítka / 15l']);
   });
 });
+
+describe('whatsapp-auto-parse: nadpis piva nad řádky bez piva (8. 12. 2026)', () => {
+  beforeEach(() => {
+    pripravBeh();
+    db.beers = [
+      { id: 'b10', name: '10° Desítka', degree: '10°', short_name: null },
+      { id: 'b12', name: '12° Světlá', degree: '12°', short_name: null },
+      { id: 'b12t', name: '12° Tmavá', degree: '12°', short_name: null },
+      { id: 'jan', name: 'Jantar', degree: null, short_name: null },
+      { id: 'win', name: 'winter', degree: '12', short_name: null },
+    ];
+    db.packages = [{ id: 'k30', label: '30l', volume_l: 30 }, { id: 'l1', label: '1l', volume_l: 1 }];
+    db.places = [];
+  });
+  afterEach(uklidPoBehu);
+
+  const ZPRAVA = 'Hospoda U Vymyšleného\nWinter\n3x 30l keg\n\nLežák 12°\n1x30l keg\n24x 1l PET';
+  const radekAI = (quantity: number, pivo: string | null, obal: string, raw_line: string): Radek =>
+    ({ quantity, degree: '12°', beer_name: pivo, package_label: obal, raw_line, place_name: 'Hospoda U Vymyšleného', date: null });
+  const prectene = (id: string) => (radek(id).parsed_items as Radek[]).map((p) => `${p.qty}× ${p.beer_name} / ${String(p.package_label).trim()}`);
+  const spustSAI = async (id: string, text: string, items: Radek[]) => {
+    db.whatsapp_incoming.push(zprava(id, { message_text: text }));
+    ctecka(() => ({ ms: 3_000, json: PRECTENO({ place_name: 'Hospoda U Vymyšleného', raw_text: text, items }) }));
+    await spust();
+  };
+
+  it('Winter nad řádkem „3x 30l keg" zůstane Winter, i když AI přidá stupeň 12°; „Ležák 12°" zůstane 12° Světlá', async () => {
+    await spustSAI('n1', ZPRAVA, [
+      radekAI(3, 'winter', 'KEG 30l', '3x 30l keg'),
+      radekAI(1, '12° Světlá', 'KEG 30l', '1x30l keg'),
+      radekAI(24, '12° Světlá', 'PET 1l', '24x 1l PET'),
+    ]);
+    expect(prectene('n1')).toEqual(['3× winter / 30l', '1× 12° Světlá / 30l', '24× 12° Světlá / 1l']);
+  });
+
+  it('nezáleží na tom, co k položce napsala AI — i s prázdným nebo špatným názvem piva platí nadpis', async () => {
+    await spustSAI('n2', ZPRAVA, [
+      radekAI(3, null, 'KEG 30l', '3x 30l keg'),
+      radekAI(1, 'Jantar', 'KEG 30l', '1x30l keg'),
+      radekAI(24, null, 'PET 1l', '24x 1l PET'),
+    ]);
+    expect(prectene('n2')).toEqual(['3× winter / 30l', '1× 12° Světlá / 30l', '24× 12° Světlá / 1l']);
+  });
+
+  it('odběratel, jehož jméno obsahuje jméno piva, nadpis není — řádek se čte jako dosud', async () => {
+    await spustSAI('n3', 'Hospoda Jantar\n3x 30l keg', [radekAI(3, '12° Světlá', 'KEG 30l', '3x 30l keg')]);
+    expect(prectene('n3')).toEqual(['3× 12° Světlá / 30l']);
+  });
+
+  it('řádek, který pivo jmenuje sám, platí víc než nadpis nad ním', async () => {
+    await spustSAI('n4', 'Winter\n3x 30l 12 tm', [radekAI(3, '12° Tmavá', 'KEG 30l', '3x 30l 12 tm')]);
+    expect(prectene('n4')).toEqual(['3× 12° Tmavá / 30l']);
+  });
+
+  it('naučená oprava (výslovně potvrzená) má přednost před nadpisem', async () => {
+    db.naucene_opravy = [{
+      id: 'op1', misto_klic: 'jmeno:hospoda u vymysleneho', place_id: null, place_name: 'Hospoda U Vymyšleného',
+      radek: '3x 30l keg', klic: '30l keg', beer_id: 'jan', package_id: null, created_at: '2026-12-01T10:00:00Z',
+    }];
+    await spustSAI('n6', ZPRAVA, [
+      radekAI(3, 'winter', 'KEG 30l', '3x 30l keg'),
+      radekAI(1, '12° Světlá', 'KEG 30l', '1x30l keg'),
+      radekAI(24, '12° Světlá', 'PET 1l', '24x 1l PET'),
+    ]);
+    // Klíč opravy je řádek bez počtu („30l keg"), takže platí i pro „1x30l keg" pod druhým nadpisem; třetí řádek je jiný zápis.
+    expect(prectene('n6')).toEqual(['3× Jantar / 30l', '1× Jantar / 30l', '24× 12° Světlá / 1l']);
+  });
+
+  it('u fotky se nadpis nehledá (řádky jsou z přepisu a zpráva má jiný tvar)', async () => {
+    db.whatsapp_incoming.push(fotka('n5', { message_text: 'Winter\n3x 30l keg' }));
+    ctecka(() => ({ ms: 3_000, json: PRECTENO({ place_name: 'Hospoda U Vymyšleného', raw_text: 'Winter\n3x 30l keg', items: [radekAI(3, null, 'KEG 30l', '3x 30l keg')] }) }));
+    await spust();
+    expect(prectene('n5')).toEqual(['3× 12° Světlá / 30l']);
+  });
+});
