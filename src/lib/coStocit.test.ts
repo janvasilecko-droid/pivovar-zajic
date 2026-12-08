@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { planProVyber, coZbyvaStocit, ulozeneObdobi, denDalsihoZavozu, chybiMimoVyber } from './coStocit';
-import type { DayPlan, PlanItem } from './keggingPlan';
+import { planProVyber, coZbyvaStocit, ulozeneObdobi, denDalsihoZavozu, chybiMimoVyber, vlastniSudyVPlanu } from './coStocit';
+import { computeKeggingPlan, type DayPlan, type PlanItem } from './keggingPlan';
 
 const polozka = (key: string, beer: string, ordered: number, missing: number): PlanItem => ({
   key, beer_id: key.split('__')[0], beer_name: beer, package_id: key.split('__')[1], package_label: 'KEG 50l', volume_l: 50,
@@ -109,5 +109,89 @@ describe('chybiMimoVyber — schodek, který denní pohled schovává', () => {
     ];
     expect(chybiMimoVyber(p2, 'po')).toBe(3);
     expect(chybiMimoVyber(p2, 'st')).toBe(2);
+  });
+});
+
+// 8. 12. 2026: „vedle sudů co je potřeba stočit ukaž kolik je potřeba stočit sudů DaD (do vlastních obalů) — ten
+// počet sudů potřebuju vidět, ať vím, jestli mám dostatek našich sudů." Čtvrtek z provozu (čísla vymyšlená podle něj).
+describe('vlastniSudyVPlanu — kolik sudů jde do vlastních sudů odběratelů', () => {
+  const piva = [{ id: 'b11', name: '11° Světlá' }, { id: 'b12', name: '12° Světlá' }];
+  const obaly = [
+    { id: 'p50', label: '50l', kind: 'keg', volume_l: 50 },
+    { id: 'p30', label: '30l', kind: 'keg', volume_l: 30 },
+    { id: 'p20', label: '20l', kind: 'keg', volume_l: 20 },
+  ];
+  const obj = (id: string, place_name: string, extra: any = {}) => ({
+    id, delivery_date: '2026-08-27', order_date: '2026-08-24', status: 'nova', place_name, ...extra,
+  });
+  const pol = (id: string, order_id: string, beer_id: string, package_id: string, quantity: number) => ({ id, order_id, beer_id, package_id, quantity });
+  const vypocet = (over: Partial<Parameters<typeof computeKeggingPlan>[0]> = {}) => computeKeggingPlan({
+    beers: piva, packages: obaly, weekKey: '2026-35', orders: [], orderItems: [], keggingRows: [],
+    currentStockMap: new Map([['b11__p50', 2]]), ...over,
+  });
+  const stav = {
+    orders: [obj('d', 'Duck and Dog'), obj('m', 'Malešice')],
+    orderItems: [
+      pol('d1', 'd', 'b11', 'p50', 3), pol('d2', 'd', 'b11', 'p30', 13), pol('d3', 'd', 'b11', 'p20', 4),
+      pol('m1', 'm', 'b12', 'p30', 4),
+    ],
+  };
+
+  it('čtvrtek: ve skladu 2×50, ale DaD 3×50 + 13×30 + 4×20 a Malešice 4×30 → 24 sudů, z toho 20 DaD, našich 4', () => {
+    const plans = vypocet(stav);
+    const ct = planProVyber(plans, 'ct', 'T');
+    expect(ct.totalMissing).toBe(24);
+    const v = vlastniSudyVPlanu(ct);
+    expect(v.ks).toBe(20);
+    expect(v.naseKs).toBe(4);
+    expect(v.odberatele).toEqual(['Duck and Dog']);
+    expect(v.polozky.map((x) => [x.package_id, x.doVlastnichSudu])).toEqual([['p30', 13], ['p20', 4], ['p50', 3]]);
+  });
+
+  it('celý týden sečte totéž; jiný den bez DaD nic neukáže', () => {
+    const plans = vypocet(stav);
+    const t = vlastniSudyVPlanu(planProVyber(plans, 'tyden', 'T'));
+    expect([t.ks, t.naseKs]).toEqual([20, 4]);
+    const po = vlastniSudyVPlanu(planProVyber(plans, 'po', 'T'));
+    expect(po).toEqual({ ks: 0, naseKs: 0, odberatele: [], polozky: [] });
+  });
+
+  it('když jsou jejich sudy stočené (Stočeno u položky), do „vlastních“ se nepočítají a odběratel zmizí ze seznamu', () => {
+    const plans = vypocet({
+      ...stav,
+      keggingRows: [
+        { entry_date: '2026-08-26', beer_id: 'b11', package_id: 'p30', quantity: 13, order_item_id: 'd2' },
+        { entry_date: '2026-08-26', beer_id: 'b11', package_id: 'p20', quantity: 4, order_item_id: 'd3' },
+      ],
+      currentStockMap: new Map([['b11__p50', 2], ['b11__p30', 13], ['b11__p20', 4]]),
+    });
+    const v = vlastniSudyVPlanu(planProVyber(plans, 'ct', 'T'));
+    expect(v.ks).toBe(3);                // zbývají jen 3×50
+    expect(v.polozky.map((x) => x.package_id)).toEqual(['p50']);
+    const hotovo = vlastniSudyVPlanu(vypocet({
+      ...stav,
+      orders: [obj('d', 'Duck and Dog', { is_delivered: true }), obj('m', 'Malešice')],
+    }).find((x) => x.day === 'ct')!);
+    expect(hotovo.ks).toBe(0);
+    expect(hotovo.odberatele).toEqual([]);
+  });
+
+  it('dva odběratelé s vlastními sudy na tomtéž pivu a sudu: kdo už má stočeno, ze seznamu zmizí', () => {
+    const plans = vypocet({
+      orders: [obj('d', 'Duck and Dog'), obj('f', 'Michal Fojtovice')],
+      orderItems: [pol('d1', 'd', 'b11', 'p50', 3), pol('f1', 'f', 'b11', 'p50', 2)],
+      keggingRows: [{ entry_date: '2026-08-26', beer_id: 'b11', package_id: 'p50', quantity: 3, order_item_id: 'd1' }],
+      currentStockMap: new Map([['b11__p50', 3]]),
+    });
+    const v = vlastniSudyVPlanu(planProVyber(plans, 'ct', 'T'));
+    expect(v.ks).toBe(2);
+    expect(v.odberatele).toEqual(['Michal Fojtovice']);
+  });
+
+  it('jen obyčejní odběratelé: nic „vlastního“ a všechny chybějící sudy jsou naše', () => {
+    const plans = vypocet({ orders: [obj('m', 'Malešice')], orderItems: [pol('m1', 'm', 'b12', 'p30', 4)] });
+    const v = vlastniSudyVPlanu(planProVyber(plans, 'ct', 'T'));
+    expect(v.ks).toBe(0);
+    expect(v.naseKs).toBe(4);
   });
 });

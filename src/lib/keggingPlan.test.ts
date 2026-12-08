@@ -1113,3 +1113,109 @@ describe('zavezený odběratel s vlastními sudy: stočení bez vazby na položk
     expect(stav('nova', '2026-08-24').zChladaku).toBe(4);
   });
 });
+
+// 8. 12. 2026: „Duck and Dog jde vždy do vlastních sudů … když budu mít ve skladě 2×50, stejně se musí stočit 3×50
+// 11° DaD" a „seznam už máš — Martin, DaD, důchodci, Michal Fojtovice — nepočítej je do nebo ze skladových zásob,
+// ale zvlášť". DaD je zpátky v seznamu vlastních sudů (od 20. 10. to byl normální zákazník s našimi sudy).
+describe('Duck and Dog — vždy do vlastních sudů (8. 12. 2026)', () => {
+  const PKGS = [...packages, { id: 'p20', label: '20l', kind: 'keg', volume_l: 20 }];
+  const obj = (id: string, place_name: string, extra: any = {}) => ({
+    id, delivery_date: '2026-08-26', order_date: '2026-08-24', status: 'nova', place_name, ...extra,
+  });
+  const pol = (id: string, order_id: string, package_id: string, quantity: number) => ({ id, order_id, beer_id: 'b-11', package_id, quantity });
+
+  it('případ majitele: ve skladu 2×50, DaD chce 3×50 → stočit pořád 3×50, sklad se nepoužije', () => {
+    const p = plan({
+      packages: PKGS,
+      orders: [obj('d', 'Duck and Dog')],
+      orderItems: [pol('i-d', 'd', 'p50', 3)],
+      currentStockMap: new Map([['b-11__p50', 2]]),
+    });
+    const it = day(p, 'st').items[0];
+    expect(it.ordered).toBe(3);
+    expect(it.missing).toBe(3);
+    expect(it.doVlastnichSudu).toBe(3);
+    expect(it.zChladaku).toBe(0);
+  });
+
+  it('obyčejný odběratel na stejném dni sklad čerpá, DaD ne — i když je skladem víc než obojí dohromady', () => {
+    const p = plan({
+      packages: PKGS,
+      orders: [obj('d', 'Duck and Dog'), obj('h', 'Hospoda')],
+      orderItems: [pol('i-d', 'd', 'p50', 3), pol('i-h', 'h', 'p50', 2)],
+      currentStockMap: new Map([['b-11__p50', 20]]),
+    });
+    const it = day(p, 'st').items[0];
+    expect(it.zChladaku).toBe(2);        // jen Hospoda
+    expect(it.missing).toBe(3);          // DaD
+    expect(it.doVlastnichSudu).toBe(3);
+  });
+
+  it('„Duck & Dog“ a „DUCK AND DOG“ je týž odběratel', () => {
+    for (const jmeno of ['Duck & Dog', 'DUCK AND DOG', 'duck  and  dog']) {
+      const p = plan({
+        packages: PKGS,
+        orders: [obj('d', jmeno)],
+        orderItems: [pol('i-d', 'd', 'p50', 3)],
+        currentStockMap: new Map([['b-11__p50', 9]]),
+      });
+      expect(day(p, 'st').items[0].missing, jmeno).toBe(3);
+    }
+  });
+
+  it('naplněné sudy DaD (Stočeno u položky) pokryjí DaD, ale ne ostatní objednávky', () => {
+    // Sklad 10 = 6 sudů pivovaru + 4 naplněné sudy DaD.
+    const p = plan({
+      packages: PKGS,
+      orders: [obj('d', 'Duck and Dog'), obj('h', 'Hospoda')],
+      orderItems: [pol('i-d', 'd', 'p50', 4), pol('i-h', 'h', 'p50', 8)],
+      keggingRows: [{ entry_date: '2026-08-25', beer_id: 'b-11', package_id: 'p50', quantity: 4, order_item_id: 'i-d' }],
+      currentStockMap: new Map([['b-11__p50', 10]]),
+    });
+    const it = day(p, 'st').items[0];
+    expect(it.doVlastnichSudu).toBe(0);
+    expect(it.zChladaku).toBe(6);        // ne 8 — 4 sudy patří DaD
+    expect(it.missing).toBe(2);          // Hospodě chybí 2
+  });
+
+  it('všechny velikosti sudů, i 20 l a 30 l; lahve DaD se plánují jako každé jiné', () => {
+    const p = plan({
+      packages: PKGS,
+      orders: [obj('d', 'Duck and Dog')],
+      orderItems: [pol('i-1', 'd', 'p50', 3), pol('i-2', 'd', 'p30', 13), pol('i-3', 'd', 'p20', 4)],
+      currentStockMap: new Map([['b-11__p50', 5], ['b-11__p30', 20], ['b-11__p20', 9]]),
+    });
+    const items = day(p, 'st').items;
+    expect(items.map((x) => [x.package_id, x.missing, x.doVlastnichSudu])).toEqual([
+      ['p30', 13, 13], ['p20', 4, 4], ['p50', 3, 3],
+    ]);
+  });
+
+  it('ruční odškrtnutí „Mám všech X“ kryje i jejich sudy; „z toho vlastní“ nepřečnívá přes „chybí“', () => {
+    const vstup = {
+      packages: PKGS,
+      orders: [obj('d', 'Duck and Dog')],
+      orderItems: [pol('i-d', 'd', 'p50', 3)],
+      currentStockMap: new Map([['b-11__p50', 2]]),
+    };
+    const castecne = plan({ ...vstup, checkRows: [{ week_key: WEEK, day: 'st', beer_id: 'b-11', package_id: 'p50', qty: 2 }] });
+    const it = day(castecne, 'st').items[0];
+    expect(it.missing).toBe(1);
+    expect(it.doVlastnichSudu).toBe(1);
+    const vse = plan({ ...vstup, checkRows: [{ week_key: WEEK, day: 'st', beer_id: 'b-11', package_id: 'p50', qty: 3 }] });
+    expect(day(vse, 'st').items[0].missing).toBe(0);
+    expect(day(vse, 'st').items[0].doVlastnichSudu).toBe(0);
+  });
+
+  it('zavezená objednávka DaD je hotová a „vlastní“ nevykazuje nic', () => {
+    const p = plan({
+      packages: PKGS,
+      orders: [obj('d', 'Duck and Dog', { is_delivered: true })],
+      orderItems: [pol('i-d', 'd', 'p50', 3)],
+      currentStockMap: new Map([['b-11__p50', 0]]),
+    });
+    const it = day(p, 'st').items[0];
+    expect(it.missing).toBe(0);
+    expect(it.doVlastnichSudu).toBe(0);
+  });
+});

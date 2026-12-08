@@ -21,7 +21,7 @@ import { dayKeyFromISO, BEZ_TERMINU, type DayPlan } from '../lib/keggingPlan';
 import { usePlanStaceni } from '../lib/usePlanStaceni';
 import StaraDataPruh from './StaraDataPruh';
 import PredemObjednaneUpozorneni from './PredemObjednaneUpozorneni';
-import { planProVyber, ulozeneObdobi, denDalsihoZavozu, chybiMimoVyber as spoctiChybiMimoVyber } from '../lib/coStocit';
+import { planProVyber, ulozeneObdobi, denDalsihoZavozu, vlastniSudyVPlanu, chybiMimoVyber as spoctiChybiMimoVyber } from '../lib/coStocit';
 import { predemObjednane, radkyUpozorneni } from '../lib/predemObjednane';
 import { DAYS } from '../lib/shared';
 import { uloz } from '../lib/uloziste';
@@ -168,16 +168,16 @@ export default function CoStocitOkno({ setPage, sudy, lahve }: {
     .reduce((s, it) => s + Math.max(0, Math.min(it.checked, it.ordered) - it.autoDone), 0);
   const chybiVeVyberu = planSudy.totalMissing + planLahve.totalMissing;
   const chybiMimoVyber = spoctiChybiMimoVyber(planySudy, obdobi) + spoctiChybiMimoVyber(planyLahve, obdobi);
-  // 🛢️ Do vlastních sudů odběratelů (Duck and Dog, Michal Fojtovice, Martin
-  // u malých — lib/vlastniSudy.ts) — sklad to nepokryje, ukáže se zvlášť
-  // (6. 10. 2026: „počítej zvlášť, mimo zásoby skladu").
-  const doVlastnichSudu = planSudy.items
-    .filter((it) => (it.doVlastnichSudu ?? 0) > 0)
-    .map((it) => {
-      const kdo = [...new Set(it.orders.filter((o) => o.doVlastnichSudu && !o.delivered).map((o) => o.place_name))];
-      const pivo = pivoPodleId.get(it.beer_id);
-      return `${it.doVlastnichSudu}× ${kratkyObal(it.package_label)} ${pivo ? beerName(pivo) : it.beer_name} (${kdo.join(', ')})`;
-    });
+  // 🛢️ Do vlastních sudů odběratelů (Duck and Dog, Michal Fojtovice, Martin u malých — lib/vlastniSudy.ts):
+  // sklad je nepokryje, počítají se zvlášť. Majitel 8. 12. 2026: „vedle sudů co je potřeba stočit ukaž kolik
+  // je potřeba stočit sudů DaD … ať vím, jestli mám dostatek našich sudů" (6. 10.: „počítej zvlášť, mimo
+  // zásoby skladu"). Počítá se z vybraného období, stejně jako číslo v hlavičce.
+  const vlastni = vlastniSudyVPlanu(planSudy);
+  const doVlastnichSudu = vlastni.polozky.map((it) => {
+    const kdo = [...new Set(it.orders.filter((o) => o.doVlastnichSudu && !o.delivered).map((o) => o.place_name))];
+    const pivo = pivoPodleId.get(it.beer_id);
+    return `${it.doVlastnichSudu}× ${kratkyObal(it.package_label)} ${pivo ? beerName(pivo) : it.beer_name} (${kdo.join(', ')})`;
+  });
   const bezTerminu = (planySudy.find((p) => p.day === BEZ_TERMINU)?.totalMissing ?? 0)
     + (planyLahve.find((p) => p.day === BEZ_TERMINU)?.totalMissing ?? 0);
 
@@ -215,10 +215,10 @@ export default function CoStocitOkno({ setPage, sudy, lahve }: {
       <button
         type="button"
         onClick={prepniSbaleni}
-        className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left bg-neutral-50/60"
+        className="w-full flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3.5 py-2.5 text-left bg-neutral-50/60"
         aria-expanded={!sbaleno}
       >
-        <span className="font-display font-black text-neutral-950 flex items-center gap-2 min-w-0">
+        <span className="font-display font-black text-neutral-950 flex items-center gap-2 min-w-0 flex-1">
           <IkonaSud className="shrink-0" />
           <span className="truncate">Co stočit {nazevObdobi}</span>
         </span>
@@ -247,6 +247,17 @@ export default function CoStocitOkno({ setPage, sudy, lahve }: {
           ) : null)}
           {sbaleno ? <ChevronRight size={16} /> : <ChevronDown size={16} />}
         </span>
+        {/* Hned pod počtem sudů vidět, kolik z nich je do vlastních sudů odběratelů (DaD…) — z toho je znát,
+            kolik našich sudů je potřeba (8. 12. 2026). Vlastní řádek přes celou šířku: číslo se na telefonu
+            nesmí useknout spolu s nadpisem. */}
+        {data && vlastni.ks > 0 && (
+          <span
+            data-testid="costocit-vlastni-hlavicka"
+            className="basis-full order-last truncate text-udaj font-black text-sky-950 bg-sky-50 border border-sky-300 rounded px-1.5 py-0.5"
+          >
+            z toho vlastní sudy odběratelů: {vlastni.ks} ({vlastni.odberatele.join(', ')})
+          </span>
+        )}
       </button>
 
       {predemRadky.length > 0 && <PredemObjednaneUpozorneni radky={predemRadky} onRozumim={rozumimPredem} />}
@@ -359,11 +370,14 @@ export default function CoStocitOkno({ setPage, sudy, lahve }: {
           {/* ⚠️ Schodek, který na vybraný den nevidíš. Bez tohohle řádku
               tvrdil denní pohled „vše stočeno", zatímco Sklad ukazoval
               mínus — a chybějící sud se našel až u závozu. */}
-          {data && doVlastnichSudu.length > 0 && (
-            <p className="text-udaj font-bold text-sky-950 bg-sky-50 border border-sky-300 rounded px-2 py-1.5">
-              <IkonaSud size={12} className="inline mr-1" />
-              Z toho do vlastních sudů odběratelů (sklad je nepokryje): {doVlastnichSudu.join(' · ')}
-            </p>
+          {data && vlastni.ks > 0 && (
+            <div data-testid="costocit-vlastni" className="text-udaj font-bold text-sky-950 bg-sky-50 border border-sky-300 rounded px-2 py-1.5 space-y-0.5">
+              <p className="font-black">
+                <IkonaSud size={12} className="inline mr-1" />
+                Sudů celkem {planSudy.totalMissing}: vlastní sudy odběratelů {vlastni.ks} (sklad je nepokryje), naše {vlastni.naseKs}
+              </p>
+              <p>{doVlastnichSudu.join(' · ')}</p>
+            </div>
           )}
 
           {data && chybiMimoVyber > 0 && (

@@ -101,13 +101,30 @@
   odmítl / nevešla se do limitu") — začni jí, nehádat. `analyze-reviews` v appce nikdo nevolá (kandidát na smazání — rozhodne majitel).
 - Repozitář je veřejný: jména lidí, obsah zpráv a tabulek sem nepsat (ani do testů a PR).
 
-## Sudy odběratele (Duck and Dog)
-- Majitel 27. a 29. 11. 2026: sudy DaD nejsou obaly pivovaru — do počtu sudů se nepočítají (Malé sudy, Statistika
-  malých sudů, Stáčení KEG → Přehled), objem piva ano. Ve skladu a v plánu stáčení je DaD normální zákazník
-  (rozhodnutí 20. 10. 2026: „DaD neřeš, udělej z něj normálního zákazníka“) — to se tím nemění.
+## Sudy odběratele (vlastní sudy: Duck and Dog, Michal Fojtovice, Martin u malých, Egon podle poznámky)
+- **Majitel 8. 12. 2026 — zrušilo rozhodnutí z 20. 10. „DaD neřeš, normální zákazník s našimi sudy":** „Duck and Dog jde
+  vždy do vlastních sudů, nepočítej ho do skladových zásob, jen odečet piva z tanku", „když budu mít ve skladě 2×50,
+  stejně se musí stočit 3×50 11° DaD", „vedle sudů co je potřeba stočit ukaž kolik je potřeba stočit sudů DaD, ať vím,
+  jestli mám dostatek našich sudů" a „seznam už máš — Martin, DaD, důchodci, Michal Fojtovice — nepočítej je do nebo
+  ze skladových zásob, ale zvlášť". DaD je proto zpátky v `vlastniSudyOdberatele` (`src/lib/vlastniSudy.ts`, všechny
+  sudy) a platí pro něj totéž co pro Michala Fojtovice: plán stáčení (`keggingPlan.ts`) jeho objednávku sklad nepokryje
+  a jeho naplněné sudy nepočítá ostatním. Plocha → „Co stočit" ukazuje jeho kusy zvlášť (`vlastniSudyVPlanu` v
+  `coStocit.ts`): pod nadpisem okna „z toho vlastní sudy odběratelů: N (jména)" a v rozbalení „Sudů celkem X: vlastní
+  sudy odběratelů N, naše M". Stáčení se k jeho položce připojuje otázkou „Do jejich sudů?" při zápisu (jeden řádek
+  na položku, `order_item_id`; už zapsané řádky nabídne tlačítko „Přiřadit do jejich sudů"). Od 20. 10. do 8. 12. byl
+  DaD normální zákazník a jeho sudy nesla jen značka — ta zvláštní cesta („mimo naše obaly", `otevreneMimoNaseObaly`)
+  se smazala, nahradila ji jediná.
+- Egon (od důchodců) v seznamu podle jména **není**: jeho objednávky nesou poznámku „do vlastního sudu" a podle ní se
+  berou stejně. Podle jména ho dávat jen se souhlasem majitele — starší objednávky (červenec–září) tu poznámku nemají
+  a změnila by se jim statistika malých sudů.
+- Skladová kniha: naplněné sudy odběratele jsou jako každé stáčení (+) a odvoz (−); mezi stočením a odvozem leží ve
+  Skladu, ale plán je ostatním objednávkám nepočítá (majitel 7. 10. 2026: „stáčení brát na sklad, ale nebrat ze skladu
+  piva na tyhle objednávky"). Z knihy se nevylučují — přepsalo by to uzavřené měsíce.
+- Majitel 27. a 29. 11. 2026: sudy odběratele nejsou obaly pivovaru — do počtu sudů se nepočítají (Malé sudy, Statistika
+  malých sudů, Stáčení KEG → Přehled), objem piva ano. Platí dál (`maVlastniObaly`).
 - U stáčení to nese **značka na konci poznámky řádku** „do sudů odběratele (Jméno)“ (`src/lib/sudyOdberatele.ts`).
   Appka se na ni ptá při zápisu, u řezání a v úpravě záznamu je zaškrtávátko. Sklad, inventura, odečet manka ani
-  plán se podle značky neřídí; začátek poznámky („Řez: …“, „Doplněno z inventury …“) čtou jiná pravidla, proto
+  plán se podle značky neřídí (plán řídí vazba řádku na položku objednávky); začátek poznámky („Řez: …“, „Doplněno z inventury …“) čtou jiná pravidla, proto
   je značka vždy na konci. Starší řádky se samy neoznačují — označí je majitel (pravidlo „Data neopravuj“).
 - Statistika → Malé sudy: Objednáno je bez odběratelů s vlastními sudy (podle jména, `maVlastniObaly`), Stočeno bez řádků
   se značkou — neoznačené stáčení do jejich sudů je tedy ve stočeném. Majitel 3. 12. 2026: „Jaktože je stočeno víc než

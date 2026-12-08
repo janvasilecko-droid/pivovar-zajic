@@ -583,7 +583,9 @@ export function computeKeggingPlan(input: KeggingPlanInput): DayPlan[] {
         checked,
         missing: Math.max(0, b.ordered - done) + deficit,
         dluh: deficit,
-        doVlastnichSudu: Math.max(0, b.vlastniOrdered - b.vlastniCovered),
+        // Kolik z `missing` jde do vlastních sudů odběratelů. Ručně odškrtnuté „Mám všech X“ kryje i je
+        // (součet nesmí přečnívat přes `missing` — Co stočit z něj ukazuje „z toho vlastní").
+        doVlastnichSudu: Math.min(Math.max(0, b.vlastniOrdered - b.vlastniCovered), Math.max(0, b.ordered - done)),
         orders: b.orders,
       };
     });

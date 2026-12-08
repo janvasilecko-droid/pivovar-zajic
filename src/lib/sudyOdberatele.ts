@@ -96,7 +96,7 @@ export function bezZnackySuduOdberatele(note: string | null | undefined): string
   return zbyle.join('').replace(/^[\s;|·]+|[\s;|·]+$/g, '') || null;
 }
 
-/** Jméno k porovnání: malými, bez háčků, „&“ = „and“ (stejně jako lib/vlastniSudy.ts jeMimoNaseObaly). */
+/** Jméno k porovnání: malými, bez háčků, „&“ = „and“ (stejně jako lib/vlastniSudy.ts jeDuckAndDog). */
 export const klicOdberatele = (s: string | null | undefined) =>
   (s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/\s+/g, ' ').trim();
 

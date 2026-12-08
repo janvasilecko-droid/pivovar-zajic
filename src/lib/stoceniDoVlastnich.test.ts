@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  navrhniPripojeniZapsaneho, otevreneMimoNaseObaly, otevrenePolozkyVlastnich, priradDoVlastnich, priradMimoNaseObaly,
+  navrhniPripojeniZapsaneho, otevrenePolozkyVlastnich, priradDoVlastnich,
   rozdelRadkyDoSuduOdberatele, rozdelRadkyNaVlastni,
 } from './stoceniDoVlastnich';
 
@@ -136,14 +136,14 @@ describe('stáčení do vlastních sudů — poznámka objednávky', () => {
   });
 });
 
-// 29. 11. 2026: majitel chce sudy Duck and Dog nepočítat ani v Přehledu stočení — při stáčení se označí.
-// DaD je ve skladu a plánu normální zákazník, takže se řádek k jeho položce NEPŘIPOJUJE; rozhoduje značka.
-describe('sudy odběratele mimo naše obaly (Duck and Dog) při zápisu stáčení', () => {
+// 8. 12. 2026: Duck and Dog je zpět mezi odběrateli s vlastními sudy („jde vždy do vlastních sudů, nepočítej ho do
+// skladových zásob“). Stáčení se k jeho položce připojuje jako u ostatních (jeden řádek na položku) a řádek nese
+// značku „do sudů odběratele (Duck and Dog)“ — přehled stočení jeho kusy nepočítá mezi sudy pivovaru, litry ano.
+describe('Duck and Dog při zápisu stáčení — vlastní sudy s vazbou na položku', () => {
   const sudy = [
     { id: 'k50', kind: 'keg', volume_l: 50 },
     { id: 'k30', kind: 'keg', volume_l: 30 },
     { id: 'k20', kind: 'keg', volume_l: 20 },
-    { id: 'k15', kind: 'keg', volume_l: 15 },
     { id: 'l05', kind: 'bottle', volume_l: 0.5 },
   ];
   const dad = { id: 'd1', place_name: 'Duck and Dog', status: 'nova', is_delivered: false, order_date: '2026-11-27', delivery_date: '2026-12-02' };
@@ -153,235 +153,74 @@ describe('sudy odběratele mimo naše obaly (Duck and Dog) při zápisu stáčen
     { id: 'p3', order_id: 'd1', beer_id: 'b11', package_id: 'k20', quantity: 4 },
     { id: 'p4', order_id: 'd1', beer_id: 'b11', package_id: 'l05', quantity: 40 },
   ];
-  const otevrene = (stoceni: Parameters<typeof otevreneMimoNaseObaly>[0]['stoceni'] = [], objednavkyNavic: typeof dad[] = [], polozkyNavic: typeof polozkyDad = []) =>
-    otevreneMimoNaseObaly({ objednavky: [dad, ...objednavkyNavic], polozky: [...polozkyDad, ...polozkyNavic], obaly: sudy, stoceni });
+  const otevrene = (over: Partial<Parameters<typeof otevrenePolozkyVlastnich>[0]> = {}) =>
+    otevrenePolozkyVlastnich({ objednavky: [dad], polozky: polozkyDad, obaly: sudy, stoceni: [], ...over });
 
-  it('nabídne otevřené sudy DaD (lahve ne) s plným počtem, dokud nic není označené', () => {
+  it('nabídne všechny otevřené sudy DaD (lahve ne), i 50 l a 20 l', () => {
     expect(otevrene()).toEqual([
-      { beerId: 'b11', pkgId: 'k20', zbyva: 4, odberatel: 'Duck and Dog', datum: '2026-12-02' },
-      { beerId: 'b11', pkgId: 'k30', zbyva: 13, odberatel: 'Duck and Dog', datum: '2026-12-02' },
-      { beerId: 'b11', pkgId: 'k50', zbyva: 3, odberatel: 'Duck and Dog', datum: '2026-12-02' },
+      { polozkaId: 'p1', beerId: 'b11', pkgId: 'k50', kusu: 3, odberatel: 'Duck and Dog', datum: '2026-12-02' },
+      { polozkaId: 'p2', beerId: 'b11', pkgId: 'k30', kusu: 13, odberatel: 'Duck and Dog', datum: '2026-12-02' },
+      { polozkaId: 'p3', beerId: 'b11', pkgId: 'k20', kusu: 4, odberatel: 'Duck and Dog', datum: '2026-12-02' },
     ]);
   });
 
-  it('běžný odběratel, storno, zavezená a vyřízená objednávka se nenabízí', () => {
-    const jine = [
-      { id: 'r1', place_name: 'Restaurace U Zajíce', status: 'nova', is_delivered: false, order_date: '2026-11-27', delivery_date: '2026-12-02' },
-      { id: 'd2', place_name: 'Duck and Dog', status: 'storno', is_delivered: false, order_date: '2026-11-27', delivery_date: '2026-12-02' },
-      { id: 'd3', place_name: 'Duck and Dog', status: 'nova', is_delivered: true, order_date: '2026-11-16', delivery_date: '2026-11-18' },
-      { id: 'd4', place_name: 'Duck and Dog', status: 'vyrizeno_zavoz', is_delivered: false, order_date: '2026-11-16', delivery_date: '2026-11-18' },
-    ];
-    const o = otevreneMimoNaseObaly({
-      objednavky: jine,
-      polozky: jine.map((x, i) => ({ id: `x${i}`, order_id: x.id, beer_id: 'b11', package_id: 'k30', quantity: 5 })),
-      obaly: sudy, stoceni: [],
+  it('zapsané „Duck & Dog“ a „DUCK AND DOG“ je týž odběratel', () => {
+    for (const jmeno of ['Duck & Dog', 'DUCK AND DOG']) {
+      expect(otevrene({ objednavky: [{ ...dad, place_name: jmeno }] }).map((x) => x.polozkaId), jmeno).toEqual(['p1', 'p2', 'p3']);
+    }
+  });
+
+  it('zavezená, stornovaná a vyřízená objednávka se nenabízí; položka, která už má řádek stáčení, také ne', () => {
+    expect(otevrene({ objednavky: [{ ...dad, is_delivered: true }] })).toEqual([]);
+    expect(otevrene({ objednavky: [{ ...dad, status: 'storno' }] })).toEqual([]);
+    expect(otevrene({ objednavky: [{ ...dad, status: 'vyrizeno_zavoz' }] })).toEqual([]);
+    expect(otevrene({ stoceni: [{ order_item_id: 'p2' }] }).map((x) => x.polozkaId)).toEqual(['p1', 'p3']);
+  });
+
+  it('objednávka, která ještě čeká (předem objednaná na pozdější týden), se nenabízí ani nenavrhuje', () => {
+    const ceka = (o: { id: string }) => o.id === 'd1';
+    expect(otevrene({ ceka })).toEqual([]);
+    expect(navrhniPripojeniZapsaneho({
+      objednavky: [dad], polozky: polozkyDad, obaly: sudy, odData: '2026-11-30', ceka,
+      stoceni: [{ id: 'r1', beer_id: 'b11', package_id: 'k50', quantity: 2, entry_date: '2026-12-01', order_item_id: null }],
+    })).toEqual([]);
+    // Jiná objednávka téhož odběratele, která nečeká, se nabízí dál.
+    const druha = { ...dad, id: 'd2' };
+    const polozkyDruha = [{ id: 'q1', order_id: 'd2', beer_id: 'b11', package_id: 'k50', quantity: 1 }];
+    expect(otevrene({ objednavky: [dad, druha], polozky: [...polozkyDad, ...polozkyDruha], ceka }).map((x) => x.polozkaId)).toEqual(['q1']);
+  });
+
+  it('řádek 16× 30 l: 13 kusů jde k položce DaD, zbytek zůstává našim sudům', () => {
+    const prirazeni = priradDoVlastnich([{ beerId: 'b11', pkgId: 'k30', pocet: 16 }], otevrene());
+    expect(prirazeni).toEqual([{ radek: 0, polozkaId: 'p2', odberatel: 'Duck and Dog', kusu: 13 }]);
+    const radky = rozdelRadkyDoSuduOdberatele([{ beerId: 'b11', pkgId: 'k30', qty: '16' }], prirazeni);
+    expect(radky).toEqual([
+      { beerId: 'b11', pkgId: 'k30', qty: '13', orderItemId: 'p2', sudyOdberatele: 'Duck and Dog' },
+      { beerId: 'b11', pkgId: 'k30', qty: '3', orderItemId: null, sudyOdberatele: null },
+    ]);
+  });
+
+  it('méně kusů, než DaD chce: celý řádek jde k jeho položce; číselné množství zůstává číslem', () => {
+    const prirazeni = priradDoVlastnich([{ beerId: 'b11', pkgId: 'k50', pocet: 2 }], otevrene());
+    expect(rozdelRadkyDoSuduOdberatele([{ qty: 2 }], prirazeni)).toEqual([{ qty: 2, orderItemId: 'p1', sudyOdberatele: 'Duck and Dog' }]);
+  });
+
+  it('bez přiřazení se řádek nemění a nese jen prázdný cíl', () => {
+    expect(rozdelRadkyDoSuduOdberatele([{ qty: '7', x: 1 }], [])).toEqual([{ qty: '7', x: 1, orderItemId: null, sudyOdberatele: null }]);
+  });
+
+  it('stejné rozdělení jako dosavadní „jen vazby“, jen s jménem odběratele navíc', () => {
+    const prirazeni = priradDoVlastnich([{ beerId: 'b11', pkgId: 'k30', pocet: 20 }, { beerId: 'b11', pkgId: 'k20', pocet: 4 }], otevrene());
+    const radky = [{ qty: '20' }, { qty: '4' }];
+    const stare = rozdelRadkyNaVlastni(radky, prirazeni);
+    expect(rozdelRadkyDoSuduOdberatele(radky, prirazeni).map(({ sudyOdberatele, ...zbytek }) => zbytek)).toEqual(stare);
+  });
+
+  it('už zapsané, neoznačené stáčení 2× 50 l se nabídne k připojení k položce DaD (návrh, ne automat)', () => {
+    const navrh = navrhniPripojeniZapsaneho({
+      objednavky: [dad], polozky: polozkyDad, obaly: sudy, odData: '2026-11-30',
+      stoceni: [{ id: 'r1', beer_id: 'b11', package_id: 'k50', quantity: 2, entry_date: '2026-12-01', order_item_id: null }],
     });
-    expect(o).toEqual([]);
-  });
-
-  it('odběratel s vlastními sudy (vazba na položku) sem nepatří — toho vede otevrenePolozkyVlastnich', () => {
-    const o = otevreneMimoNaseObaly({
-      objednavky: [{ id: 'f1', place_name: 'Michal Fojtovice', status: 'nova', is_delivered: false, order_date: '2026-11-27', delivery_date: '2026-12-02' }],
-      polozky: [{ id: 'fx', order_id: 'f1', beer_id: 'b11', package_id: 'k30', quantity: 2 }],
-      obaly: sudy, stoceni: [],
-    });
-    expect(o).toEqual([]);
-  });
-
-  it('objednávka DaD s poznámkou „do jejich sudu“ jde starou cestou (vazbou), ne touhle', () => {
-    const sPoznamkou = { ...dad, note: 'Duck and Dog na středu; do jejich sudů' };
-    expect(otevreneMimoNaseObaly({ objednavky: [sPoznamkou], polozky: polozkyDad, obaly: sudy, stoceni: [] })).toEqual([]);
-    expect(otevrenePolozkyVlastnich({ objednavky: [sPoznamkou], polozky: polozkyDad, obaly: sudy, stoceni: [] }).map((x) => x.polozkaId).sort())
-      .toEqual(['p1', 'p2', 'p3']);
-  });
-
-  it('označené řádky od dne objednání počet snižují; plně označená položka se už nenabízí', () => {
-    const o = otevrene([
-      { beer_id: 'b11', package_id: 'k30', quantity: 10, entry_date: '2026-11-30', note: 'do sudů odběratele (Duck and Dog)' },
-      { beer_id: 'b11', package_id: 'k50', quantity: 3, entry_date: '2026-12-01', note: 'Řez: A 50 % + B 50 %; do sudů odběratele (Duck and Dog)' },
-    ]);
-    expect(o).toEqual([
-      { beerId: 'b11', pkgId: 'k20', zbyva: 4, odberatel: 'Duck and Dog', datum: '2026-12-02' },
-      { beerId: 'b11', pkgId: 'k30', zbyva: 3, odberatel: 'Duck and Dog', datum: '2026-12-02' },
-    ]);
-  });
-
-  it('nekryje: neoznačený řádek, řádek před dnem objednání, jiné pivo či obal, řádek s vazbou a značka jiného odběratele', () => {
-    const o = otevrene([
-      { beer_id: 'b11', package_id: 'k30', quantity: 13, entry_date: '2026-11-30', note: null },
-      { beer_id: 'b11', package_id: 'k30', quantity: 13, entry_date: '2026-11-26', note: 'do sudů odběratele (Duck and Dog)' },
-      { beer_id: 'b12', package_id: 'k30', quantity: 13, entry_date: '2026-11-30', note: 'do sudů odběratele (Duck and Dog)' },
-      { beer_id: 'b11', package_id: 'k15', quantity: 13, entry_date: '2026-11-30', note: 'do sudů odběratele (Duck and Dog)' },
-      { beer_id: 'b11', package_id: 'k30', quantity: 13, entry_date: '2026-11-30', note: 'do sudů odběratele (Duck and Dog)', order_item_id: 'jina' },
-      { beer_id: 'b11', package_id: 'k30', quantity: 13, entry_date: '2026-11-30', note: 'do sudů odběratele (Hospoda U Lípy)' },
-      { beer_id: 'b11', package_id: 'k30', quantity: -2, entry_date: '2026-11-30', note: 'do sudů odběratele (Duck and Dog)' },
-    ]);
-    expect(o.find((x) => x.pkgId === 'k30')?.zbyva).toBe(13);
-  });
-
-  it('ruční značka beze jména kryje taky; den objednání se počítá', () => {
-    const o = otevrene([{ beer_id: 'b11', package_id: 'k20', quantity: 4, entry_date: '2026-11-27', note: 'do sudů odběratele' }]);
-    expect(o.map((x) => x.pkgId)).toEqual(['k30', 'k50']);
-  });
-
-  it('dvě otevřené objednávky téhož piva a sudu se sečtou; počítá se od té dřívější', () => {
-    const druha = { id: 'd9', place_name: 'Duck and dog', status: 'nova', is_delivered: false, order_date: '2026-11-25', delivery_date: '2026-11-30' };
-    const o = otevrene(
-      [{ beer_id: 'b11', package_id: 'k30', quantity: 6, entry_date: '2026-11-26', note: 'do sudů odběratele (Duck and Dog)' }],
-      [druha],
-      [{ id: 'p9', order_id: 'd9', beer_id: 'b11', package_id: 'k30', quantity: 5 }],
-    );
-    // 13 + 5 objednáno, 6 označeno po 25. 11. → zbývá 12; řadí se podle dřívějšího závozu.
-    expect(o.find((x) => x.pkgId === 'k30')).toEqual({ beerId: 'b11', pkgId: 'k30', zbyva: 12, odberatel: 'Duck and Dog', datum: '2026-11-30' });
-    expect(o[0].pkgId).toBe('k30');
-  });
-
-  it('objednávka bez jakéhokoli data se nekryje ničím — appka se radši zeptá', () => {
-    const bezData = { id: 'd1', place_name: 'Duck and Dog', status: 'nova', is_delivered: false, order_date: '', delivery_date: '' };
-    const o = otevreneMimoNaseObaly({
-      objednavky: [bezData], polozky: polozkyDad, obaly: sudy,
-      stoceni: [{ beer_id: 'b11', package_id: 'k30', quantity: 13, entry_date: '2026-11-30', note: 'do sudů odběratele (Duck and Dog)' }],
-    });
-    expect(o.find((x) => x.pkgId === 'k30')?.zbyva).toBe(13);
-  });
-
-  it('položka s nulovým nebo záporným počtem se nenabízí a ostatním nic neubere', () => {
-    const o = otevreneMimoNaseObaly({
-      objednavky: [dad], polozky: [{ id: 'p0', order_id: 'd1', beer_id: 'b11', package_id: 'k30', quantity: 0 }], obaly: sudy, stoceni: [],
-    });
-    expect(o).toEqual([]);
-    // Překlep se záporným počtem nesmí zmenšit to, co je objednáno doopravdy (13 kusů).
-    const sChybou = otevrene([], [], [{ id: 'pz', order_id: 'd1', beer_id: 'b11', package_id: 'k30', quantity: -2 }]);
-    expect(sChybou.find((x) => x.pkgId === 'k30')?.zbyva).toBe(13);
-  });
-
-  it('předem objednaná na pozdější týden se nenabízí, dokud nepřijde její týden', () => {
-    const vstup = { objednavky: [dad], polozky: polozkyDad, obaly: sudy, stoceni: [] };
-    expect(otevreneMimoNaseObaly({ ...vstup, ceka: () => true })).toEqual([]);
-    expect(otevreneMimoNaseObaly({ ...vstup, ceka: () => false })).toHaveLength(3);
-    // Rozhoduje se po objednávkách: čekající se vynechá, druhá téhož odběratele zůstává.
-    const druha = { id: 'd9', place_name: 'Duck and Dog', status: 'nova', is_delivered: false, order_date: '2026-11-27', delivery_date: '2026-12-16' };
-    const o = otevreneMimoNaseObaly({
-      objednavky: [dad, druha], polozky: [...polozkyDad, { id: 'p9', order_id: 'd9', beer_id: 'b11', package_id: 'k30', quantity: 5 }], obaly: sudy, stoceni: [],
-      ceka: (x) => x.id === 'd9',
-    });
-    expect(o.find((x) => x.pkgId === 'k30')).toEqual({ beerId: 'b11', pkgId: 'k30', zbyva: 13, odberatel: 'Duck and Dog', datum: '2026-12-02' });
-  });
-
-  it('jedna z objednávek nemá žádné datum: nekryje se nic, ani podle té druhé', () => {
-    const bezData = { id: 'd7', place_name: 'Duck and Dog', status: 'nova', is_delivered: false, order_date: '', delivery_date: '' };
-    const o = otevrene(
-      [{ beer_id: 'b11', package_id: 'k30', quantity: 13, entry_date: '2026-11-30', note: 'do sudů odběratele (Duck and Dog)' }],
-      [bezData],
-      [{ id: 'p7', order_id: 'd7', beer_id: 'b11', package_id: 'k30', quantity: 2 }],
-    );
-    // 13 + 2 objednáno; označených 13 se nezapočte, protože u jedné objednávky není od kdy počítat.
-    expect(o.find((x) => x.pkgId === 'k30')?.zbyva).toBe(15);
-  });
-
-  it('víc označených kusů, než je objednáno, nedá záporný zbytek', () => {
-    const o = otevrene([{ beer_id: 'b11', package_id: 'k30', quantity: 20, entry_date: '2026-11-30', note: 'do sudů odběratele' }]);
-    expect(o.map((x) => x.pkgId)).toEqual(['k20', 'k50']);
-  });
-
-  it('„Duck & Dog“ a „Duck and Dog“ je jeden odběratel — objednávky se sečtou a značka kryje obě', () => {
-    const sAmpersandem = { id: 'd8', place_name: 'Duck & Dog', status: 'nova', is_delivered: false, order_date: '2026-11-27', delivery_date: '2026-12-02' };
-    const o = otevrene(
-      [{ beer_id: 'b11', package_id: 'k30', quantity: 15, entry_date: '2026-11-30', note: 'do sudů odběratele (Duck & Dog)' }],
-      [sAmpersandem],
-      [{ id: 'p8', order_id: 'd8', beer_id: 'b11', package_id: 'k30', quantity: 4 }],
-    );
-    expect(o.filter((x) => x.pkgId === 'k30')).toEqual([{ beerId: 'b11', pkgId: 'k30', zbyva: 2, odberatel: 'Duck and Dog', datum: '2026-12-02' }]);
-  });
-
-  it('dva různí odběratelé mimo obaly: jeden označený řádek beze jména nekryje oba dva', () => {
-    const o = otevreneMimoNaseObaly({
-      jeMimo: () => true,
-      objednavky: [
-        { id: 'a', place_name: 'Hospoda A', status: 'nova', is_delivered: false, order_date: '2026-11-27', delivery_date: '2026-12-01' },
-        { id: 'b', place_name: 'Hospoda B', status: 'nova', is_delivered: false, order_date: '2026-11-27', delivery_date: '2026-12-02' },
-      ],
-      polozky: [
-        { id: 'pa', order_id: 'a', beer_id: 'b11', package_id: 'k30', quantity: 5 },
-        { id: 'pb', order_id: 'b', beer_id: 'b11', package_id: 'k30', quantity: 5 },
-      ],
-      obaly: sudy,
-      stoceni: [
-        { beer_id: 'b11', package_id: 'k30', quantity: 6, entry_date: '2026-11-30', note: 'do sudů odběratele' },
-        { beer_id: 'b11', package_id: 'k30', quantity: 2, entry_date: '2026-11-30', note: 'do sudů odběratele (Hospoda B)' },
-      ],
-    });
-    // Řádek beze jména (6 ks): 5 pokryje dřívější Hospodu A, zbylý 1 Hospodu B; ta má navíc svoje 2 se jménem.
-    expect(o).toEqual([{ beerId: 'b11', pkgId: 'k30', zbyva: 2, odberatel: 'Hospoda B', datum: '2026-12-02' }]);
-  });
-
-  it('přiřadí kusy zapisovaných řádků: nejvýš kolik zbývá, zbytek zůstává našim sudům', () => {
-    const radky = [
-      { beerId: 'b11', pkgId: 'k30', pocet: 16 },
-      { beerId: 'b12', pkgId: 'k50', pocet: 18 },
-      { beerId: 'b11', pkgId: 'k30', pocet: 15 },
-      { beerId: 'b11', pkgId: 'k50', pocet: 2 },
-    ];
-    expect(priradMimoNaseObaly(radky, otevrene())).toEqual([
-      { radek: 0, odberatel: 'Duck and Dog', kusu: 13 },
-      { radek: 3, odberatel: 'Duck and Dog', kusu: 2 },
-    ]);
-  });
-
-  it('dva odběratelé chtějí totéž pivo a sud: řádek se mezi ně rozdělí, žádný kus dvakrát', () => {
-    const dva = [
-      { beerId: 'b11', pkgId: 'k30', zbyva: 6, odberatel: 'Hospoda A', datum: '2026-12-01' },
-      { beerId: 'b11', pkgId: 'k30', zbyva: 6, odberatel: 'Hospoda B', datum: '2026-12-02' },
-    ];
-    expect(priradMimoNaseObaly([{ beerId: 'b11', pkgId: 'k30', pocet: 10 }], dva)).toEqual([
-      { radek: 0, odberatel: 'Hospoda A', kusu: 6 },
-      { radek: 0, odberatel: 'Hospoda B', kusu: 4 },
-    ]);
-  });
-
-  it('kusy, které už šly k odběrateli s vlastními sudy, znovu nenabídne', () => {
-    const radky = [{ beerId: 'b11', pkgId: 'k30', pocet: 10 }];
-    expect(priradMimoNaseObaly(radky, otevrene(), [4])).toEqual([{ radek: 0, odberatel: 'Duck and Dog', kusu: 6 }]);
-    expect(priradMimoNaseObaly(radky, otevrene(), [10])).toEqual([]);
-    expect(priradMimoNaseObaly(radky, [])).toEqual([]);
-  });
-
-  it('rozdělí řádky: vazba na položku, sudy DaD a zbytek do sudů pivovaru', () => {
-    const radky = [
-      { beerId: 'b11', pkgId: 'k30', qty: '20', tankId: 't4' },
-      { beerId: 'b12', pkgId: 'k50', qty: '6', tankId: '' },
-      { beerId: 'b11', pkgId: 'k20', qty: '4', tankId: 't4' },
-    ];
-    const vysledek = rozdelRadkyDoSuduOdberatele(
-      radky,
-      [{ radek: 0, polozkaId: 'f1', odberatel: 'Michal Fojtovice', kusu: 2 }],
-      [{ radek: 0, odberatel: 'Duck and Dog', kusu: 13 }, { radek: 2, odberatel: 'Duck and Dog', kusu: 4 }],
-    );
-    expect(vysledek).toEqual([
-      { beerId: 'b11', pkgId: 'k30', qty: '2', tankId: 't4', orderItemId: 'f1', sudyOdberatele: 'Michal Fojtovice' },
-      { beerId: 'b11', pkgId: 'k30', qty: '13', tankId: 't4', orderItemId: null, sudyOdberatele: 'Duck and Dog' },
-      { beerId: 'b11', pkgId: 'k30', qty: '5', tankId: 't4', orderItemId: null, sudyOdberatele: null },
-      { beerId: 'b12', pkgId: 'k50', qty: '6', tankId: '', orderItemId: null, sudyOdberatele: null },
-      // Celý řádek do sudů odběratele: žádný nulový zbytek navíc.
-      { beerId: 'b11', pkgId: 'k20', qty: '4', tankId: 't4', orderItemId: null, sudyOdberatele: 'Duck and Dog' },
-    ]);
-    // Součet kusů se rozdělením nezmění.
-    expect(vysledek.reduce((s, r) => s + Number(r.qty), 0)).toBe(30);
-  });
-
-  it('číselné množství zůstává číslem a bez přiřazení se řádek nemění', () => {
-    expect(rozdelRadkyDoSuduOdberatele([{ qty: 7 }], [], [{ radek: 0, odberatel: 'Duck and Dog', kusu: 3 }])).toEqual([
-      { qty: 3, orderItemId: null, sudyOdberatele: 'Duck and Dog' },
-      { qty: 4, orderItemId: null, sudyOdberatele: null },
-    ]);
-    expect(rozdelRadkyDoSuduOdberatele([{ qty: '7' }], [], [])).toEqual([{ qty: '7', orderItemId: null, sudyOdberatele: null }]);
-    // Řádek bez kusů a bez přiřazení zůstává (stejně jako ve starém rozkladu) — o tom, co se zapíše, rozhoduje volající.
-    expect(rozdelRadkyDoSuduOdberatele([{ qty: '0' }], [], [])).toEqual([{ qty: '0', orderItemId: null, sudyOdberatele: null }]);
-  });
-
-  it('starý rozklad (jen vazby) dává stejné řádky jako nový bez sudů DaD', () => {
-    const radky = [{ beerId: 'b12', pkgId: 'k30', qty: '10', tankId: 't1' }];
-    const vazby = [{ radek: 0, polozkaId: 'i2', odberatel: 'Michal fojtovice', kusu: 3 }];
-    expect(rozdelRadkyDoSuduOdberatele(radky, vazby, []).map(({ sudyOdberatele: _s, ...r }) => r)).toEqual(rozdelRadkyNaVlastni(radky, vazby));
+    expect(navrh).toEqual([{ radekId: 'r1', polozkaId: 'p1', odberatel: 'Duck and Dog', beerId: 'b11', pkgId: 'k50', kusu: 2 }]);
   });
 });

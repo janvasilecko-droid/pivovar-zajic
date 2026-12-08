@@ -11,6 +11,13 @@
 // Seznam je v kódu schválně: jsou to tři odběratelé a pravidlo platí hned
 // po nasazení, bez úpravy databáze.
 //
+// Duck and Dog (DaD) v seznamu byl od 6. 10.; 20. 10. 2026 z něj majitel udělal normálního
+// zákazníka („když to dělá takový bordel“) a 8. 12. 2026 ho vrátil: „Duck and Dog jde vždy do
+// vlastních sudů, nepočítej ho do skladových zásob … když budu mít ve skladě 2×50, stejně se musí
+// stočit 3×50 11° DaD“ a „seznam už máš — Martin, DaD, důchodci, Michal Fojtovice — nepočítej je
+// do nebo ze skladových zásob, ale zvlášť“. Egon (od důchodců) v seznamu podle jména není: pozná se
+// podle poznámky objednávky „do vlastního sudu“ (tu dostávají i jeho objednávky ze zpráv).
+//
 // Druhé pravidlo — podle TEXTU objednávky (14. 10. 2026, Egon: „v objednávce
 // je napsáno do jejich sudu, v tom případě logicky nemusíš psát, že není
 // malý sud — to se děje u některých zákazníků, že si donesou vlastní sud,
@@ -86,9 +93,8 @@ export function poznamkaSVlastnimSudem(poznamka: string | null | undefined, zpra
  */
 export function vlastniSudyOdberatele(placeName: string | null | undefined, poznamka?: string | null): VlastniSudy | null {
   const n = norm(placeName);
-  // Duck and Dog už NENÍ v seznamu (20. 10. 2026: „DaD neřeš, udělej z něj normálního zákazníka
-  // s našimi sudy, když to dělá takový bordel"). Jejich objednávka se plánuje a odečítá jako
-  // každá jiná; do jejich sudů se pozná jen podle poznámky „do jejich sudu".
+  // Duck and Dog: všechny jejich sudy jsou jejich (8. 12. 2026, viz hlavička souboru).
+  if (jeDuckAndDog(placeName)) return 'vse';
   // „Michal fojtovice" (tak je v objednávkách) i „vojtovice" (tak se to vyslovuje).
   if (n.includes('fojtovic') || n.includes('vojtovic')) return 'vse';
   // Přesně „Martin" — ne „Martinice" ani jiný odběratel, co Martina má v názvu.
@@ -97,31 +103,22 @@ export function vlastniSudyOdberatele(placeName: string | null | undefined, pozn
 }
 
 /**
- * Odběratelé, jejichž sudy NEJSOU obaly pivovaru: pivovar jim jen plní pivo do jejich sudů, takže se
- * jejich kusy nepočítají jako naše obaly (nebere se z prázdných malých sudů, nepočítají se do počtu sudů
- * ve statistice), ale OBJEM piva se počítá normálně. Jména jsou bez diakritiky, malými písmeny.
- *
- * Majitel 27. 11. 2026: „DaD nepočítat do malých sudů, má svoje sudy, ani do počtu stočených sudů, myšleno
- * jako počet obalů, jen se počítá objem, ale ne obaly.“ Je to ÚZKÉ pravidlo: DaD zůstává normálním zákazníkem
- * ve skladu a v plánu stáčení (rozhodnutí 20. 10. 2026) — jeho pivo se z tanku bere, jeho sudy ne.
+ * „Duck and Dog“ — i „Duck & Dog“ a „duck  and dog“; jen celá slova („Duck and Dogs“ a podobné ne).
  */
-const MAJI_VLASTNI_OBALY = ['duck and dog'];
-
-/** Patří odběratel do seznamu těch, jejichž sudy nejsou obaly pivovaru (zatím Duck and Dog)? */
-export function jeMimoNaseObaly(placeName: string | null | undefined): boolean {
-  // „Duck & Dog“ = „Duck and Dog“; jen celá slova („Duck and Dogs“ a podobné ne).
+function jeDuckAndDog(placeName: string | null | undefined): boolean {
   const n = ` ${norm(placeName).replace(/&/g, ' and ').replace(/\s+/g, ' ').trim()} `;
-  return MAJI_VLASTNI_OBALY.some((j) => n.includes(` ${j} `));
+  return n.includes(' duck and dog ');
 }
 
 /**
- * Nebere odběratel naše obaly? Platí pro odběratele se SEZNAMU vlastních sudů (Michal Fojtovice, Martin u malých),
- * pro objednávku s poznámkou „do jejich sudu“ i pro ty, jejichž sudy nejsou naše obaly (Duck and Dog).
- * Používá se tam, kde se počítají OBALY — hlídání malých sudů (prázdné sudy pivovaru) —
- * ne tam, kde se počítá sklad nebo plán stáčení (ty řídí `vlastniSudyOdberatele`).
+ * Nebere odběratel naše obaly? Platí pro odběratele se SEZNAMEM vlastních sudů (Duck and Dog, Michal Fojtovice,
+ * Martin u malých) i pro objednávku s poznámkou „do jejich sudu“.
+ * Používá se tam, kde se počítají OBALY — hlídání malých sudů (prázdné sudy pivovaru) a počty sudů ve statistice
+ * (majitel 27. 11. 2026: „DaD nepočítat do malých sudů, má svoje sudy, ani do počtu stočených sudů … jen se počítá
+ * objem, ale ne obaly“). Objem piva se počítá vždycky.
  */
 export function maVlastniObaly(placeName: string | null | undefined, poznamka?: string | null): boolean {
-  return !!vlastniSudyOdberatele(placeName, poznamka) || jeMimoNaseObaly(placeName);
+  return !!vlastniSudyOdberatele(placeName, poznamka);
 }
 
 /** Stáčí se tahle položka do sudu odběratele (ne do sudu pivovaru)? */
