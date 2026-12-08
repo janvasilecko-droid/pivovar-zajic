@@ -65,3 +65,25 @@ export function coZbyvaStocit(plan: DayPlan): PlanItem[] {
     .filter((it) => it.missing > 0)
     .sort((a, z) => z.missing - a.missing || a.beer_name.localeCompare(z.beer_name, 'cs') || z.volume_l - a.volume_l);
 }
+
+/**
+ * Sudy, které se stáčejí do VLASTNÍCH sudů odběratelů (Duck and Dog, Michal Fojtovice, Martin u malých —
+ * lib/vlastniSudy.ts): sklad je nekryje, v plánu jdou zvlášť. Majitel 8. 12. 2026: „vedle sudů co je potřeba
+ * stočit ukaž kolik je potřeba stočit sudů DaD (do vlastních obalů) — ten počet sudů potřebuju vidět, ať vím,
+ * jestli mám dostatek našich sudů."
+ *
+ * `ks` = kolik z chybějících sudů vybraného plánu jde do jejich sudů, `naseKs` = kolik zbývá do našich
+ * (`ks + naseKs` = `totalMissing`), `odberatele` = jména těch, jejichž objednávka ještě čeká, `polozky` = řádky
+ * plánu s takovými sudy (každý nese `doVlastnichSudu`).
+ */
+export function vlastniSudyVPlanu(plan: DayPlan): { ks: number; naseKs: number; odberatele: string[]; polozky: PlanItem[] } {
+  const polozky = plan.items.filter((it) => (it.doVlastnichSudu ?? 0) > 0);
+  const ks = polozky.reduce((s, it) => s + (it.doVlastnichSudu ?? 0), 0);
+  const odberatele: string[] = [];
+  for (const it of polozky) {
+    for (const o of it.orders) {
+      if (o.doVlastnichSudu && !o.delivered && !odberatele.includes(o.place_name)) odberatele.push(o.place_name);
+    }
+  }
+  return { ks, naseKs: Math.max(0, plan.totalMissing - ks), odberatele, polozky };
+}

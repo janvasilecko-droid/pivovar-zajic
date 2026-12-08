@@ -1,7 +1,8 @@
-// Stáčení KEG: sudy odběratele (Duck and Dog) — majitel 27. a 29. 11. 2026: „DaD nepočítat … ani do počtu
+// Stáčení KEG: sudy odběratele (Duck and Dog…) — majitel 27. a 29. 11. 2026: „DaD nepočítat … ani do počtu
 // stočených sudů, myšleno jako počet obalů, jen se počítá objem“ a že to chce i v Přehledu stočení
-// (při stáčení se to označí). Při zápisu se appka zeptá, řádek dostane značku a přehledy pak jeho kusy
-// nepočítají mezi sudy pivovaru — litry ano. Sklad a plán se nemění (řádek se k objednávce nepřipojuje).
+// (při stáčení se to označí). Od 8. 12. 2026 je DaD jako každý odběratel s vlastními sudy („jde vždy do vlastních
+// sudů, nepočítej ho do skladových zásob“): při zápisu se appka zeptá, řádek se připojí k jeho položce objednávky
+// (plán ho nepočítá ostatním) a dostane značku — přehledy pak jeho kusy nepočítají mezi sudy pivovaru, litry ano.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import KeggingScreen from './Kegging';
@@ -126,7 +127,7 @@ beforeEach(() => {
 });
 
 describe('Stáčení KEG — zápis do sudů odběratele (Duck and Dog)', () => {
-  it('pivo a sud sedí na otevřenou objednávku DaD: appka se zeptá a „Do jejich sudů“ řádek rozdělí a označí', async () => {
+  it('pivo a sud sedí na otevřenou objednávku DaD: appka se zeptá a „Do jejich sudů“ řádek rozdělí, připojí k položce a označí', async () => {
     h.volba.mockResolvedValue('jejich');
     otevri();
     await zapisTricitky('16');
@@ -139,17 +140,15 @@ describe('Stáčení KEG — zápis do sudů odběratele (Duck and Dog)', () => 
     expect(text).toContain('• Duck and Dog: 13× KEG 30l Světlý ležák 12°');
     expect(text).not.toContain('Restaurace U Zajíce');
     expect(text).toContain('v přehledu stočení jen litry');
-    // DaD je ve skladu a plánu normální zákazník — věta o ostatních objednávkách tu být nesmí.
-    expect(text).not.toContain('nepoužije na ostatní objednávky');
+    // DaD je odběratel s vlastními sudy: jeho naplněné sudy ostatní objednávky nepokryjí.
+    expect(text).toContain('Na ostatní objednávky se nepoužijí a plán stáčení je vede zvlášť.');
     expect(moznosti.map((m: any) => m.label)).toEqual(['Do jejich sudů', 'Do našich sudů']);
     expect(opts).toEqual({ titulek: 'Sudy odběratele' });
 
-    expect(vlozeneStaceni().map((r) => [r.package_id, r.quantity, r.note])).toEqual([
-      ['pkg-30', 13, DAD],
-      ['pkg-30', 3, null],
+    expect(vlozeneStaceni().map((r) => [r.package_id, r.quantity, r.note, r.order_item_id ?? null])).toEqual([
+      ['pkg-30', 13, DAD, 'i-30'],
+      ['pkg-30', 3, null, null],
     ]);
-    // Řádek se k položce objednávky NEPŘIPOJUJE (sklad, plán a odečet manka zůstávají, jak byly).
-    expect(vlozeneStaceni().every((r) => !('order_item_id' in r))).toBe(true);
     await waitFor(() => expect(screen.queryByText(/Zápis stáčení/)).toBeNull());
   });
 
@@ -172,8 +171,8 @@ describe('Stáčení KEG — zápis do sudů odběratele (Duck and Dog)', () => 
     expect(vlozeneStaceni()).toHaveLength(0);
   });
 
-  it('když už je od dne objednání označeno všech 13 kusů, appka se neptá', async () => {
-    h.DB.kegging.push({ id: 'k2', entry_date: '2026-01-06', created_at: '2026-01-06T09:00:00Z', beer_id: 'beer-12', beer_name: 'Světlý ležák 12°', package_id: 'pkg-30', package_label: 'KEG 30l', quantity: 13, note: DAD });
+  it('položka DaD, která už má připojený řádek stáčení, se nenabízí znovu (jeden řádek na položku)', async () => {
+    h.DB.kegging.push({ id: 'k2', entry_date: '2026-01-06', created_at: '2026-01-06T09:00:00Z', beer_id: 'beer-12', beer_name: 'Světlý ležák 12°', package_id: 'pkg-30', package_label: 'KEG 30l', quantity: 13, note: DAD, order_item_id: 'i-30' });
     otevri();
     await zapisTricitky('16');
     await waitFor(() => expect(vlozeneStaceni()).toHaveLength(1));
@@ -182,15 +181,13 @@ describe('Stáčení KEG — zápis do sudů odběratele (Duck and Dog)', () => 
     await waitFor(() => expect(screen.queryByText(/Zápis stáčení/)).toBeNull());
   });
 
-  it('částečně označeno (10 z 13): nabídne jen zbylé 3 kusy', async () => {
-    h.DB.kegging.push({ id: 'k2', entry_date: '2026-01-06', created_at: '2026-01-06T09:00:00Z', beer_id: 'beer-12', beer_name: 'Světlý ležák 12°', package_id: 'pkg-30', package_label: 'KEG 30l', quantity: 10, note: DAD });
-    h.volba.mockResolvedValue('jejich');
+  it('dřívější zápis jen se značkou (bez vazby) appka nepovažuje za připojený: nabídne ho k připojení', async () => {
+    h.DB.kegging.push({ id: 'k9', entry_date: '2026-01-06', created_at: '2026-01-06T10:00:00Z', beer_id: 'beer-12', beer_name: 'Světlý ležák 12°', package_id: 'pkg-30', package_label: 'KEG 30l', quantity: 13, note: 'ranní várka' });
     otevri();
-    await zapisTricitky('16');
-    await waitFor(() => expect(vlozeneStaceni()).toHaveLength(2));
-    expect(h.volba.mock.calls[0][0]).toContain('• Duck and Dog: 3× KEG 30l Světlý ležák 12°');
-    expect(vlozeneStaceni().map((r) => [r.quantity, r.note])).toEqual([[3, DAD], [13, null]]);
-    await waitFor(() => expect(screen.queryByText(/Zápis stáčení/)).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: 'Přiřadit do jejich sudů' }));
+    await waitFor(() => expect(h.upraveno.filter((r) => r.__tabulka === 'kegging')).toHaveLength(1));
+    expect(h.potvrd.mock.calls[0][0]).toContain('• Duck and Dog: 13× KEG 30l Světlý ležák 12°');
+    expect(h.upraveno[0]).toMatchObject({ order_item_id: 'i-30', note: `ranní várka; ${DAD}` });
   });
 
   it('objednávka zadaná týdny dopředu: appka se neptá, dokud nepřijde týden závozu', async () => {
@@ -202,6 +199,14 @@ describe('Stáčení KEG — zápis do sudů odběratele (Duck and Dog)', () => 
     expect(h.volba).not.toHaveBeenCalled();
     expect(vlozeneStaceni().map((r) => [r.quantity, r.note])).toEqual([[16, null]]);
     await waitFor(() => expect(screen.queryByText(/Zápis stáčení/)).toBeNull());
+  });
+
+  it('objednávka zadaná týdny dopředu: ani tlačítko „Přiřadit do jejich sudů“ k ní nevisí, dokud nepřijde její týden', async () => {
+    h.DB.orders[0].delivery_date = '2026-01-20';
+    h.DB.kegging.push({ id: 'k9', entry_date: '2026-01-06', created_at: '2026-01-06T10:00:00Z', beer_id: 'beer-12', beer_name: 'Světlý ležák 12°', package_id: 'pkg-30', package_label: 'KEG 30l', quantity: 13, note: 'ranní várka' });
+    otevri();
+    await screen.findAllByRole('button', { name: /Světlý ležák 12°/ });
+    expect(screen.queryByRole('button', { name: 'Přiřadit do jejich sudů' })).toBeNull();
   });
 
   it('zadaná týden dopředu, ale vozí se tento týden: ptá se normálně', async () => {
@@ -225,13 +230,14 @@ describe('Stáčení KEG — zápis do sudů odběratele (Duck and Dog)', () => 
   });
 });
 
-describe('Stáčení KEG — odběratel s vlastními sudy (vazba na položku) dostane značku taky', () => {
+describe('Stáčení KEG — dva odběratelé s vlastními sudy v jednom zápisu', () => {
   const FOJTOVICE = () => {
-    h.DB.orders.push({ id: 'o-f', place_name: 'Michal Fojtovice', status: 'nova', is_delivered: false, order_date: '2026-01-05', delivery_date: '2026-01-08', note: null });
+    // Jede o den dřív než DaD (čt 8. 1.) — nabízí se podle dne závozu, ne podle jména.
+    h.DB.orders.push({ id: 'o-f', place_name: 'Michal Fojtovice', status: 'nova', is_delivered: false, order_date: '2026-01-05', delivery_date: '2026-01-07', note: null });
     h.DB.order_items.push({ id: 'i-f', order_id: 'o-f', beer_id: 'beer-12', package_id: 'pkg-30', quantity: 2 });
   };
 
-  it('jeden zápis, dva odběratelé: 2 kusy s vazbou, 13 kusů DaD jen se značkou, zbytek do sudů pivovaru', async () => {
+  it('jeden zápis, dva odběratelé: 2 kusy a 13 kusů s vazbou a značkou, zbytek do sudů pivovaru', async () => {
     FOJTOVICE();
     h.volba.mockResolvedValue('jejich');
     otevri();
@@ -240,17 +246,16 @@ describe('Stáčení KEG — odběratel s vlastními sudy (vazba na položku) do
     const text = h.volba.mock.calls[0][0];
     expect(text).toContain('• Michal Fojtovice: 2× KEG 30l Světlý ležák 12°');
     expect(text).toContain('• Duck and Dog: 13× KEG 30l Světlý ležák 12°');
-    // Věta o ostatních objednávkách platí jen pro odběratele s vlastními sudy — a jmenuje ho.
-    expect(text).toContain('U odběratele s vlastními sudy (Michal Fojtovice) se navíc nepoužije na ostatní objednávky.');
+    expect(text).toContain('Na ostatní objednávky se nepoužijí a plán stáčení je vede zvlášť.');
     expect(vlozeneStaceni().map((r) => [r.quantity, r.note, r.order_item_id ?? null])).toEqual([
       [2, 'do sudů odběratele (Michal Fojtovice)', 'i-f'],
-      [13, DAD, null],
+      [13, DAD, 'i-30'],
       [5, null, null],
     ]);
     await waitFor(() => expect(screen.queryByText(/Zápis stáčení/)).toBeNull());
   });
 
-  it('kusů je míň, než chtějí oba: co šlo k vazbě, se DaD podruhé nenabídne a součet sedí', async () => {
+  it('kusů je míň, než chtějí oba: dřívější závoz napřed, DaD dostane zbytek a součet sedí', async () => {
     FOJTOVICE();
     h.volba.mockResolvedValue('jejich');
     otevri();
@@ -259,7 +264,7 @@ describe('Stáčení KEG — odběratel s vlastními sudy (vazba na položku) do
     expect(h.volba.mock.calls[0][0]).toContain('• Duck and Dog: 12× KEG 30l Světlý ležák 12°');
     expect(vlozeneStaceni().map((r) => [r.quantity, r.note, r.order_item_id ?? null])).toEqual([
       [2, 'do sudů odběratele (Michal Fojtovice)', 'i-f'],
-      [12, DAD, null],
+      [12, DAD, 'i-30'],
     ]);
     expect(vlozeneStaceni().reduce((s, r) => s + r.quantity, 0)).toBe(14);
     await waitFor(() => expect(screen.queryByText(/Zápis stáčení/)).toBeNull());

@@ -25,9 +25,9 @@ import { BeerTileGrid } from '../components/BeerTileGrid';
 import { chyba, oznam, potvrd, toastZpet, uspech, volba } from '../lib/toast';
 import { platneDatum, radkyZKonceptu, smazKoncept, useRozepsanyZapis } from '../lib/rozepsanyZapis';
 import RozepsanyZapisPruh from '../components/RozepsanyZapisPruh';
-import { navrhniPripojeniZapsaneho, otevreneMimoNaseObaly, otevrenePolozkyVlastnich, priradDoVlastnich, priradMimoNaseObaly, rozdelRadkyDoSuduOdberatele } from '../lib/stoceniDoVlastnich';
-import { bezZnackySuduOdberatele, jeDoSuduOdberatele, oznacDoSuduOdberatele, popisSuduOdberatele, rozdelKusyPodleSudu } from '../lib/sudyOdberatele';
+import { navrhniPripojeniZapsaneho, otevrenePolozkyVlastnich, priradDoVlastnich, rozdelRadkyDoSuduOdberatele } from '../lib/stoceniDoVlastnich';
 import { pocitaSeOd } from '../lib/maleSudy';
+import { bezZnackySuduOdberatele, jeDoSuduOdberatele, oznacDoSuduOdberatele, popisSuduOdberatele, rozdelKusyPodleSudu } from '../lib/sudyOdberatele';
 import { nejvetsiTank, odpojPrecerpane, radkyBezTanku, tankRadku, tankyProPivo } from '../lib/tankUZapisu';
 import { potrebujeTank } from '../lib/limonady';
 import RadkyZFotkyPoDnech from '../components/RadkyZFotkyPoDnech';
@@ -380,6 +380,8 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
     obaly: packages,
     stoceni: rows,
     odData: weekRange(weekKey).start.toISOString().slice(0, 10),
+    // Předem objednaná na pozdější týden: zatím se nenavrhuje (stejné pravidlo jako malé sudy).
+    ceka: (o) => pocitaSeOd(o, businessDateISO()) !== null,
   }), [orders, orderItems, packages, rows, weekKey]);
 
   async function pripojKVlastnim() {
@@ -1183,44 +1185,31 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
       if (dotaz && !(await potvrd(dotaz, { titulek: 'Zkontrolujte množství', potvrdit: 'Ano, uložit' }))) return false;
     }
 
-    // 🛢️ Do sudů ODBĚRATELE. Když pivo a obal sedí na otevřenou objednávku odběratele, který si vozí
-    // vlastní sudy, appka se zeptá. Jsou dva druhy (lib/stoceniDoVlastnich.ts):
-    //  • odběratel s vlastními sudy (Michal Fojtovice, Martin u malých, objednávka „do jejich sudu“) —
-    //    řádek se připojí k jeho položce: počítá se do stáčení, skladu i inventury, ale plán ho na ostatní
-    //    objednávky nepoužije;
-    //  • odběratel mimo naše obaly (Duck and Dog) — ve skladu a plánu normální zákazník, jen jeho sudy
-    //    nejsou obaly pivovaru (majitel 27. a 29. 11. 2026). Řádek se nepřipojuje, dostane jen značku.
-    // V obou případech nese řádek značku „do sudů odběratele“ (lib/sudyOdberatele.ts) a přehled stočení
-    // jeho kusy nepočítá mezi sudy pivovaru — jen litry.
+    // 🛢️ Do sudů ODBĚRATELE (Duck and Dog, Michal Fojtovice, Martin u malých, objednávka „do jejich sudu“ —
+    // lib/vlastniSudy.ts). Když pivo a obal sedí na otevřenou objednávku takového odběratele, appka se zeptá.
+    // „Do jejich sudů“ řádek připojí k jeho položce: počítá se do stáčení, skladu i inventury, ale plán stáčení
+    // ho na ostatní objednávky nepoužije (a objednávku odběratele nekryje sklad). Řádek nese značku „do sudů
+    // odběratele“ (lib/sudyOdberatele.ts) — přehled stočení jeho kusy nepočítá mezi sudy pivovaru, jen litry.
     const zapisovane = filled.map((r) => ({ beerId: r.beerId, pkgId: r.pkgId, pocet: Number(r.qty) }));
     const otevreneVlastni = otevrenePolozkyVlastnich({
       objednavky: orders,
       polozky: orderItems,
       obaly: packages,
       stoceni: rows as { order_item_id?: string | null }[],
+      // Předem objednaná na pozdější týden: zeptá se až v týdnu závozu (stejné pravidlo jako malé sudy).
+      ceka: (o) => pocitaSeOd(o, businessDateISO()) !== null,
     });
     const prirazeniVlastnich = priradDoVlastnich(zapisovane, otevreneVlastni);
-    const prirazeniMimo = priradMimoNaseObaly(
-      zapisovane,
-      otevreneMimoNaseObaly({
-        objednavky: orders, polozky: orderItems, obaly: packages, stoceni: rows,
-        // Předem objednaná na pozdější týden: zeptá se až v týdnu závozu (stejné pravidlo jako malé sudy).
-        ceka: (o) => pocitaSeOd(o, businessDateISO()) !== null,
-      }),
-      // Kusy, které už jdou k odběrateli s vlastními sudy, se podruhé nenabízejí.
-      filled.map((_, i) => prirazeniVlastnich.filter((p) => p.radek === i).reduce((n, p) => n + p.kusu, 0)),
-    );
     let radkyKUlozeni = filled.map((r) => ({ ...r, orderItemId: null as string | null, sudyOdberatele: null as string | null }));
-    if (prirazeniVlastnich.length > 0 || prirazeniMimo.length > 0) {
-      const seznam = [...prirazeniVlastnich, ...prirazeniMimo].map((p) => {
+    if (prirazeniVlastnich.length > 0) {
+      const seznam = prirazeniVlastnich.map((p) => {
         const r = filled[p.radek];
         return `• ${p.odberatel}: ${p.kusu}× ${packages.find((x) => x.id === r.pkgId)?.label ?? 'sud'} ${beers.find((b) => b.id === r.beerId)?.name ?? ''}`;
       }).join('\n');
-      const sVlastnimi = [...new Set(prirazeniVlastnich.map((p) => p.odberatel))].join(', ');
       const odpoved = await volba(
         `Stáčelo se tohle do sudů odběratele?\n\n${seznam}\n\n` +
-        'Do jejich sudů: pivo se započítá do stáčení, skladu i inventury jako vždycky. Sudy se nepočítají mezi sudy pivovaru — v přehledu stočení jen litry.' +
-        (sVlastnimi ? ` U odběratele s vlastními sudy (${sVlastnimi}) se navíc nepoužije na ostatní objednávky.` : '') + '\n' +
+        'Do jejich sudů: pivo se započítá do stáčení, skladu i inventury jako vždycky. Sudy se nepočítají mezi sudy pivovaru — v přehledu stočení jen litry. ' +
+        'Na ostatní objednávky se nepoužijí a plán stáčení je vede zvlášť.\n' +
         'Do našich sudů: jsou to sudy pivovaru jako vždycky.',
         [
           { klic: 'jejich', label: 'Do jejich sudů', ton: 'hlavni' },
@@ -1229,7 +1218,7 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
         { titulek: 'Sudy odběratele' },
       );
       if (odpoved === null) return false;
-      if (odpoved === 'jejich') radkyKUlozeni = rozdelRadkyDoSuduOdberatele(filled, prirazeniVlastnich, prirazeniMimo);
+      if (odpoved === 'jejich') radkyKUlozeni = rozdelRadkyDoSuduOdberatele(filled, prirazeniVlastnich);
     }
 
     // 🛢️ Zápis bez tanku se dřív uložil TIŠE — a spolu s číslem tanku zmizel
