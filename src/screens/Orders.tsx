@@ -98,7 +98,8 @@ import { OrderTabulka } from '../components/objednavky/OrderTabulka';
 import { VraceniPiva } from '../components/objednavky/VraceniPiva';
 import { VratitPivoModal } from '../components/objednavky/VratitPivoModal';
 import { OrderDetail } from '../components/objednavky/OrderDetail';
-import { ChipyPiva, ChipyObalu } from '../components/FiltrPivaAObalu';
+import { FiltrPolozekChipy } from '../components/FiltrPolozekChipy';
+import { popisFiltru, sestavChipy, vyhovujePolozka, type FiltrPolozek } from '../lib/polozkovyFiltr';
 import { PruhUlozeni } from '../components/PruhUlozeni';
 
 // Pořadí obalů v plnoobrazovkovém panelu zadávání. Od 11. 10. 2026 OBRÁCENĚ:
@@ -1751,17 +1752,23 @@ export default function Orders({
   // piva v DANÉM obalu na stejném řádku, ne kteroukoli kombinaci napříč
   // různými řádky objednávky.
   function matchesItemFilters(item: OrderItem): boolean {
-    if (itemFilterBeerId && item.beer_id !== itemFilterBeerId) return false;
-    if (itemFilterPackageId && item.package_id !== itemFilterPackageId) return false;
-    // Sudy / petky / lahve rozhoduje lib/druhObalu.ts nad `skupinaObalu()`.
-    // Dřív se tu porovnával jen label na „keg"/„sud" a všechno ostatní byla
-    // jedna hromada, takže petky nešly oddělit od skla (převzato z PR #32).
-    if (packageKindFilter !== 'all') {
-      const pkg = packages.find((p) => p.id === item.package_id);
-      if (!vyhovujeDruhu(pkg, packageKindFilter)) return false;
-    }
-    return true;
+    // Pivo a obal rozhoduje lib/polozkovyFiltr.ts (stejná identita jako chipy a „Co naložit").
+    if (!vyhovujePolozka(item, filtrPivaAObalu, packages)) return false;
+    return polozkaVyhovujeDruhu(item);
   }
+  // Sudy / petky / lahve rozhoduje lib/druhObalu.ts nad `skupinaObalu()`.
+  // Dřív se tu porovnával jen label na „keg"/„sud" a všechno ostatní byla
+  // jedna hromada, takže petky nešly oddělit od skla (převzato z PR #32).
+  function polozkaVyhovujeDruhu(item: OrderItem): boolean {
+    if (packageKindFilter === 'all') return true;
+    return vyhovujeDruhu(packages.find((p) => p.id === item.package_id), packageKindFilter);
+  }
+  // 🔎 Pivo a konkrétní obal jako chipy (majitel 8. 12. 2026: „v objednávkách musím filtrovat jednotlivý obaly
+  // nebo piva") — stav zůstává v itemFilterBeerId / itemFilterPackageId, chipy ho jen čtou a zapisují.
+  const filtrPivaAObalu = useMemo<FiltrPolozek>(
+    () => ({ pivo: itemFilterBeerId, obal: itemFilterPackageId, odberatel: null }),
+    [itemFilterBeerId, itemFilterPackageId],
+  );
   // Jestli je aktivní filtr piva/obalu/druhu (stejná podmínka jako
   // u searchedFiltered níž). Objednávka se do seznamu pustí celá, jakmile
   // jí vyhoví jeden řádek — karta pak dostane matchesItemFilters a schová
@@ -1769,7 +1776,9 @@ export default function Orders({
   // a stejně tam vidím objednávky na PET 1l" (převzato z PR #37).
   const polozkovyFiltrAktivni = !!(itemFilterBeerId || itemFilterPackageId || packageKindFilter !== 'all');
 
-  const searchedFiltered = useMemo(() => {
+  // Objednávky po všech filtrech KROMĚ piva a konkrétního obalu — z nich se skládá nabídka chipů, ať ukazuje
+  // jen to, co v právě viditelném opravdu je (lib/polozkovyFiltr.ts).
+  const bezVyberuPivaAObalu = useMemo(() => {
     const q = norm(searchText);
     const dnes = businessDateISO();
     // Hledání textem prohledá VŠECHNY objednávky, ne jen ty ve zvoleném
@@ -1787,8 +1796,8 @@ export default function Orders({
         else if (o.delivery_day !== deliveryDayFilter) return false;
       }
       const its = items[o.id] ?? [];
-      // Obal + druh piva se vyhodnocují SPOLEČNĚ na jedné položce (viz matchesItemFilters výše)
-      if ((itemFilterBeerId || itemFilterPackageId || (packageKindFilter && packageKindFilter !== 'all')) && !its.some(matchesItemFilters)) return false;
+      // Druh obalu (sudy / petky / lahve) je filtr položek — objednávka bez takové položky se neukazuje.
+      if (packageKindFilter !== 'all' && !its.some(polozkaVyhovujeDruhu)) return false;
 
       if (q) {
         const placeMatch = norm(o.place_name ?? '').includes(q);
@@ -1798,7 +1807,25 @@ export default function Orders({
       }
       return true;
     });
-  }, [filtered, orders, zavozOnly, overdueOnly, statusFilter, deliveryDayFilter, searchText, items, itemFilterBeerId, itemFilterPackageId, packageKindFilter, packages]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtered, orders, zavozOnly, overdueOnly, statusFilter, deliveryDayFilter, searchText, items, packageKindFilter, packages]);
+
+  // Pivo + obal se vyhodnocují SPOLEČNĚ na jedné položce (viz matchesItemFilters výše).
+  const searchedFiltered = useMemo(
+    () => (itemFilterBeerId || itemFilterPackageId ? bezVyberuPivaAObalu.filter((o) => (items[o.id] ?? []).some(matchesItemFilters)) : bezVyberuPivaAObalu),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bezVyberuPivaAObalu, items, itemFilterBeerId, itemFilterPackageId, packageKindFilter, packages],
+  );
+
+  const chipyFiltru = useMemo(
+    () => sestavChipy({
+      objednavky: bezVyberuPivaAObalu,
+      polozky: (id) => (items[id] ?? []).filter(polozkaVyhovujeDruhu),
+      f: filtrPivaAObalu, piva: beers, obaly: packages, odberatele: places,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bezVyberuPivaAObalu, items, filtrPivaAObalu, packageKindFilter, beers, packages, places],
+  );
 
   // 🔢 Souhrn nahoře: kolik kusů je v tom, co je právě vidět — s filtrem piva/obalu jen
   // vyhovující položky. Zadání 20. 10. 2026: „ať je líp vidět počet i nahoře celkový,
@@ -3044,7 +3071,7 @@ export default function Orders({
               onChange={(e) => setSearchText(e.target.value)}
             />
             {(() => {
-              const zapnute = [statusFilter, packageKindFilter !== 'all', itemFilterBeerId, itemFilterPackageId, groupByDay].filter(Boolean).length;
+              const zapnute = [statusFilter, packageKindFilter !== 'all', groupByDay].filter(Boolean).length;
               return (
                 <button
                   type="button"
@@ -3059,6 +3086,16 @@ export default function Orders({
                 </button>
               );
             })()}
+          </div>
+          {/* 🔎 Pivo a obal jedním klepnutím (8. 12. 2026) — vidět hned, ne až za „Filtry". Jen to, co v právě
+              viditelných objednávkách je, s počtem kusů; klepnutí na vybraný chip filtr zruší. */}
+          <div className="empty:hidden">
+            <FiltrPolozekChipy
+              chipy={chipyFiltru}
+              filtr={filtrPivaAObalu}
+              onZmena={(f) => { setItemFilterBeerId(f.pivo); setItemFilterPackageId(f.obal); }}
+              souhrn={popisFiltru(filtrPivaAObalu, chipyFiltru)}
+            />
           </div>
           {filtryOtevrene && (
             <div className="flex items-center gap-1.5" role="group" aria-label="Zobrazení objednávek">
@@ -3094,10 +3131,6 @@ export default function Orders({
             {(searchText || statusFilter || deliveryDayFilter !== 'all' || itemFilterBeerId || itemFilterPackageId || packageKindFilter !== 'all' || overdueOnly) && (
               <button className="btn-ghost !rounded !py-1.5 text-xs font-bold text-amber-900" onClick={() => { setSearchText(''); setStatusFilter(''); setDeliveryDayFilter('all'); setItemFilterBeerId(null); setItemFilterPackageId(null); setPackageKindFilter('all'); setOverdueOnly(false); }}>Zrušit filtr</button>
             )}
-          </div>
-          <div className={`${filtryOtevrene ? 'block' : 'hidden'} space-y-1.5`}>
-            <ChipyPiva jedenRadek piva={beers} vybrane={itemFilterBeerId ?? ''} onVybrat={(id) => setItemFilterBeerId(id || null)} />
-            <ChipyObalu jedenRadek obaly={packages} vybrane={itemFilterPackageId ?? ''} onVybrat={(id) => setItemFilterPackageId(id || null)} popisVsech="Konkrétní obal" />
           </div>
         </div>
 

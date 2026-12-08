@@ -157,7 +157,7 @@ export function resetNahledu() {
   posluchaci.forEach((fn) => fn());
 }
 
-type Filtr = { typ: 'eq' | 'in' | 'ilike' | 'gte' | 'lte'; col: string; val: any };
+type Filtr = { typ: 'eq' | 'in' | 'ilike' | 'gte' | 'lte' | 'neq' | 'lt'; col: string; val: any };
 
 /** `%text%` z ilike na regex — jen tolik, kolik appka posílá (import stáčení z excelu). */
 function ilikeRegex(vzor: string): RegExp {
@@ -173,6 +173,8 @@ function pouzijFiltry(radky: Radek[], filtry: Filtr[]): Radek[] {
       // Rozsah podle data (YYYY-MM-DD se porovnává jako text): Rozbor načítá týdenní kontroly zvoleného měsíce.
       if (f.typ === 'gte') return r[f.col] != null && String(r[f.col]) >= String(f.val);
       if (f.typ === 'lte') return r[f.col] != null && String(r[f.col]) <= String(f.val);
+      if (f.typ === 'neq') return r[f.col] !== f.val;
+      if (f.typ === 'lt') return r[f.col] != null && String(r[f.col]) < String(f.val);
       return (f.val as any[]).includes(r[f.col]);
     }),
   );
@@ -288,13 +290,23 @@ export const supabase = {
 
       update(zmeny: Radek) {
         const filtry: Filtr[] = [];
+        const proved = () => {
+          const zasazene = pouzijFiltry(db[tabulka] ?? [], filtry);
+          zasazene.forEach((r) => Object.assign(r, zmeny));
+          zaznamenej(tabulka, 'update', zasazene);
+          return zasazene;
+        };
         const api: any = {
           eq(col: string, val: any) { filtry.push({ typ: 'eq', col, val }); return api; },
           in(col: string, val: any[]) { filtry.push({ typ: 'in', col, val }); return api; },
+          // Rozvoz označí zavezené objednávky z minulosti: update().eq().neq().lt().select('id').
+          neq(col: string, val: any) { filtry.push({ typ: 'neq', col, val }); return api; },
+          lt(col: string, val: any) { filtry.push({ typ: 'lt', col, val }); return api; },
+          select() {
+            return { then(splneno: (v: { data: Radek[]; error: null }) => any) { return Promise.resolve(splneno({ data: proved().map((r) => ({ id: r.id })), error: null })); } };
+          },
           then(splneno: (v: { data: null; error: null }) => any) {
-            const zasazene = pouzijFiltry(db[tabulka] ?? [], filtry);
-            zasazene.forEach((r) => Object.assign(r, zmeny));
-            zaznamenej(tabulka, 'update', zasazene);
+            proved();
             return Promise.resolve(splneno({ data: null, error: null }));
           },
         };

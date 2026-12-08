@@ -38,6 +38,8 @@ import { cilNavigace, maViceMist, mistoObjednavky } from '../lib/mistaZavozu';
 import { ulozMistoObjednavky } from '../lib/mistaZavozuDb';
 import { shodaHledani } from '../lib/hledani';
 import { VolbaMistaZavozu } from '../components/MistaZavozu';
+import { FiltrPolozekChipy } from '../components/FiltrPolozekChipy';
+import { BEZ_FILTRU, polozkyFiltru, popisFiltru, sestavChipy, souhrnFiltru, vyhovujeObjednavka, type FiltrPolozek } from '../lib/polozkovyFiltr';
 
 // Stahuje se až při otevření — viz komentář u lazy() v Orders.tsx.
 const EditOrderModal = lazy(() => import('../components/EditOrderModal').then((m) => ({ default: m.EditOrderModal })));
@@ -117,6 +119,9 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('all');
   const [mobileTab, setMobileTab] = useState<'routes' | 'loading'>(nakladka ? 'loading' : 'routes');
   const [searchTerm, setSearchTerm] = useState('');
+  // 🔎 Filtr jedním klepnutím: pivo, obal, odběratel (lib/polozkovyFiltr.ts, majitel 8. 12. 2026).
+  // Neukládá se do telefonu — schovaný filtr z minulého týdne by dělal, že objednávky „samy zmizely".
+  const [filtrPolozek, setFiltrPolozek] = useState<FiltrPolozek>(BEZ_FILTRU);
   // 🚚 Víc závozů za den (29. 9. 2026): 0 = oba, 1 / 2 = jen ten závoz.
   const [zavozFiltr, setZavozFiltr] = useState<0 | 1 | 2>(0);
   // 🧺 Co naložit: sudy a lahve většinou chystají dva lidé (29. 9. 2026:
@@ -128,8 +133,13 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
     } catch { return 'vse'; }
   });
   const zvolDruhNakladky = (d: 'vse' | 'sudy' | 'lahve') => { setDruhNakladky(d); uloz('pivovar_nakladka_druh', d); };
-  /** Položky objednávky podle volby Sudy / Lahve (Vše = všechny). */
-  const polozkyDruhu = (orderId: string): OrderItem[] => {
+  /** Vrátí seznam do výchozího stavu: bez hledání, filtru piva / obalu / odběratele, dne, závozu a Sudy / Lahve. */
+  const zrusitFiltry = () => {
+    setSearchTerm(''); setFiltrPolozek(BEZ_FILTRU); setSelectedDayFilter('all'); setZavozFiltr(0); setHideDelivered(false);
+    zvolDruhNakladky('vse');
+  };
+  /** Položky objednávky podle volby Sudy / Lahve (Vše = všechny) — bez filtru piva a obalu. */
+  const polozkyPoDruhu = (orderId: string): OrderItem[] => {
     const vse = items[orderId] ?? [];
     if (druhNakladky === 'vse') return vse;
     return vse.filter((it) => {
@@ -138,6 +148,8 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
       return druhNakladky === 'sudy' ? sud : !sud;
     });
   };
+  /** Položky, které se ukazují: po Sudy / Lahve i po filtru piva a obalu. */
+  const polozkyDruhu = (orderId: string): OrderItem[] => polozkyFiltru(polozkyPoDruhu(orderId), filtrPolozek, packages);
   const [moveDay, setMoveDay] = useState<{ source: string | null; label: string; orderIds: string[] } | null>(null);
   const [moveTarget, setMoveTarget] = useState<string | null>(null);
   // 📒 Skladová kniha — jen pro odznak „chybí skladem" u objednávky (stejný
@@ -325,26 +337,43 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
     if (dayStats.has(denPredvolby)) setSelectedDayFilter(denPredvolby);
   }, [denPredvolby, dayStats]);
 
-  const filteredOrders = useMemo(() => {
+  // Objednávky po všech filtrech KROMĚ piva, obalu a odběratele — z nich se skládá nabídka chipů
+  // (lib/polozkovyFiltr.ts), ať ukazuje jen to, co v právě viditelném opravdu je.
+  const zakladniObjednavky = useMemo(() => {
     return activeOrders.filter((o) => {
       if (hideDelivered && o.is_delivered) return false;
       if (zavozFiltr && (o.zavoz_cislo ?? 1) !== zavozFiltr) return false;
       // Filtr Sudy / Lahve: objednávka bez takových položek se neukazuje.
-      if (druhNakladky !== 'vse' && polozkyDruhu(o.id).length === 0) return false;
+      if (druhNakladky !== 'vse' && polozkyPoDruhu(o.id).length === 0) return false;
       if (selectedDayFilter !== 'all') {
         if (selectedDayFilter === '_none' && o.delivery_day) return false;
         if (selectedDayFilter !== '_none' && o.delivery_day !== selectedDayFilter) return false;
       }
       if (searchTerm.trim()) {
         // Bez ohledu na diakritiku (lib/hledani.ts): „luzec" najde „Lužec".
-        // Odběratel a piva se hledají dohromady („lužec světlá").
+        // Odběratel, piva a obaly se hledají dohromady („lužec světlá", „lužec 30l") — pole tak
+        // opravdu hledá i obal, jak slibuje (8. 12. 2026: „12sv 30" nenašlo nic).
         const oItems = items[o.id] ?? [];
-        if (!shodaHledani([o.place_name, ...oItems.map((i) => i.beer_name)], searchTerm)) return false;
+        if (!shodaHledani([o.place_name, ...oItems.flatMap((i) => [i.beer_name, i.package_label])], searchTerm)) return false;
       }
       return true;
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeOrders, hideDelivered, selectedDayFilter, searchTerm, items, zavozFiltr, druhNakladky, packages]);
+
+  const filteredOrders = useMemo(
+    () => zakladniObjednavky.filter((o) => vyhovujeObjednavka(o, polozkyPoDruhu(o.id), filtrPolozek, packages)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [zakladniObjednavky, filtrPolozek, items, packages, druhNakladky],
+  );
+
+  const chipyFiltru = useMemo(
+    () => sestavChipy({
+      objednavky: zakladniObjednavky, polozky: polozkyPoDruhu, f: filtrPolozek, piva: beers, obaly: packages, odberatele: places,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [zakladniObjednavky, filtrPolozek, items, beers, packages, places, druhNakladky],
+  );
 
   // Sloupec zavoz_cislo v databázi už je (bez migrace se 1./2. závoz neukáže).
   const zavozyDostupne = orders.some((o) => o.zavoz_cislo !== undefined);
@@ -404,7 +433,7 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
   // Výpočet je v lib/coNalozit.ts (má testy) — je to seznam, podle kterého
   // se nakládá auto, takže chyba v něm znamená nedovezené pivo.
   const nakladkaPro = (seznam: Order[]) => {
-    const vsechnyPolozky = seznam.flatMap((o) => items[o.id] ?? []);
+    const vsechnyPolozky = seznam.flatMap((o) => polozkyFiltru(items[o.id] ?? [], filtrPolozek, packages));
     const vse = sestavCoNalozit(vsechnyPolozky as any, packages as any, formatPackageLabel);
     // Filtr Sudy / Lahve — kdo chystá jen jedno, nevidí druhé.
     if (druhNakladky === 'vse') return vse;
@@ -421,7 +450,7 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
     };
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const loadingListBreakdown = useMemo(() => nakladkaPro(filteredOrders), [filteredOrders, items, packages, druhNakladky]);
+  const loadingListBreakdown = useMemo(() => nakladkaPro(filteredOrders), [filteredOrders, items, packages, druhNakladky, filtrPolozek]);
   // 🚚 Když něco jede 2. závozem a nahoře jsou „Oba", nakládka se rozdělí na
   // 1. a 2. závoz — jinak by se sudy Seeberga ze 2. závozu naložily do 1.
   // (29. 9. 2026).
@@ -429,14 +458,15 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
     if (zavozFiltr !== 0 || !filteredOrders.some((o) => (o.zavoz_cislo ?? 1) === 2)) return null;
     return ([1, 2] as const).map((c) => ({ cislo: c, b: nakladkaPro(filteredOrders.filter((o) => (o.zavoz_cislo ?? 1) === c)) }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filteredOrders, items, packages, druhNakladky, zavozFiltr]);
+  }, [filteredOrders, items, packages, druhNakladky, zavozFiltr, filtrPolozek]);
 
   const totalWeight = useMemo(() => {
     return filteredOrders.reduce((sum, o) => {
-      const its = items[o.id] ?? [];
+      // S filtrem piva / obalu váha toho, co je na kartách vidět (jako „Celkem" u každé karty).
+      const its = polozkyFiltru(items[o.id] ?? [], filtrPolozek, packages);
       return sum + orderWeightKg(its, packages);
     }, 0);
-  }, [filteredOrders, items, packages]);
+  }, [filteredOrders, items, packages, filtrPolozek]);
 
   const ordersGroupedByDay = useMemo(() => {
     const orderDays = ['po', 'ut', 'st', 'ct', 'pa', 'so', 'ne', '_none']; // Keep this order
@@ -890,6 +920,17 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
                 />
               </div>
             </div>
+            {/* 🔎 Pivo, obal, odběratel jedním klepnutím (8. 12. 2026): „kliknu na 12sv 30 a uvidím všechny
+                objednávky, kde jsou 12sv 30 l". Platí pro trasy i pro Co naložit. */}
+            <div className="w-full min-w-0 empty:hidden">
+              <FiltrPolozekChipy
+                chipy={chipyFiltru}
+                filtr={filtrPolozek}
+                onZmena={setFiltrPolozek}
+                ukazOdberatele
+                souhrn={souhrnFiltru(popisFiltru(filtrPolozek, chipyFiltru), filteredOrders.length, loadingListBreakdown.totalCount)}
+              />
+            </div>
           </div>
 
           {/* Váha a počet zavezených — přilepené nahoře, ať jsou vidět při rolování seznamem. */}
@@ -1062,6 +1103,9 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
 
                 {/* RIGHT COLUMN: ODBĚRATELÉ A ROZVOZOVÉ TRASY */}
                 <div className={`lg:col-span-7 space-y-6 ${mobileTab === 'routes' ? 'block' : 'hidden lg:block'}`}>
+                  {filteredOrders.length === 0 && (
+                    <EmptyState text="Žádná objednávka nevyhovuje filtrům." icon={Truck} akce={{ popis: 'Zrušit filtry', onClick: zrusitFiltry }} />
+                  )}
                   {ordersGroupedByDay.map((group) => {
                     const gOrderIds = group.orders.flatMap((entry: any) => entry.isGroup ? entry.orders.map((o: Order) => o.id) : [entry.id]);
                     return (
@@ -1141,7 +1185,8 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
                         {group.orders.map((orderOrGroup, index) => {
                           if (orderOrGroup.isGroup) {
                             const { groupName, orders: groupOrders } = orderOrGroup;
-                            const allItems = groupOrders.flatMap((o: Order) => items[o.id] ?? []);
+                            // Součty v hlavičce jsou z toho, co je na kartách vidět (Sudy / Lahve, pivo, obal) — jako „Celkem“ u každé karty.
+                            const allItems = groupOrders.flatMap((o: Order) => polozkyDruhu(o.id));
                             const totalWeight = orderWeightKg(allItems, packages);
                             const totalQty = allItems.reduce((s: number, i: OrderItem) => s + i.quantity, 0);
                             const allDelivered = groupOrders.every((o: Order) => o.is_delivered);
@@ -1352,7 +1397,9 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      const text = buildCustomerDeliveryWhatsAppText(o.place_name || 'Vážený zákazníku', orderItems, o.note);
+                                      // Avízo zákazníkovi vždy se VŠEMI položkami objednávky — ne jen s těmi, které
+                                      // zrovna ukazuje filtr (Sudy / Lahve, pivo, obal).
+                                      const text = buildCustomerDeliveryWhatsAppText(o.place_name || 'Vážený zákazníku', items[o.id] ?? [], o.note);
                                       openCustomerWhatsApp(o.place_phone || undefined, text);
                                     }}
                                     className="btn-ghost !rounded !py-1.5 !px-2.5 text-xs font-black flex items-center gap-1 bg-emerald-50 text-emerald-950 border border-emerald-300 shadow-2xs hover:bg-emerald-100"
