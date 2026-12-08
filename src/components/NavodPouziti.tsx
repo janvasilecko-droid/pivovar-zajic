@@ -397,6 +397,10 @@ const ODDILY: Oddil[] = [
         jak: 'V Rozvozu má každá objednávka tlačítka „1. závoz" / „2. závoz" a výběr „Přesunout na…" jiný den týdne (posune se i datum). Když má den něco ve 2. závozu, nahoře se objeví přepínač Oba / 1. závoz / 2. závoz — podle něj se filtruje trasa i Co naložit. Přepínač Sudy / Lahve / Vše nahoře platí pro trasy i Co naložit; volba se pamatuje v telefonu, takže kdo chystá lahve, vidí jen lahve. 1. / 2. závoz jde nastavit i v Objednávkách (tlačítka „1.z" / „2.z" vedle dnů). Při čtení objednávky z WhatsAppu nebo z fotky jsou nahoře tlačítka Po–Pá — den závozu se vybere hned (nejbližší takový den).',
       },
       {
+        co: 'Filtr piva, obalu a odběratele jedním klepnutím',
+        jak: 'V Rozvozu pod hledáním (i v Objednávkách pod hledáním) jsou řádky tlačítek s pivy a obaly, v Rozvozu i s odběrateli. Klepneš na „12° Světlá“ a na „30l“ a vidíš jen objednávky, které mají 12° Světlou ve 30l sudu, a na kartách jen ty řádky; číslo u tlačítka jsou kusy. Nabízí se jen to, co v právě zobrazených objednávkách opravdu je, a po výběru se ostatní řady zúží (vybereš pivo → v obalech zbydou jen ty, ve kterých ho někdo objednal). Klepnutí na vybrané tlačítko filtr zruší, „Zrušit filtr“ zruší všechno. V Rozvozu platí filtr i pro Co naložit do auta (ukáže jen vyfiltrované řádky a jejich součet) a nepamatuje se — po odchodu z Rozvozu je pryč. Hledání textem v Rozvozu najde i obal („50l“, „lužec 30l“). WhatsApp avízo zákazníkovi je vždy s celou objednávkou, ne jen s tím, co je zrovna vyfiltrované.',
+      },
+      {
         co: 'Hlídání při zadávání a ranní úklid',
         jak: 'Při čtení objednávky z WhatsAppu nebo fotky appka zná zvyklosti odběratele: předvyplní 2. závoz, jezdí-li jím, a u položky s neobvykle vysokým množstvím ukáže „obvykle N× — zkontroluj". Den ani datum závozu si nikdy nedomýšlí: platí jen to, co je ve zprávě nebo co vybereš rukou (když zpráva den neuvede, zůstane „nevybráno"). Když by objednávka spadla do minulého týdne, appka se před uložením zeptá. Objednávky se závozem v minulosti se berou jako zavezené (každou noc se samy odškrtnou) — co nejelo, se smaže nebo řeší přes Vrácení.',
       },

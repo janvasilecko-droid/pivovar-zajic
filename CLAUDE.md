@@ -228,6 +228,29 @@
   na 537 zprávách: den se změnil jen u té jedné, osobní odběr poznal 8 zpráv (všechny skutečné).
   Pravidla měň jen s přehráním na uložených zprávách (`whatsapp_incoming`, starý × nový kód vedle sebe).
 
+## Filtr pivo / obal / odběratel (Rozvoz, Objednávky)
+- Majitel 8. 12. 2026 (u Rozvozu objednávek): „já si musím jednoduše filtrovat jednotlivý pivo, odběratele — kliknu na 12sv
+  30 a uvidím všechny objednávky, kde jsou 12sv 30 l … to samý v objednávkách, jednotlivý obaly nebo piva." Rozvoz uměl jen
+  hledání textem (a to nehledalo obal, i když pole to slibovalo); chipy v Objednávkách byly schované za „Filtry" a nabízely
+  všechna piva z katalogu.
+- Jedno pravidlo pro obě obrazovky: `src/lib/polozkovyFiltr.ts` (čisté funkce s testem), chipy
+  `src/components/FiltrPolozekChipy.tsx`. **Pivo + obal se posuzují na jedné položce** („12° Světlá" + „30l" = 12° ve 30l
+  na témže řádku, ne napříč řádky); odběratel je filtr celé objednávky; objednávka se ukáže, když vyhoví aspoň jedna
+  položka, a na kartě zůstanou jen vyhovující řádky. Nabídka chipů = jen to, co je ve viditelných objednávkách (s kusy);
+  každá řada se počítá s ostatními dvěma, ne sama se sebou (vybereš pivo → v obalech zbydou jen ty, ve kterých ho někdo
+  objednal); řada, ve které není z čeho vybírat, se neukazuje. Identita piva a obalu je jako v nakládce (`klicNakladky`) —
+  řádek „Co naložit" a chip znamenají totéž (hlídá test).
+- Rozvoz: filtr platí pro trasy, Co naložit i Váhu nahoře a **nepamatuje se** (schovaný filtr by dělal, že objednávky „samy
+  zmizely" — 1. 12. 2026 „Proč mi zmizelo co naložit?"); odběratelé jsou jen v Rozvozu (v Objednávkách je hledání a dny).
+  Hledání textem v Rozvozu hledá i obal. **WhatsApp avízo zákazníkovi je vždy ze všech položek objednávky**, ne z těch, co
+  ukazuje filtr (do 8. 12. se bralo to, co zrovna ukazoval přepínač Sudy / Lahve).
+- Objednávky: stav zůstává v `itemFilterBeerId` / `itemFilterPackageId`, chipy ho jen čtou a zapisují; tlačítko „Filtry"
+  počítá už jen stav, druh obalu a seskupení.
+- Pohled očima (telefon 360 px, světlý i tmavý): `npx vite --config vite.nahled.config.ts` →
+  `obrazovky.html?c=rozvoz` a `?c=objednavkySeznam` (vymyšlený týden objednávek, `nastavTydenObjednavek`). **Po úpravě
+  `nahled/mock/*` náhledový server restartuj** — jinak ho Vite dá modulu dvě kopie a `npm run e2e` hlásí „0 zápisů"
+  (8. 12. 2026 tak spadly dva kroky týdenní inventury, ačkoli appka byla v pořádku).
+
 ## Export do Excelu e-mailem
 - Majitel 2. 12. 2026: „udělej tam tlačítko rovnou odeslat email, ať to nemusím ukládat, ale rovnou poslat na mail účetní
   a sobě". Export do Excelu → „Odeslat e-mailem" (`src/components/EmailExportu.tsx`) pošle tentýž sešit přes edge funkci

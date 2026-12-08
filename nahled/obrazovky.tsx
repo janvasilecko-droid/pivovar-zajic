@@ -35,6 +35,7 @@ import { bohatyVystav } from './mock/vystav';
 import ExportExcelScreen from '../src/screens/ExportExcelScreen';
 import InventoryScreen from '../src/screens/InventoryScreen';
 import Orders from '../src/screens/Orders';
+import Zavoz from '../src/screens/Zavoz';
 import { nastavTabulku } from './mock/supabase';
 import ArchivTabulekNahrani from '../src/components/ArchivTabulekNahrani';
 import ArchivOdberateleOkno from '../src/components/ArchivOdberateleOkno';
@@ -112,6 +113,41 @@ const OPRAVY_UKAZKA: OpravaObjemu[] = [
   { id: 'op2', tank_id: 't7', tank_label: 'Tank 7', beer_id: 'b-jan', beer_name: 'Jantar', cyklus_od: '2026-11-01T07:00:00Z', pocatek_l: 3700, objem_pred_l: 2000, objem_po_l: 1900, poznamka: 'kvasnice na dně', provedl_jmeno: 'Petr', created_at: '2026-11-28T09:40:00Z' },
   { id: 'op3', tank_id: 't8', tank_label: 'Tank 8', beer_id: 'b-12sv', beer_name: '12° Světlý ležák', cyklus_od: '2026-10-05T07:00:00Z', pocatek_l: 7500, objem_pred_l: 300, objem_po_l: 320, poznamka: null, provedl_jmeno: 'Honza', created_at: '2026-11-12T16:20:00Z' },
 ];
+
+/**
+ * Týden objednávek pro náhled filtrů (Rozvoz, Objednávky): osm odběratelů, pět piv, sudy i lahve. VYMYŠLENÉ.
+ * Dny od pondělí tohoto týdne, ať má seznam co ukázat, kdykoli se náhled otevře.
+ */
+function nastavTydenObjednavek() {
+  const dnes = businessDateISO();
+  const pondeli = new Date(`${dnes}T00:00:00Z`);
+  pondeli.setUTCDate(pondeli.getUTCDate() - ((pondeli.getUTCDay() + 6) % 7));
+  const den = (n: number) => { const d = new Date(pondeli); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const kody = ['po', 'ut', 'st', 'ct', 'pa', 'so', 'ne'];
+  const odberatele: [string, number][] = [
+    ['Hospoda U Zajíce', 0], ['Restaurace Na Mlýně', 1], ['Pivnice Sokolovna', 2], ['Bistro Chmel', 3],
+    ['Lokálka Říčany', 3], ['Duck and Dog', 3], ['Kavárna Slad', 4], ['Penzion Mlýn', 4],
+  ];
+  nastavTabulku('places', odberatele.map(([name], i) => ({ id: `pl-${i}`, name })));
+  nastavTabulku('orders', odberatele.map(([name, d], i) => ({
+    id: `ro-${i}`, place_id: `pl-${i}`, place_name: name, order_date: den(0), delivery_date: den(d), delivery_day: kody[d],
+    status: 'nova', is_delivered: false, is_prepared: false, is_packaged: false, source: 'rucne', note: null, created_at: `${den(0)}T08:00:00Z`, zavoz_cislo: 1,
+  })));
+  const radky: [number, string, string, number][] = [
+    [0, 'b-12sv', 'p-keg30', 4], [0, 'b-11sv', 'p-keg50', 2],
+    [1, 'b-12sv', 'p-keg50', 1], [1, 'b-10de', 'p-keg30', 3], [1, 'b-12sv', 'p-lah05', 24],
+    [2, 'b-11sv', 'p-keg30', 5], [2, 'b-12tm', 'p-keg20', 2],
+    [3, 'b-12sv', 'p-keg30', 3], [3, 'b-08os', 'p-lah05', 12],
+    [4, 'b-12sv', 'p-keg30', 2], [4, 'b-11sv', 'p-keg30', 2], [4, 'b-summ', 'p-keg20', 4],
+    [5, 'b-11sv', 'p-keg50', 3], [5, 'b-11sv', 'p-keg20', 4],
+    [6, 'b-12sv', 'p-lah033', 48], [6, 'b-10de', 'p-lah05', 24],
+    [7, 'b-12tm', 'p-keg30', 2], [7, 'b-12sv', 'p-keg20', 2],
+  ];
+  nastavTabulku('order_items', radky.map(([o, beer, pkg, quantity], i) => ({
+    id: `ri-${i}`, order_id: `ro-${o}`, beer_id: beer, beer_name: data.beers.find((b) => b.id === beer)?.name ?? beer,
+    package_id: pkg, package_label: data.packages.find((p) => p.id === pkg)?.label ?? pkg, quantity, is_prepared: false, is_bottled: false,
+  })));
+}
 
 const OBRAZOVKY = {
   varky: { popis: 'Sklep → Várky & kvašení', vykresli: () => <VarkySklep beers={data.beers as any} tanks={data.cellar_tanks as any} /> },
@@ -204,6 +240,15 @@ const OBRAZOVKY = {
   importExcel: { popis: 'Načíst z Excelu (rozcestník)', vykresli: () => <ImportExcelScreen /> },
   // Export s tlačítkem „Odeslat e-mailem" — edge funkce posli-export je tu
   // vymyšlená (viz falesnyPosliExport), nic se doopravdy neodesílá.
+  // Objednávky a Rozvoz s filtrem piva, obalu a odběratele jedním klepnutím (8. 12. 2026).
+  objednavkySeznam: {
+    popis: 'Objednávky — seznam (chipy piva a obalu)',
+    vykresli: () => { nastavTydenObjednavek(); return <Orders initialViewMode="detail" />; },
+  },
+  rozvoz: {
+    popis: 'Rozvoz objednávek (chipy piva, obalu, odběratele)',
+    vykresli: () => { nastavTydenObjednavek(); return <Zavoz />; },
+  },
   maleSudyNadPocet: {
     popis: 'Objednávky — malé sudy nad počet a „Vyškrtnout"',
     // Naklikané jsou jen 4 dvacítky, otevřené objednávky jich chtějí víc → červený rámeček s „Vyškrtnout".
