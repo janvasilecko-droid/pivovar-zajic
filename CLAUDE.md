@@ -388,6 +388,20 @@
   nápis i barvu („Uložit fasování" / „↩ Vrátit na sklad" / „Uložit fasování i vrácení"). Zápis z 4. 12. (uložený jako
   fasování místo vrácení) se nepřepisoval — pravidlo „Data neopravuj"; opraví ho majitel sám v appce.
 
+## Okno krokového zadávání na malé výšce (klávesnice)
+- Majitel 8. 12. 2026 (Fasování → sklad, obchod): „horní lišta s názvem piva mi překrývá velikost obalu." **Změřená příčina**
+  (náhled, telefon 360 px, okno 340 px jako s klávesnicí): lišta s pivem a spodní tlačítka vezmou z okna 141 px, na obsah zbyde
+  ~200 px a prohlížeč při zaměření čísla obsah odroluje tak, aby bylo pole uprostřed — řada velikostí (Lahve / Sudy) odjede
+  nahoru pod lištu. Fasování to mělo jako první, protože nad řadou je ještě řádek s datem a štítky skupin. Okno sdílí
+  Lahve, KEG, Fasování i průvodce objednávek (`KrokoveZadavani.tsx`), takže se opravilo na jednom místě.
+- Pod **400 px výšky okna** (`KOMPAKTNI_POD_PX`; měří se na samotném okně přes ResizeObserver, takže je jedno, jak klávesnici řeší
+  prohlížeč) se okno zhustí: nižší lišta a pole, štítky Lahve / Sudy stojí v řádku s obaly; spodní tlačítka zůstávají 44 px.
+  Po zaměření pole, po změně obalu a po každé změně výšky se řada velikostí odroluje těsně pod lištu (`kamPosunoutObaly`
+  v `lib/krokoveZadavani.ts`); nevejde-li se řada i pole (pod ~280 px), má přednost pole — je v něm napsáno „ks 0,5 l".
+- Zkouška bez telefonu: `npx vite --config vite.nahled.config.ts` → `obrazovky.html?c=prodejna` (i `personal`, `odpis`),
+  v Playwrightu okno 360 × 340 a klepnout na dlaždici piva; klávesnici jde napodobit podvrženým `window.visualViewport`.
+  Hodnoty (400 px, 44 px cíle) měň jen s měřením v prohlížeči, ne od oka.
+
 ## Odběratel ze zprávy a naučené zkratky
 - Majitel 2. 12. 2026 ke zprávě od Petra „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva
   takhle, tak je odběratel Míla, Lokálka" (v katalogu „Lokálka Říčany"), ne Petr, který objednávky jen předává. „mi/mně"

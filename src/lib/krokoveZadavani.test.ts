@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
   kusy, mnozstviLahve, nastavLahve, mnozstviSudu, nastavSud, sudyDavky, odhadLahviZeSudu,
-  sudyNaDavku, rychleHodnoty, poradiLahvi, type KonceptLahve,
+  sudyNaDavku, rychleHodnoty, poradiLahvi, jeKompaktni, KOMPAKTNI_POD_PX, rozdelNaSkupiny, kamPosunoutObaly,
+  type KonceptLahve, type MeraRolovani,
 } from './krokoveZadavani';
 
 const prazdny = (): KonceptLahve => ({
@@ -145,5 +146,113 @@ describe('pořadí lahví', () => {
   it('litr první, pak 1,5 l, 0,5 l a 0,33 l', () => {
     const obaly = [1.5, 0.33, 1, 0.5].map((v) => ({ volume_l: v }));
     expect(poradiLahvi(obaly).map((o) => o.volume_l)).toEqual([1, 1.5, 0.5, 0.33]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Okno na malé výšce — majitel 8. 12. 2026: „Když chci dát fasování na sklad, obchod, tak mi ta horní lišta
+// s názvem piva překrývá velikost obalu." Čísla v testech jsou ZMĚŘENÁ v prohlížeči (telefon 360 px, okno
+// vysoké 340 px s klávesnicí): oblast pod lištou 64–263, řada velikostí odjela na −28…112, pole 124–204.
+describe('jeKompaktni', () => {
+  it('neznámá, nulová nebo záporná výška okno nezhušťuje (ještě se neměřilo)', () => {
+    expect(jeKompaktni(null)).toBe(false);
+    expect(jeKompaktni(undefined)).toBe(false);
+    expect(jeKompaktni(0)).toBe(false);
+    expect(jeKompaktni(-5)).toBe(false);
+    expect(jeKompaktni(Number.NaN)).toBe(false);
+  });
+
+  it('pod prahem se okno zhustí, od prahu ne', () => {
+    expect(jeKompaktni(KOMPAKTNI_POD_PX - 1)).toBe(true);
+    expect(jeKompaktni(KOMPAKTNI_POD_PX)).toBe(false);
+    expect(jeKompaktni(340)).toBe(true);
+    expect(jeKompaktni(640)).toBe(false);
+    expect(jeKompaktni(844)).toBe(false);
+  });
+});
+
+describe('rozdelNaSkupiny', () => {
+  const o = (id: string, skupina?: string) => ({ id, skupina });
+
+  it('Lahve a Sudy: dva úseky, každý se svým štítkem, pořadí zůstane', () => {
+    const r = rozdelNaSkupiny([o('l05', 'Lahve'), o('l033', 'Lahve'), o('k50', 'Sudy'), o('k30', 'Sudy'), o('k20', 'Sudy')]);
+    expect(r.map((s) => s.nazev)).toEqual(['Lahve', 'Sudy']);
+    expect(r.map((s) => s.obaly.map((x) => x.id))).toEqual([['l05', 'l033'], ['k50', 'k30', 'k20']]);
+  });
+
+  it('obaly bez skupiny jsou jeden úsek bez štítku (stáčení lahví a KEG skupiny nemají)', () => {
+    const r = rozdelNaSkupiny([o('k50'), o('k30'), o('k20')]);
+    expect(r).toHaveLength(1);
+    expect(r[0].nazev).toBeUndefined();
+    expect(r[0].obaly).toHaveLength(3);
+  });
+
+  it('stejná skupina přerušená jinou vyrobí dva úseky (štítek se ukáže u obou)', () => {
+    const r = rozdelNaSkupiny([o('a', 'Sudy'), o('b', 'Lahve'), o('c', 'Sudy')]);
+    expect(r.map((s) => s.nazev)).toEqual(['Sudy', 'Lahve', 'Sudy']);
+    const r2 = rozdelNaSkupiny([o('a', 'Sudy'), o('b'), o('c', 'Sudy')]);
+    expect(r2.map((s) => s.nazev)).toEqual(['Sudy', undefined, 'Sudy']);
+  });
+
+  it('prázdný seznam nedá žádný úsek; nic se neztratí ani nezdvojí', () => {
+    expect(rozdelNaSkupiny([])).toEqual([]);
+    const vstup = [o('a', 'X'), o('b', 'X'), o('c'), o('d', 'Y')];
+    expect(rozdelNaSkupiny(vstup).flatMap((s) => s.obaly)).toEqual(vstup);
+  });
+});
+
+describe('kamPosunoutObaly', () => {
+  /** Okno 340 px s klávesnicí, jak ho změřil prohlížeč PŘED opravou: řada velikostí odjela pod lištu. */
+  const zmereno: MeraRolovani = { oblastNahore: 64, oblastDole: 263, obalyNahore: -28, poleDole: 204, posun: 222, posunMax: 345 };
+
+  it('když je řada vidět i pole je celé, nic se neposouvá (nesmí skákat, když není proč)', () => {
+    expect(kamPosunoutObaly({ ...zmereno, obalyNahore: 70, poleDole: 250, posun: 40 })).toBeNull();
+    // přesně na hraně je ještě vidět
+    expect(kamPosunoutObaly({ ...zmereno, obalyNahore: 64, poleDole: 263 })).toBeNull();
+  });
+
+  it('řada schovaná pod lištou: posun, aby stála těsně pod horním okrajem (6 px mezera), pokud se pod ni vejde pole', () => {
+    // oblast 64–343 (okno ~420 px), řada o 44 px výš než oblast, pole pod ní o 152 px
+    const m: MeraRolovani = { oblastNahore: 64, oblastDole: 343, obalyNahore: 20, poleDole: 252, posun: 100, posunMax: 265 };
+    // řadu je třeba posunout z 20 na 70 (= 64 + 6) → o 50 px dolů v obsahu = posun − 50
+    expect(kamPosunoutObaly(m)).toBe(50);
+  });
+
+  it('řada nad oblastí i pole by pod ni nevešlo: má přednost pole, řada se ukáže, kolik se jí vejde', () => {
+    // změřený případ z telefonu: oblast 199 px nestačí na řadu (140) i pole (80)
+    // řada k hornímu okraji by dala posun 124, pole by pak skončilo na 302 > 263 → místo toho pole těsně nad dolní okraj
+    expect(kamPosunoutObaly(zmereno)).toBe(169); // 222 + (204 − (263 − 6))
+  });
+
+  it('pole useknuté dole, řada vidět: posune se tak, aby se vešlo celé pole i s řadou nad ním, když to jde', () => {
+    // oblast 64–343, řada na 100 (vidět), pole končí na 400 (pod okrajem)
+    const m: MeraRolovani = { oblastNahore: 64, oblastDole: 343, obalyNahore: 100, poleDole: 400, posun: 0, posunMax: 200 };
+    // k řadě: posun 100 − 70 = 30 → pole by skončilo na 370 > 343 → nevejde se → pole těsně nad okraj: 400 − 337 = 63
+    expect(kamPosunoutObaly(m)).toBe(63);
+    // oblast o něco vyšší (64–380): pole je stále useknuté o 20 px, ale po posunu řady k hornímu okraji (30 px) se vejde obojí
+    expect(kamPosunoutObaly({ ...m, oblastDole: 380 })).toBe(30);
+    // a když je oblast tak vysoká, že je pole celé vidět, je to „nic nedělat"
+    expect(kamPosunoutObaly({ ...m, oblastDole: 443 })).toBeNull();
+  });
+
+  it('posun se nikdy nedostane mimo 0 … posunMax', () => {
+    // obsah se dá odrolovat jen o 10 px, i když by řada chtěla o 50
+    expect(kamPosunoutObaly({ oblastNahore: 64, oblastDole: 343, obalyNahore: 20, poleDole: 252, posun: 100, posunMax: 10 })).toBe(10);
+    // posun nahoru nejníž na 0
+    expect(kamPosunoutObaly({ oblastNahore: 64, oblastDole: 343, obalyNahore: 20, poleDole: 252, posun: 30, posunMax: 265 })).toBe(0);
+    // záporný posunMax (obsah menší než oblast) se bere jako 0
+    expect(kamPosunoutObaly({ oblastNahore: 64, oblastDole: 343, obalyNahore: 20, poleDole: 252, posun: 30, posunMax: -5 })).toBe(0);
+  });
+
+  it('na dorazu (dál se odrolovat nedá) se nic nezapisuje — obsah se nesmí klepat', () => {
+    // pole je useknuté, ale oblast je už odrolovaná dolů až nadoraz (posun = posunMax)
+    expect(kamPosunoutObaly({ oblastNahore: 64, oblastDole: 343, obalyNahore: 100, poleDole: 400, posun: 200, posunMax: 200 })).toBeNull();
+    // a stejně nahoře: řada je useknutá, ale oblast už je odrolovaná úplně nahoru
+    expect(kamPosunoutObaly({ oblastNahore: 64, oblastDole: 343, obalyNahore: 60, poleDole: 252, posun: 0, posunMax: 265 })).toBeNull();
+  });
+
+  it('výsledek je celé číslo pixelů', () => {
+    const v = kamPosunoutObaly({ oblastNahore: 64.4, oblastDole: 343, obalyNahore: 20.3, poleDole: 252.2, posun: 100.5, posunMax: 265 });
+    expect(Number.isInteger(v)).toBe(true);
   });
 });
