@@ -182,6 +182,23 @@
   mixu s jedním pivem („10 kartonů na 2x0,5l 12sv") = kartony × lahve. Jen u textu (u fotky může být údaj z kontextu
   jiné zprávy). 4. 12. přehráno na 536 uložených zprávách: změnila by se jen ta.
 
+## Nadpis piva nad řádky bez piva (čtení zpráv)
+- Majitel 8. 12. 2026 ke zprávě, kde stál nadpis piva („Winter") nad řádkem s počtem a obalem a níž další nadpis („Ležák 12°")
+  se dvěma řádky: „přečetlo mi to špatně winter a přiřadilo místo něj 12sv ležák". Příčina (změřená na skutečném katalogu):
+  řádek „3x 30l keg" pivo nejmenuje, AI k němu dala jen stupeň 12° (Winter má v katalogu taky 12°) a párování
+  (`beer-match.ts`) z řádku + stupně vybralo výchozí světlou dvanáctku. Winter zůstal jen v poznámce objednávky (ta se
+  skládá z řádků bez počtu).
+- Teď to hlídá pravidlo z TEXTU zprávy (`supabase/functions/_shared/nadpisy-piv.ts`): **nadpis piva** = řádek, který je celý
+  označením piva (jméno z katalogu, „Ležák 12°", „12 tm", „Tmavé"; každé další slovo — „Hospoda Jantar" — z něj nadpis
+  dělá ne). Řádek položky **bez vlastního piva** (počet a obal, žádné jméno, stupeň ani barva) dostane pivo z nejbližšího
+  nadpisu nad ním. Skupinu přeruší prázdný řádek, jiný text (i nadpis obalu „PET") nebo řádek, který pivo jmenuje sám.
+  Nic dalšího se nedomýšlí; co do tvaru nepatří, čte se jako dosud. Pořadí: naučená oprava → nadpis → běžné párování.
+  Jen u textu (u fotky ne). Stejné pravidlo má kontrola čtení (`src/lib/kontrolaCteniWhatsApp.ts`), ať nehlásí rozdíl.
+  Prompt pro AI se nezměnil.
+- Přehráno 8. 12. na 545 uložených zprávách (302 textových s položkami): nadpis našla jediná zpráva (tři řádky), změnil se
+  jeden — ten z 8. 12. Samotnou objednávku z 8. 12. jsem nepřepisoval (pravidlo „Data neopravuj"): majitel pivo u řádku
+  přepíše sám v Objednávkách. Pravidlo měň jen s přehráním na uložených zprávách.
+
 ## Den závozu a osobní odběr ze zprávy
 - Majitel 4. 12. 2026 (zpráva ze 3. 12. „…fakturu poslat dnes mailem? … Vyzvedne pan … v příštím týdnu" dostala závoz
   „dnes"): „Ano, oprav i den". „Dnes / zítra / pozítří" z věty o faktuře, mailu, platbě nebo fakturačních údajích den

@@ -73,3 +73,46 @@ describe('kontrola čtení objednávek z WhatsAppu', () => {
     expect(s([{ ...zaklad, rozporBarvy: [], navic: ['12° Světlá 50l ×5'] }]).zavaznost).toBe('pozor');
   });
 });
+
+describe('kontrola čtení: nadpis piva nad řádky bez piva (8. 12. 2026)', () => {
+  const PIVA_S_WINTEREM = [...PIVA, { id: 'win', name: 'winter', degree: '12' }];
+  // Tvar zprávy z provozu: nadpis piva, pod ním řádek jen s počtem a obalem. Server z toho přiřadí pivo z nadpisu.
+  const zpravaSNadpisem = (text: string, polozky: any[], foto = false) => ({
+    created_at: '2026-12-08T07:53:00Z', message_text: text, foto, imported_order_id: 'o9', parsed_items: polozky,
+  });
+  const vstupSNadpisem = (zprava: any, polozky: any[]) => ({
+    zpravy: [zprava], polozky, objednavky: [{ ...objednavka('o9'), delivery_date: '2026-12-09' }], piva: PIVA_S_WINTEREM, obaly: OBALY, zkratky: [],
+  });
+  const text = 'Hospoda U Vymyšleného\nWinter\n3x 30l keg\n\nLežák 12°\n1x 50l keg';
+  const polozky = [
+    { raw_line: '3x 30l keg', degree: '12°', qty: 3, package_label: '30l' },
+    { raw_line: '1x 50l keg', degree: '12°', qty: 1, package_label: '50l' },
+  ];
+
+  it('objednávka s pivem z nadpisu odpovídá zprávě — nehlásí se jako rozdíl', () => {
+    expect(porovnejCteni(vstupSNadpisem(zpravaSNadpisem(text, polozky), [
+      { order_id: 'o9', beer_id: 'win', package_id: 'k30', quantity: 3 },
+      { order_id: 'o9', beer_id: 'sv12', package_id: 'k50', quantity: 1 },
+    ]))).toEqual([]);
+  });
+
+  it('objednávka s dvanáctkou místo piva z nadpisu se hlásí: v objednávce chybí winter', () => {
+    const r = porovnejCteni(vstupSNadpisem(zpravaSNadpisem(text, polozky), [
+      { order_id: 'o9', beer_id: 'sv12', package_id: 'k30', quantity: 3 },
+      { order_id: 'o9', beer_id: 'sv12', package_id: 'k50', quantity: 1 },
+    ]));
+    expect(r).toHaveLength(1);
+    expect(r[0].chybi).toEqual(['winter 30l ×3 („3x 30l keg")']);
+    expect(r[0].navic).toEqual(['12° Světlá 30l ×3']);
+  });
+
+  it('u fotky se nadpis nehledá — stejně jako na serveru', () => {
+    const r = porovnejCteni(vstupSNadpisem(zpravaSNadpisem(text, polozky, true), [
+      { order_id: 'o9', beer_id: 'win', package_id: 'k30', quantity: 3 },
+      { order_id: 'o9', beer_id: 'sv12', package_id: 'k50', quantity: 1 },
+    ]));
+    expect(r).toHaveLength(1);
+    expect(r[0].chybi).toEqual(['12° Světlá 30l ×3 („3x 30l keg")']);
+    expect(r[0].navic).toEqual(['winter 30l ×3']);
+  });
+});

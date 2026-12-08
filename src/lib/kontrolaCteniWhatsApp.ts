@@ -16,6 +16,7 @@
 //     je světlá (nebo naopak). To je skoro jistě chyba čtení.
 //   • jiný rozdíl (pivo, obal, počet) — k ověření proti zprávě.
 import { matchBeerId, matchPackageId, barvaPolozky, normText } from '../../supabase/functions/_shared/beer-match';
+import { pivaZNadpisu } from '../../supabase/functions/_shared/nadpisy-piv';
 
 export type PivoProCteni = { id: string; name: string; degree?: string | null; short_name?: string | null };
 export type ObalProCteni = { id: string; label: string; volume_l?: number | null };
@@ -73,10 +74,12 @@ export function porovnejCteni(vstup: {
     const skutecne = podleObjednavky.get(z.imported_order_id) ?? [];
     if (!o || o.status === 'storno' || !skutecne.length || !Array.isArray(z.parsed_items)) continue;
 
+    // Nadpis piva nad řádky bez piva čte server (whatsapp-auto-parse) stejně — jen u textu.
+    const znadpisu = z.foto ? [] : pivaZNadpisu(z.parsed_items.map((it) => ({ raw_line: it.raw_line })), z.message_text, piva, aliasMap);
     const ocekavane = z.parsed_items
-      .map((it) => {
+      .map((it, poradi) => {
         const item = { ...it, quantity: it.qty ?? it.quantity };
-        return { item, beer: matchBeerId(item, piva, aliasMap), pkg: matchPackageId(item, obaly, aliasMap), ks: Number(item.quantity || 0) };
+        return { item, beer: znadpisu[poradi] ?? matchBeerId(item, piva, aliasMap), pkg: matchPackageId(item, obaly, aliasMap), ks: Number(item.quantity || 0) };
       })
       // Řádek, ze kterého AI nevyčetla nic (bez textu, piva i obalu), se
       // neporovnává — v detailu by byl jen šum „neznámé pivo neznámý obal".
