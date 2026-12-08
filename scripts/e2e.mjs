@@ -704,6 +704,92 @@ try {
     overit(chybyTanky.length === 0, `${sirka} px: tanky nevyhodily chybu${chybyTanky.length ? ': ' + chybyTanky[0] : ''}`);
     await tanky.close();
   }
+
+  // ── Scénář 5: okno s kusy (Fasování) na krátkém telefonu ─────────────
+  // 8. 12. 2026: „Když chci dát fasování na sklad, obchod, tak mi ta horní lišta s názvem piva překrývá velikost
+  // obalu." S klávesnicí zbyde oknu ~200 px a prohlížeč odroluje obsah k číselnému poli, takže řada velikostí
+  // (Lahve / Sudy) odjede pod barevnou lištu. Rozložení jednotkový test nevidí (jsdom ho nemá) — tady se měří
+  // skutečné okno ve výškách, které zbydou nad klávesnicí (lib/krokoveZadavani.ts, KOMPAKTNI_POD_PX = 400).
+  // „klávesnice": okno prohlížeče zůstane vysoké a visualViewport se zmenší, jako to dělá Android.
+  console.log('\nScénář: Fasování — okno s kusy na krátkém telefonu, velikosti obalu jsou vidět');
+  const meriOknoKusu = (page) => page.evaluate(() => {
+    const dlg = document.querySelector('[role="dialog"]');
+    const lista = dlg.firstElementChild;
+    const oblast = dlg.children[1].getBoundingClientRect();
+    const uvnitr = (el) => { const r = el.getBoundingClientRect(); return r.top >= oblast.top - 0.5 && r.bottom <= oblast.bottom + 0.5; };
+    const obaly = [...dlg.querySelectorAll('[role="radio"]')];
+    const pole = dlg.querySelector('input[inputmode="numeric"]');
+    // Střed každé velikosti obalu nesmí být zakrytý lištou s pivem (ani ničím jiným než tlačítkem samotným).
+    const zakryte = obaly.filter((o) => {
+      const r = o.getBoundingClientRect();
+      const nad = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !(nad === o || o.contains(nad));
+    }).length;
+    return {
+      kompaktni: dlg.getAttribute('data-kompaktni') === 'ano',
+      obalu: obaly.length,
+      obaluVidet: obaly.filter(uvnitr).length,
+      zakryte,
+      poleVidet: uvnitr(pole),
+      // Lišta s pivem končí nad rolovací oblastí a tlačítka dole začínají pod ní (nic se nepřekrývá).
+      listaNadOblasti: lista.getBoundingClientRect().bottom <= oblast.top + 0.5,
+      patouPodOblasti: dlg.lastElementChild.getBoundingClientRect().top >= oblast.bottom - 0.5,
+      preteka: document.documentElement.scrollWidth > window.innerWidth,
+    };
+  });
+  const PRIPADY_OKNA = [
+    { obrazovka: 'prodejna', okno: 420, klavesnice: null, kompaktni: false },
+    { obrazovka: 'prodejna', okno: 340, klavesnice: null, kompaktni: true },
+    { obrazovka: 'personal', okno: 340, klavesnice: null, kompaktni: true },
+    { obrazovka: 'odpis', okno: 300, klavesnice: null, kompaktni: true },
+    { obrazovka: 'prodejna', okno: 640, klavesnice: 340, kompaktni: true },
+  ];
+  for (const p of PRIPADY_OKNA) {
+    const popis = `${p.obrazovka}, ${p.klavesnice ? `okno ${p.okno} px s klávesnicí (nad ní ${p.klavesnice} px)` : `okno ${p.okno} px`}`;
+    const okno = await b.newPage({ viewport: { width: 360, height: p.okno } });
+    const chybyOkno = [];
+    okno.on('pageerror', (e) => chybyOkno.push(String(e)));
+    await dodejPisma(okno);
+    if (p.klavesnice) {
+      await okno.addInitScript(([vyska]) => {
+        const cile = new EventTarget();
+        const vv = {
+          height: vyska, offsetTop: 0, offsetLeft: 0, width: 360, scale: 1, pageTop: 0, pageLeft: 0,
+          addEventListener: (...a) => cile.addEventListener(...a), removeEventListener: (...a) => cile.removeEventListener(...a),
+        };
+        Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+        window.__klavesnice = (v) => { vv.height = v; cile.dispatchEvent(new Event('resize')); };
+      }, [p.okno]);
+    }
+    await okno.goto(`${ADRESA}/obrazovky.html?c=${p.obrazovka}`, { waitUntil: 'networkidle' });
+    await okno.locator('div.grid.grid-cols-3 > button:not([disabled])').first().click();
+    await okno.locator('[role="dialog"]').waitFor();
+    // Skutečné písmo appky (jako ve scénáři s tanky): s náhradním by v CI vyšly jiné šířky a řádky než v provozu.
+    await pockejNaPisma(okno);
+    if (p.klavesnice) await okno.evaluate((v) => window.__klavesnice(v), p.klavesnice);
+    await okno.waitForTimeout(400);
+    let m = await meriOknoKusu(okno);
+    overit(m.kompaktni === p.kompaktni, `${popis}: okno je ${p.kompaktni ? 'zhuštěné' : 'v plné velikosti'}`);
+    overit(m.obalu >= 4 && m.obaluVidet === m.obalu, `${popis}: všechny velikosti obalu jsou vidět celé (${m.obaluVidet} z ${m.obalu})`);
+    overit(m.zakryte === 0, `${popis}: žádnou velikost obalu nezakrývá lišta s pivem (zakrytých ${m.zakryte})`);
+    overit(m.poleVidet, `${popis}: číselné pole je vidět celé`);
+    overit(m.listaNadOblasti && m.patouPodOblasti, `${popis}: lišta nahoře a tlačítka dole se s obsahem nepřekrývají`);
+    overit(!m.preteka, `${popis}: stránka se neroluje do stran`);
+    // Klepnutí na jinou velikost (poslední v řadě) nesmí řadu zase odrolovat pod lištu.
+    await okno.locator('[role="radio"]').last().click();
+    await okno.waitForTimeout(300);
+    m = await meriOknoKusu(okno);
+    overit(m.obaluVidet === m.obalu && m.zakryte === 0 && m.poleVidet, `${popis}: po klepnutí na jinou velikost je pořád vidět všechno (obaly ${m.obaluVidet} z ${m.obalu}, pole ${m.poleVidet ? 'ano' : 'ne'})`);
+    // Klávesnice zmizí: okno se vrátí do plné velikosti a pořád je vidět všechno.
+    if (p.klavesnice) {
+      await okno.evaluate((v) => window.__klavesnice(v), p.okno);
+      await okno.waitForTimeout(400);
+      m = await meriOknoKusu(okno);
+      overit(!m.kompaktni && m.obaluVidet === m.obalu && m.poleVidet, `${popis}: po zmizení klávesnice je okno zase v plné velikosti a je vidět všechno`);
+    }
+    overit(chybyOkno.length === 0, `${popis}: okno nevyhodilo chybu${chybyOkno.length ? ': ' + chybyOkno[0] : ''}`);
+    await okno.close();
+  }
 } finally {
   await b.close();
 }
