@@ -2,7 +2,7 @@
  "format": "pivovar-zaloha-manifest",
  "v": 1,
  "sada": "hlavni",
- "datum": "2026-12-12T17:03:07.321Z",
+ "datum": "2026-12-13T16:15:53.184Z",
  "tabulky": {
   "beers": {
    "radku": 13,
@@ -54,7 +54,7 @@
   },
   "reminders": {
    "radku": 5,
-   "sha256": "5d91b16cf4e7226138cfea88e8639efd8656375648b37cc2605d2301839a9c5d"
+   "sha256": "317ef2fd253175851b88ef56c79d8911fb3e6abdd7e6fffbc11f8abe1a4093aa"
   },
   "calendar_events": {
    "radku": 400,
