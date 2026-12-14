@@ -8,6 +8,7 @@ import { predpovedDojiti, type Predpoved } from '../lib/predpovedDojiti';
 import { trvanlivostSkladu, type TrvanlivostSkladu } from '../lib/trvanlivostSarzi';
 import PohybyModal from '../components/PohybyModal';
 import PohybySkladu from '../components/PohybySkladu';
+import BudouciZapisyPruh from '../components/BudouciZapisyPruh';
 import { Spinner, EmptyState, Modal } from '../components/ui';
 import { AlertTriangle, BarChart2, Beer as BeerIcon, Calendar, ChevronDown, Download, ListOrdered, Package as PackageIcon, PackageCheck, Warehouse } from 'lucide-react';
 
@@ -453,6 +454,13 @@ export default function Stock({ setPage, initialTopTab }: { setPage?: (p: Page, 
 
       {topTab === 'stock' && (
         <>
+          {/* 📅 Zápisy na den po dnešku Sklad nepočítá — pruh řekne co, ke kterému dni a kam jít den opravit
+              (14. 12. 2026: šest záznamů stáčení s budoucí středou a „Sklad ukazuje pořád stejné"). */}
+          <BudouciZapisyPruh
+            pohyby={pohyby}
+            dnes={todayISO()}
+            otevri={setPage ? (stranka, zalozka) => setPage(stranka, undefined, zalozka) : undefined}
+          />
           {aktivniPiva.length > 0 && (
             <div className="flex gap-1.5 flex-wrap" role="group" aria-label="Sklad piva">
               <button
