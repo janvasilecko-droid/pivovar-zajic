@@ -167,6 +167,53 @@ type Zaznamy = {
   pivaMapa: Map<string, Soucet>;
 };
 
+/** Jedna položka objednávky v období: kdo, kdy, v čem (sud / lahev), kolik. */
+export type RadekOdberu = {
+  jmeno: string;
+  den: string;
+  obalId: string;
+  druh: 'sudy' | 'lahve';
+  /** Id piva, nebo `jmeno:<název>` u položky bez id. */
+  pivo: string;
+  l: number;
+  ks: number;
+};
+
+/**
+ * Položky objednávek v období — JEDINÉ místo, kde se rozhoduje, co se do odběru počítá (den závozu, bez storna, jen
+ * obal se známým objemem a nenulové množství); počítá z něj tabulka podílu i grafy (lib/podilGrafy.ts).
+ * Jiný druh než sud (lahev, PET) je „lahve“ — jako ve Výstavu („Lahve a PET“).
+ */
+export function radkyOdberu(
+  objednavky: ObjednavkaOdberatele[],
+  polozky: PolozkaOdberatele[],
+  obaly: Map<string, Obal>,
+  od: string,
+  doKdy: string,
+): RadekOdberu[] {
+  const objednavka = new Map<string, { jmeno: string; den: string }>();
+  for (const o of objednavky) {
+    if (o.status === 'storno') continue;
+    const den = denObjednavky(o);
+    if (!jeDen(den) || den < od || den > doKdy) continue;
+    objednavka.set(o.id, { jmeno: jmenoObjednavky(o), den });
+  }
+  const out: RadekOdberu[] = [];
+  for (const it of polozky) {
+    const o = objednavka.get(it.order_id);
+    if (o === undefined || !it.package_id) continue;
+    const obal = obaly.get(it.package_id);
+    const objem = cislo(obal?.volume_l);
+    const ks = cislo(it.quantity);
+    if (!obal || objem <= 0 || ks === 0) continue;
+    out.push({
+      jmeno: o.jmeno, den: o.den, obalId: it.package_id, druh: obal.kind === 'keg' ? 'sudy' : 'lahve',
+      pivo: it.beer_id ?? `jmeno:${(it.beer_name ?? '').trim()}`, l: ks * objem, ks,
+    });
+  }
+  return out;
+}
+
 /** Součty položek objednávek (litry a kusy po obalech a po pivech) pro objednávky, které projdou `bere`. */
 function soucetPolozek(
   objednavky: ObjednavkaOdberatele[],
@@ -175,32 +222,17 @@ function soucetPolozek(
   od: string,
   doKdy: string,
   bere: (jmeno: string) => boolean,
-): Zaznamy & { poJmenech: Map<string, number>; jmenaObjednavek: Map<string, string> } {
-  const jmenaObjednavek = new Map<string, string>();
-  for (const o of objednavky) {
-    if (o.status === 'storno') continue;
-    const den = denObjednavky(o);
-    if (!jeDen(den) || den < od || den > doKdy) continue;
-    const jmeno = jmenoObjednavky(o);
-    if (bere(jmeno)) jmenaObjednavek.set(o.id, jmeno);
-  }
+): Zaznamy & { poJmenech: Map<string, number> } {
   const obalyMapa = new Map<string, Soucet>();
   const pivaMapa = new Map<string, Soucet>();
   const poJmenech = new Map<string, number>();
-  for (const it of polozky) {
-    const jmeno = jmenaObjednavek.get(it.order_id);
-    if (jmeno === undefined || !it.package_id) continue;
-    const obal = obaly.get(it.package_id);
-    const objem = cislo(obal?.volume_l);
-    const ks = cislo(it.quantity);
-    // Jiný druh než sud (lahev, PET) je „lahve“ — jako ve Výstavu („Lahve a PET“).
-    if (!obal || objem <= 0 || ks === 0) continue;
-    const l = ks * objem;
-    pridej(obalyMapa, it.package_id, l, ks);
-    pridej(pivaMapa, it.beer_id ?? `jmeno:${(it.beer_name ?? '').trim()}`, l, ks);
-    poJmenech.set(jmeno, (poJmenech.get(jmeno) ?? 0) + l);
+  for (const r of radkyOdberu(objednavky, polozky, obaly, od, doKdy)) {
+    if (!bere(r.jmeno)) continue;
+    pridej(obalyMapa, r.obalId, r.l, r.ks);
+    pridej(pivaMapa, r.pivo, r.l, r.ks);
+    poJmenech.set(r.jmeno, (poJmenech.get(r.jmeno) ?? 0) + r.l);
   }
-  return { obalyMapa, pivaMapa, poJmenech, jmenaObjednavek };
+  return { obalyMapa, pivaMapa, poJmenech };
 }
 
 /** Součty zápisů stáčení po obalech a po pivech. */
