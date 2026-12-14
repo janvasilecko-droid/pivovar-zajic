@@ -2,7 +2,7 @@
  "format": "pivovar-zaloha-manifest",
  "v": 1,
  "sada": "hlavni",
- "datum": "2026-12-13T16:15:53.184Z",
+ "datum": "2026-12-14T17:44:03.872Z",
  "tabulky": {
   "beers": {
    "radku": 13,
@@ -13,8 +13,8 @@
    "sha256": "ff6fd88ab0a9ea3a18ae8118c5d04c86af9ff685bd34fbbf37544e57b5a713f1"
   },
   "places": {
-   "radku": 57,
-   "sha256": "f13752b4fa37a48f103f6c669eb59aa49cca127e67faaafcaf5206af4976cf93"
+   "radku": 58,
+   "sha256": "588931a8d95a7bf350127872761f88288b81f9ac975df673a0d94e9ddc6648c7"
   },
   "vehicles": {
    "radku": 2,
@@ -22,7 +22,7 @@
   },
   "profiles": {
    "radku": 6,
-   "sha256": "4d09eadb6dba41c614961e5510ab645ca5ad8ad2f5813fabd1e1982ced723778"
+   "sha256": "cdef89bc50f159c06cab0a427b64d8a88626b64d69a90fa0f15c3d0564b95fb4"
   },
   "allowed_emails": {
    "radku": 6,
@@ -54,11 +54,11 @@
   },
   "reminders": {
    "radku": 5,
-   "sha256": "317ef2fd253175851b88ef56c79d8911fb3e6abdd7e6fffbc11f8abe1a4093aa"
+   "sha256": "6a3ed5d8eec73d4ac960f137eedac9289c8a18b814c8f926480643d947a3ceb7"
   },
   "calendar_events": {
-   "radku": 400,
-   "sha256": "5168dd7b22b79cf8b6b6771ffc9929c3753792e3a33fb61d823757ba186eb91a"
+   "radku": 403,
+   "sha256": "595cf0ac82e42dad7a8698ee305fbb3f8eaf019dc695266348eef7af4821ecb6"
   },
   "checklisty_hotovo": {
    "radku": 332,
@@ -142,7 +142,7 @@
   },
   "cellar_tanks": {
    "radku": 11,
-   "sha256": "c734a9b86ba902514d31080352fde96f757f899bef256ebeea6ec273660613bb"
+   "sha256": "ee50d7d29fae9cb22ea43d0e6ce87249a5975116f2d9dcd786a11298d8009d59"
   },
   "price_list": {
    "radku": 0,
@@ -157,16 +157,16 @@
    "sha256": "23641c707177763f4fb23bd60febd8cfa0ed4e315564fdf765bf777bd22f687d"
   },
   "bottling": {
-   "radku": 296,
-   "sha256": "91dd8e497af21a348c2c3109c2a65215dad7dff85d92c927245f7ba590547b09"
+   "radku": 298,
+   "sha256": "c3bf5657bbf03156afd1d78fecefceaf2008033dd1db0b18b2025495aef5c4b7"
   },
   "fasovani": {
    "radku": 47,
    "sha256": "32a57f1b3471f48daea1501c30b228334a0cdeb411f54981c5dcd6cab8765647"
   },
   "fasovani_private": {
-   "radku": 252,
-   "sha256": "6edc146e5f6058f287ad7dce33becfddd658f8d4f03b701ed39e9188e26106f3"
+   "radku": 255,
+   "sha256": "52ffbce568a5c3df9973bb191003d45eb25226c72014940975e7955ebca385b2"
   },
   "inventory": {
    "radku": 445,
@@ -289,28 +289,28 @@
    "sha256": "d5b7cdfc0602f4d96779b2ed325e187bc30fdfaa428c9583a96954609d07b1d0"
   },
   "orders": {
-   "radku": 405,
-   "sha256": "33970306a62db1d81d29841d3e2bf98b8065499f070fdf463baaf8d09cff7913"
+   "radku": 408,
+   "sha256": "6f9efb8b762ad4433480db6c05f131d19af4ddd83d962aa00545b5e20e374292"
   },
   "whatsapp_incoming": {
-   "radku": 557,
-   "sha256": "1247ff231f278a1e9d412c2510f313843ab2144b3316ba439e02d2b4ff877df1"
+   "radku": 564,
+   "sha256": "71936f7eabebc277467e3a35598909344d5f9d0f37277bac50c3a5fddbed7cda"
   },
   "whatsapp_prijem_log": {
-   "radku": 461,
-   "sha256": "c23281c6686a868e8bc390873376d1769d2ff6ee013daea5cfba175b72dfe5d1"
+   "radku": 468,
+   "sha256": "0b0b7b8ec5c60a80f0c7d1a66f9ff6e0cf7a2e250d3469ad953e4f6b481af707"
   },
   "order_items": {
-   "radku": 1174,
-   "sha256": "cdc60348c3508ca89e10f7db3e5b8b811fdd8a7c14b199bae1fd31992efb1ac2"
+   "radku": 1178,
+   "sha256": "70c0940876e13b4dac328e894f43fd8491221f4f7618abf1c392e9c67f96ade5"
   },
   "kegging": {
-   "radku": 471,
-   "sha256": "2a1a91a8c54cffff5943999685c054a492e12006dd2e761f755486e90825d8fb"
+   "radku": 477,
+   "sha256": "a29b14d301801028c3464ce6cde5724157e5ffbcd9df33cb2a1b14f7433a9d18"
   },
   "zavoz_deductions": {
-   "radku": 1164,
-   "sha256": "6f462b565f41973f0845447e2cec874b0a4ae320c647b9ddf813825f4eb26e4f"
+   "radku": 1176,
+   "sha256": "9c647895748bcffdc274403876e7fdd66973080106ab98bc33b23429690959ee"
   },
   "keg_returns": {
    "radku": 0,

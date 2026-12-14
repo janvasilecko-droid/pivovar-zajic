@@ -1,6 +1,6 @@
 # Zálohy
 
-Poslední záloha: **2026-12-13** · tabulek 88 · přepsáno 1
+Poslední záloha: **2026-12-14** · tabulek 88 · přepsáno 13
 
 🔐 **Soubory jsou zašifrované** (AES-256-GCM). Bez hesla `ZALOHA_HESLO` je
 nikdo nepřečte — a bez něj je nejde ani obnovit. Heslo musí být uložené i mimo GitHub.
