@@ -419,6 +419,12 @@
   (`dnesNeboDen`).
 - **Když majitel hlásí „Sklad nereaguje na stáčení / lahve":** nejdřív přečíst `kegging` a `bottling` s `entry_date` po dnešku
   (Node, jen čtení) — nehádat. Teprve pak hledat jinde.
+- **Pruh „Sklad zatím nepočítá zápisy na dny, které teprve budou"** (majitel 14. 12. 2026 na nabídku, že to Sklad sám
+  ohlásí: „Ano"): nahoře ve Skladu → Skladové zásoby piv (`BudouciZapisyPruh.tsx`, výpočet `budouciZapisy` v
+  `src/lib/budouciZapisy.ts`). Ukáže po dnech („st 16. 12. (za 2 dny): Stáčení KEG 63 ks") zápisy, které Sklad pro budoucí
+  den nezapočítá — stáčení KEG a lahví, fasování, prodejnu, odpis a přefuk — a tlačítko na místo, kde se den opraví
+  (Stáčení KEG / lahví → Přehled, Prodejna, Přefuk). Závoz, akce, dorovnání inventury, inventura a „sud na lahve" se
+  nepočítají (budoucí den mají právem). Jen ukazuje, nic neopravuje (pravidlo „Data neopravuj").
 
 ## Odběratel ze zprávy a naučené zkratky
 - Majitel 2. 12. 2026 ke zprávě od Petra „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva

@@ -19,6 +19,8 @@ import { ZtratyTankuPrehled } from '../src/components/ZtratyTankuPrehled';
 import OpravaObjemuTanku from '../src/components/OpravaObjemuTanku';
 import type { OpravaObjemu } from '../src/lib/opravaObjemu';
 import { StaceniBezTanku } from '../src/components/StaceniBezTanku';
+import BudouciZapisyPruh from '../src/components/BudouciZapisyPruh';
+import type { Movement } from '../src/lib/stockLedger';
 import StatistikaOdberatelu from '../src/components/StatistikaOdberatelu';
 import StatistikaPoPivech from '../src/components/StatistikaPoPivech';
 import StatistikaProdejny from '../src/components/StatistikaProdejny';
@@ -64,6 +66,18 @@ function NahledOdberatelu() {
     }
   }
   return <div style={{ maxWidth: 760 }}><StatistikaOdberatelu orders={orders} orderItems={orderItems} obaly={data.packages as any} piva={data.beers as any} dnes={dnes} /></div>;
+}
+
+/** Sklad → pruh „zápisy na den po dnešku": vymyšlené pohyby dva až čtyři dny dopředu (14. 12. 2026). */
+function NahledBudoucichZapisu() {
+  const dnes = businessDateISO();
+  const za = (n: number) => { const d = new Date(`${dnes}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const pohyby = [
+    { kind: 'kegovani', date: za(2), qty: 63, beer_id: 'b-12sv', package_id: 'p-keg30' },
+    { kind: 'staceni', date: za(4), qty: 120, beer_id: 'b-12sv', package_id: 'p-pet1' },
+    { kind: 'fasovani', date: za(4), qty: -6, beer_id: 'b-12sv', package_id: 'p-pet1' },
+  ] as Movement[];
+  return <div style={{ maxWidth: 420 }}><BudouciZapisyPruh pohyby={pohyby} dnes={dnes} otevri={() => {}} /></div>;
 }
 
 /** Okno stáčení se skutečným přepínačem dne — plán je vymyšlený, datum zápisu drží stav. */
@@ -186,6 +200,7 @@ const OBRAZOVKY = {
       return <div style={{ maxWidth: 640 }}><StaceniBezTanku kegging={kegging} tanks={data.cellar_tanks as any} beers={data.beers as any} packages={data.packages as any} onZmena={() => {}} /></div>;
     },
   },
+  budouciZapisy: { popis: 'Sklad → pruh „zápisy na den po dnešku"', vykresli: () => <NahledBudoucichZapisu /> },
   rozbor: { popis: 'Rozbor (týden / měsíc)', vykresli: () => <div style={{ maxWidth: 520 }}><RozborScreen setPage={() => {}} /></div> },
   costocit: { popis: 'Domů → Co stočit', vykresli: () => <div style={{ maxWidth: 420 }}><CoStocitOkno setPage={() => {}} sudy lahve /></div> },
   // Výdej ze skladu — tatáž komponenta se jen přepíná tabulkou, takže
