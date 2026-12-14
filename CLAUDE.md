@@ -373,6 +373,31 @@
 - Jména ze starých tabulek, která jsou jen varianta názvu odběratele (a nejsou přiřazená), přiřazuje správce tlačítkem
   „Přiřadit odběratele" nahoře ve Statistika → Odběratelé — Claude je nepřiřazuje (pravidlo „Data neopravuj").
 
+## Statistika → Odběratelé: grafy podílu a výběr odběratelů na telefonu (14. 12. 2026)
+- Majitel 14. 12. 2026: „udělej u odběratelů i grafy, ve kterých bude znázorněno, jaký odběratel má kolik % odběru celkem,
+  atd." Pod kartou „Podíl z celku" jsou dvě karty (`GrafyPodilu.tsx`, data `lib/podilGrafy.ts`): **Kdo kolik odebírá**
+  (žebříček: 10 největších + vybraní navíc, zbytek jako „Ostatní odběratelé (N)", nepřiřazená jména ze starých tabulek zvlášť;
+  pohled Podíl | Sudy × lahve, volba v `statistika_podil_graf`) a **Podíl vybraných po měsících** (jen když je někdo vybraný;
+  čárkovaně průměr za období, běžící měsíc světleji, měsíc bez odběru sloupec nemá). Pod každým grafem je rozbalovací
+  tabulka s týmiž čísly. Co se do odběru počítá, je na jednom místě (`radkyOdberu` v `lib/podilOdberatele.ts`) — žebříček,
+  měsíce i tabulka podílu čtou z něj; pravidlo se mění tam, ne v grafu.
+- **Popisky nad sloupci podle měsíce, ne podle pořadí.** Recharts nekreslí sloupec s nulovou nebo chybějící hodnotou, takže se
+  pořadí popisků posune, a do kreslící funkce (`LabelList content`) se řádek dat vůbec nepředává (jen `value` a `index`). Text
+  se proto předpočítá ve `valueAccessor` (ten řádek dat dostane — `textPopisku`). Běžné testy popisky neuvidí (v jsdom nemá
+  graf rozměr), proto je `GrafyPodilu.kresleni.test.tsx`: graf dostane pevnou velikost, nakreslí se a čte se text v SVG.
+  Stejnou vadu má starší `popisekSloupcu` v `StatistikaVystav.tsx`: u odběratele s prázdnými úvodními měsíci chybí v grafu
+  „Odběr po měsících" popisky hodnot — sjednotit jen na přání majitele.
+- **Výběr odběratelů bez vnitřního posuvníku** (majitel 14. 12. 2026 se snímkem telefonu: „ten sroller se blbě na telefonu
+  posouvá"): `VyberOdberatelu.tsx` — nahoře řádek „Vybraní" (klepnutím na × se odebere), 12 největších hned, zbytek za
+  „Ukázat všechny (N)", při hledání (bez háčků) se ukážou všichni nalezení. Okno s vlastním posuvníkem (`max-h-*` +
+  `overflow-y-auto`) uvnitř posuvné stránky na dotykovém displeji zachytává tah a stránka se nehýbe — nevracet, test to hlídá.
+- **Hustota zobrazení S / XS rušila levý odstup polí s ikonou** (`index.css`): pravidlo hustoty nastavovalo všem polím
+  `padding-left/right` s `!important`, takže `!pl-9` u hledání s lupou se smrštilo na ~5 px a lupa seděla přes text (majitel má
+  hustotu S). Teď hustota odsazuje jen pole, která si vodorovný odstup nezadala (`:not([class*="px-"])…`, stejně jako mobilní
+  pravidlo výš v témže souboru). Týká se všech polí s ikonou (hledání v Odběratelích, Archivu, Haccp, Inventuře, Vrácení piva…);
+  pole s vlastním `px-*` (kolem 50 míst, `!px-1.5` až `!px-3`) si při hustotě S/XS ponechají svůj odstup místo vynuceného
+  6 / 5 px. `hustotaPoli.test.ts` čte CSS.
+
 ## Procenta tanku
 - Majitel 3. 12. 2026: „U stavu tanku vždycky ukazuj procenta z 75 hl, což je kapacita tanku." Stav náplně (Plocha —
   `PrehledTankuPlocha.tsx`, Sklep — `Cellar.tsx`, `UkazatelPlnosti`) je vždy z kapacity nádoby (`kapacitaTanku` v
