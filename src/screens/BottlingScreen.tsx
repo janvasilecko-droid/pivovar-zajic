@@ -10,6 +10,7 @@ import { BottlingPlan, getPlanSeenAt, markPlanSeenAt, isPlanUnseen, isBottlingMa
 import { BottlingPlanBottler } from '../components/BottlingPlanBottler';
 import { isLastWeekOfMonth, cleanupMonthKey, writeMonthlyCleanupStage, isMonthlyLineDone, markMonthlyLineDone } from '../lib/monthlyCleanup';
 import { businessDateISO } from '../lib/businessDate';
+import { dnesNeboDen, dotazZapisuDopredu } from '../lib/denZapisu';
 import { vychoziZdrojovySud } from '../lib/zdrojovySud';
 import VyberZdrojovehoSudu from '../components/VyberZdrojovehoSudu';
 import { objemCesky } from '../components/VyberObalu';
@@ -979,6 +980,9 @@ export default function BottlingScreen({
       chyba('Je zadaný počet sudů, ale ne jejich velikost. Vyber velikost sudu — bez ní se sudy ze skladu neodečtou.');
       return;
     }
+    // 📅 Úprava na den, který teprve bude: stejná otázka jako při zápisu (add) — Sklad ho do toho dne nepočítá.
+    const dopredu = dotazZapisuDopredu([editingRow.entry_date], businessDateISO(), 'staceni');
+    if (dopredu && !(await potvrd(dopredu, { titulek: 'Datum je v budoucnu', potvrdit: 'Ano, zapsat dopředu', zrusit: 'Změnit den' }))) return;
     try {
       const selectedBeer = beers.find(b => b.id === editingRow.beer_id);
       const selectedPkg = packages.find(p => p.id === editingRow.package_id);
@@ -1125,6 +1129,12 @@ export default function BottlingScreen({
     }
     const filled = zdrojRadku.filter(jeVyplneny);
     if (filled.length === 0) { setErr('Vyplň alespoň jeden řádek (obal a množství).'); return false; }
+
+    // 📅 Den, který teprve bude: stáčení se zapisuje, až když proběhlo, takže datum dopředu je
+    // skoro vždy přehmat v kalendáři — a Sklad ho do toho dne nepočítá (stejná otázka jako
+    // u KEGů, viz Kegging.tsx). Nezakazuje se; „Změnit den" nechá rozepsané řádky ve formuláři.
+    const dopredu = dotazZapisuDopredu(filled.map((r) => datumRadku(r, date)), businessDateISO(), 'staceni');
+    if (dopredu && !(await potvrd(dopredu, { titulek: 'Datum je v budoucnu', potvrdit: 'Ano, zapsat dopředu', zrusit: 'Změnit den' }))) return false;
 
     // 🔒 Stejné varování jako u KEGů — zápis do už napočítaného měsíce se
     // nezakazuje, jen se na to nahlas upozorní (viz Kegging.tsx a
@@ -1718,7 +1728,7 @@ export default function BottlingScreen({
                   .map((p) => ({ p, qty: soucetUlozenehoDnes(rows, date, b.id, p.id) }))
                   .filter((x) => x.qty > 0);
                 if (jizPacky.length === 0) return { filled: false, label: '' };
-                return { filled: true, label: `dnes ${jizPacky.map((x) => `${x.qty}×${Math.round(Number(x.p.volume_l) * 100) / 100}`).join(', ')}` };
+                return { filled: true, label: `${dnesNeboDen(date, businessDateISO())} ${jizPacky.map((x) => `${x.qty}×${Math.round(Number(x.p.volume_l) * 100) / 100}`).join(', ')}` };
               }}
             />
           </div>
@@ -1819,7 +1829,7 @@ export default function BottlingScreen({
             <button type="button" className="btn-ghost !rounded text-xs font-bold min-h-[44px] px-3.5" onClick={() => void vymazVse()}><Trash2 className="ikona-text" /> Vymazat vše</button>
           </div>
           <DnesUlozeno
-            nadpis={`${date === businessDateISO() ? 'Dnes' : date} stočeno do lahví`}
+            nadpis={`${date === businessDateISO() ? 'Dnes' : dnesNeboDen(date, businessDateISO())} stočeno do lahví`}
             polozky={dnesLahve(rows, date, packages)}
             beers={beers}
             onUpravit={(p) => setUpravaPiva(p.beerId)}

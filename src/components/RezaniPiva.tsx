@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Minus, Plus, Scissors } from 'lucide-react';
 import { supabase, beerBg, beerBorder, beerText, type Beer, type CellarTank, type Package } from '../lib/supabase';
 import { businessDateISO } from '../lib/businessDate';
+import { dotazZapisuDopredu } from '../lib/denZapisu';
 import { litryRezu, popisRezu, vyslednePivoRezu, problemyRezu, rozdelPodilB, rozdelRez, tankyKRezu } from '../lib/rezani';
 import { oznacDoSuduOdberatele } from '../lib/sudyOdberatele';
 import { odectiSudyDoRezu } from '../lib/rezaniSudy';
@@ -178,6 +179,9 @@ export default function RezaniPiva({
         if (!ok) return;
       }
     }
+    // 📅 Den, který teprve bude: řez se zapisuje, až když proběhl, a Sklad ho do toho dne nepočítá (14. 12. 2026).
+    const dopredu = dotazZapisuDopredu([datum], businessDateISO(), 'staceni');
+    if (dopredu && !(await potvrd(dopredu, { titulek: 'Datum je v budoucnu', potvrdit: 'Ano, zapsat dopředu', zrusit: 'Změnit den' }))) return;
     if (mesicUzamcen(datum)) {
       const ok = await potvrd(
         `Měsíc ${datum.slice(0, 7)} už má napočítanou inventuru. Zápis do něj změní číslo, které je už uzavřené.\n\nOpravdu zapsat do už napočítaného měsíce?`,

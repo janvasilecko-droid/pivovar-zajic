@@ -12,6 +12,8 @@ import { supabase, type Beer, type EntryRow, type Package } from './supabase';
 import { chyba, potvrd, toastZpet } from './toast';
 import { zavibruj } from './haptika';
 import { podezreleMnozstvi } from './kontrolaZadani';
+import { businessDateISO } from './businessDate';
+import { dotazZapisuDopredu } from './denZapisu';
 import {
   celeCislo, klicObjemu, planDatumPivo, planLahve, planSmazaniRadku, planSudy, popisObjemu,
   type KontextPlanu, type Plan, type RadekTabulky,
@@ -96,8 +98,17 @@ export function upravyStaceni({ rows, setRows, packages, beers, getBatchId, nact
     return proved(planSmazaniRadku(radek));
   }
 
-  function upravDatumPivo(radek: RadekTabulky, zmena: { datum: string; beerId: string }): Promise<boolean> {
-    return proved(planDatumPivo(radek, zmena, beers, ctx()));
+  /**
+   * Změna dne a piva celé šarže. Na den, který teprve bude, se zeptá — stejně jako zápis stáčení:
+   * Sklad ho do toho dne nepočítá a datum dopředu je skoro vždy přehmat v kalendáři (14. 12. 2026).
+   */
+  async function upravDatumPivo(radek: RadekTabulky, zmena: { datum: string; beerId: string }): Promise<boolean> {
+    const plan = planDatumPivo(radek, zmena, beers, ctx());
+    if (plan.ok && plan.operace) {
+      const dotaz = dotazZapisuDopredu([zmena.datum], businessDateISO(), 'staceni');
+      if (dotaz && !(await potvrd(dotaz, { titulek: 'Datum je v budoucnu', potvrdit: 'Ano, zapsat dopředu', zrusit: 'Změnit den' }))) return false;
+    }
+    return proved(plan);
   }
 
   return { upravLahve, upravSudy, smazRadek, upravDatumPivo };

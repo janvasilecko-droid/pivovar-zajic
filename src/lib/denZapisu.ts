@@ -104,12 +104,22 @@ export function dnyDopredu(dny: (string | null | undefined)[], dnes: string): st
   return [...new Set(budouci)].sort();
 }
 
+/** Co se zapisuje — podle toho se mění věta v otázce o dni, který teprve bude. */
+export type CoSeZapisuje = 'vydej' | 'staceni';
+
 /**
- * Otázka před zápisem výdeje na den, který teprve bude. Výdej se zapisuje,
- * až když se stal — datum dopředu je skoro vždy přehmat v kalendáři (jiný
- * měsíc, jiný rok). Nezakazuje se, jen se na to nahlas zeptá.
+ * Otázka před zápisem na den, který teprve bude. Výdej i stáčení se zapisují,
+ * až když se staly — datum dopředu je skoro vždy přehmat v kalendáři (jiný
+ * měsíc, jiný rok, středa tohoto týdne místo středy minulého). Nezakazuje se,
+ * jen se na to nahlas zeptá.
+ *
+ * U stáčení otázka říká i následek: Sklad počítá jen do dneška, takže zápis
+ * na budoucí den ve Skladu nepřibude, dokud ten den nenastane (majitel
+ * 14. 12. 2026: „zadal sem stáčení na minulý týden, ale furt mi Sklad
+ * ukazuje stejný data" — šest zápisů mělo den, který teprve měl nastat,
+ * a appka se při uložení na nic neptala).
  */
-export function otazkaDnuDopredu(dny: string[], dnes: string): string {
+export function otazkaDnuDopredu(dny: string[], dnes: string, co: CoSeZapisuje = 'vydej'): string {
   const popisy = dny.map((d) => {
     const p = popisDne(d, dnes);
     return p ? `${p.text} (${p.kdy})` : d;
@@ -117,5 +127,28 @@ export function otazkaDnuDopredu(dny: string[], dnes: string): string {
   const uvod = popisy.length === 1
     ? `Den ${popisy[0]} teprve bude.`
     : `Tyhle dny teprve budou: ${popisy.join(', ')}.`;
-  return `${uvod} Výdej se zapisuje, až když se stal — nejde o přehmat v datu?\n\nOpravdu zapsat dopředu?`;
+  const veta = co === 'staceni'
+    ? 'Stáčení se zapisuje, až když proběhlo — nejde o přehmat v datu? Sklad ho započítá až v ten den.'
+    : 'Výdej se zapisuje, až když se stal — nejde o přehmat v datu?';
+  return `${uvod} ${veta}\n\nOpravdu zapsat dopředu?`;
+}
+
+/**
+ * Otázka před uložením, když některý z dnů zápisu teprve bude. Pro samé dnešní
+ * a minulé dny je `null` — nic se neptá. Řádky z fotky mají každý svůj den,
+ * proto bere víc dnů najednou a ptá se jednou.
+ */
+export function dotazZapisuDopredu(dny: (string | null | undefined)[], dnes: string, co: CoSeZapisuje = 'vydej'): string | null {
+  const dopredu = dnyDopredu(dny, dnes);
+  return dopredu.length > 0 ? otazkaDnuDopredu(dopredu, dnes, co) : null;
+}
+
+/**
+ * Den pro popisek u uložených zápisů: „dnes", jinak den krátce („st 9. 12.").
+ * Dřív tam stálo vždy „dnes" (dlaždice piva) nebo holé „2026-12-09" (nadpis
+ * seznamu) — zápis na jiný den se tvářil jako dnešní a den z kalendáře šel
+ * špatně přečíst. Neplatné datum se vrací tak, jak je.
+ */
+export function dnesNeboDen(den: string, dnes: string): string {
+  return den === dnes ? 'dnes' : (kratkyPopisDne(den, dnes) ?? den);
 }

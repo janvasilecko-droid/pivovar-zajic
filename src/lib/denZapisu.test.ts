@@ -2,7 +2,7 @@
 // fasování napsat zpětně") — jak se o dni mluví vůči dnešku a kdy se appka
 // před uložením zeptá.
 import { describe, expect, it } from 'vitest';
-import { dnyDopredu, dovetekDne, dovetekDnu, kratkyPopisDne, otazkaDnuDopredu, popisDne } from './denZapisu';
+import { dnesNeboDen, dnyDopredu, dotazZapisuDopredu, dovetekDne, dovetekDnu, kratkyPopisDne, otazkaDnuDopredu, popisDne } from './denZapisu';
 
 const DNES = '2026-12-02'; // středa
 
@@ -112,6 +112,69 @@ describe('otazkaDnuDopredu', () => {
   it('víc dnů (řádky z fotky): vyjmenuje všechny', () => {
     const otazka = otazkaDnuDopredu(['2026-12-03', '2027-01-01'], DNES);
     expect(otazka).toContain('Tyhle dny teprve budou: čtvrtek 3. 12. (zítra), pátek 1. 1. 2027 (za 30 dní).');
+  });
+
+  it('výdej: věta zůstává, jaká byla (Fasování, Prodejna, Odpis)', () => {
+    expect(otazkaDnuDopredu(['2026-12-30'], DNES)).toContain('Výdej se zapisuje, až když se stal — nejde o přehmat v datu?');
+    expect(otazkaDnuDopredu(['2026-12-30'], DNES, 'vydej')).toBe(otazkaDnuDopredu(['2026-12-30'], DNES));
+  });
+
+  it('stáčení: věta o stáčení a následek pro Sklad', () => {
+    const otazka = otazkaDnuDopredu(['2026-12-30'], DNES, 'staceni');
+    expect(otazka).toContain('Stáčení se zapisuje, až když proběhlo');
+    expect(otazka).toContain('Sklad ho započítá až v ten den.');
+    expect(otazka).not.toContain('Výdej');
+    expect(otazka.endsWith('Opravdu zapsat dopředu?')).toBe(true);
+  });
+});
+
+// Majitel 14. 12. 2026 (pondělí): šest zápisů stáčení mělo středu 16. 12. místo minulé středy 9. 12.
+// a appka se při uložení na nic neptala; Sklad (počítá jen do dneška) je pak neukázal.
+describe('dotazZapisuDopredu — otázka před uložením', () => {
+  const PONDELI = '2026-12-14';
+
+  it('dnešek a minulé dny: nic se neptá', () => {
+    expect(dotazZapisuDopredu(['2026-12-14'], PONDELI, 'staceni')).toBeNull();
+    expect(dotazZapisuDopredu(['2026-12-09'], PONDELI, 'staceni')).toBeNull();
+    expect(dotazZapisuDopredu(['2026-12-09', '2026-12-14', '2026-11-02'], PONDELI, 'staceni')).toBeNull();
+  });
+
+  it('středa tohoto týdne místo minulé: zeptá se a řekne, který den a za kolik', () => {
+    const otazka = dotazZapisuDopredu(['2026-12-16'], PONDELI, 'staceni');
+    expect(otazka).toContain('Den středa 16. 12. (za 2 dny) teprve bude.');
+    expect(otazka).toContain('Sklad ho započítá až v ten den.');
+  });
+
+  it('zítřek je už dopředu', () => {
+    expect(dotazZapisuDopredu(['2026-12-15'], PONDELI, 'staceni')).toContain('Den úterý 15. 12. (zítra) teprve bude.');
+  });
+
+  it('víc řádků (z fotky): jedna otázka, každý budoucí den jednou, dnešní a minulé se nepočítají', () => {
+    const otazka = dotazZapisuDopredu(['2026-12-16', '2026-12-09', '2026-12-16', '2026-12-18', '2026-12-14'], PONDELI, 'staceni');
+    expect(otazka).toContain('Tyhle dny teprve budou: středa 16. 12. (za 2 dny), pátek 18. 12. (za 4 dny).');
+  });
+
+  it('prázdné a neplatné dny se přeskočí; neplatné „dnes" nic nehádá', () => {
+    expect(dotazZapisuDopredu(['', null, undefined, '2026-02-31'], PONDELI, 'staceni')).toBeNull();
+    expect(dotazZapisuDopredu(['2026-12-16'], '', 'staceni')).toBeNull();
+  });
+
+  it('bez druhého parametru se ptá jako u výdeje', () => {
+    expect(dotazZapisuDopredu(['2026-12-16'], PONDELI)).toContain('Výdej se zapisuje');
+  });
+});
+
+describe('dnesNeboDen — popisek u uloženého zápisu', () => {
+  it('dnešek je „dnes", jiný den krátce s dnem v týdnu', () => {
+    expect(dnesNeboDen('2026-12-14', '2026-12-14')).toBe('dnes');
+    expect(dnesNeboDen('2026-12-09', '2026-12-14')).toBe('st 9. 12.');
+    expect(dnesNeboDen('2026-12-16', '2026-12-14')).toBe('st 16. 12.');
+    expect(dnesNeboDen('2025-12-31', '2026-01-02')).toBe('st 31. 12. 2025');
+  });
+
+  it('neplatné datum se vrátí tak, jak je (nikdy prázdný popisek)', () => {
+    expect(dnesNeboDen('2026-02-31', '2026-12-14')).toBe('2026-02-31');
+    expect(dnesNeboDen('', '2026-12-14')).toBe('');
   });
 });
 

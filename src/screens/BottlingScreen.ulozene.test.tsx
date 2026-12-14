@@ -283,6 +283,52 @@ describe('Lahve → Zápis: úprava uloženého stáčení', { timeout: 15_000 }
     expect(h.chyba).not.toHaveBeenCalled();
   });
 
+  // Majitel 14. 12. 2026: záznamy stáčení na budoucí středu a Sklad (počítá jen do dneška) je neukázal —
+  // úprava dne záznamu se proto před uložením na den, který teprve bude, zeptá (dnes je 15. 10.).
+  describe('úprava dne celého záznamu', () => {
+    async function otevriUpravuZaznamu() {
+      otevri();
+      await otevriUpravuSvetle();
+      fireEvent.click(within(uprava()).getByRole('button', { name: 'Podrobnosti: 12° Světlá' }));
+      const zaznamy = await screen.findAllByTestId('zaznam-staceni');
+      fireEvent.click(within(zaznamy[1]).getByLabelText('Upravit záznam'));
+      await screen.findByText('Upravit záznam stáčení lahví');
+      // „Datum" je i ve formuláři pod dlaždicemi — hledá se jen ve formuláři okna (to má pole „Množství").
+      const formular = screen.getByText('Množství (ks)').closest('form') as HTMLElement;
+      return within(formular).getByText('Datum').parentElement!.querySelector('input') as HTMLInputElement;
+    }
+
+    it('na den, který teprve bude (středa 21. 10.), se zeptá; „Změnit den" nic nezapíše', async () => {
+      h.potvrd.mockResolvedValue(false);
+      const datum = await otevriUpravuZaznamu();
+      fireEvent.change(datum, { target: { value: '2026-10-21' } });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Uložit změny' })); });
+      await waitFor(() => expect(h.potvrd).toHaveBeenCalledTimes(1));
+      expect(h.potvrd.mock.calls[0][0]).toContain('Den středa 21. 10. (za 6 dní) teprve bude.');
+      expect(h.potvrd.mock.calls[0][1]).toMatchObject({ titulek: 'Datum je v budoucnu', zrusit: 'Změnit den' });
+      expect(h.operace).toEqual([]);
+      expect(screen.getByText('Upravit záznam stáčení lahví')).toBeTruthy(); // okno zůstalo otevřené
+    });
+
+    it('po potvrzení se záznam přesune přesně na ten den', async () => {
+      h.potvrd.mockResolvedValue(true);
+      const datum = await otevriUpravuZaznamu();
+      fireEvent.change(datum, { target: { value: '2026-10-21' } });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Uložit změny' })); });
+      await waitFor(() => expect(h.operace).toHaveLength(1));
+      expect(h.operace[0]).toMatchObject({ typ: 'update', ids: ['r2'], zmena: { entry_date: '2026-10-21' } });
+    });
+
+    it('minulý den se na nic neptá', async () => {
+      const datum = await otevriUpravuZaznamu();
+      fireEvent.change(datum, { target: { value: '2026-10-13' } });
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Uložit změny' })); });
+      await waitFor(() => expect(h.operace).toHaveLength(1));
+      expect(h.operace[0]).toMatchObject({ typ: 'update', ids: ['r2'], zmena: { entry_date: '2026-10-13' } });
+      expect(h.potvrd).not.toHaveBeenCalled();
+    });
+  });
+
   it('„Hotovo" úpravu zavře; seznam zůstane', async () => {
     otevri();
     await otevriUpravuSvetle();

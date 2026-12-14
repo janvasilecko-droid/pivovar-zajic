@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import KeggingScreen from './Kegging';
+import { potvrd } from '../lib/toast';
 
 type Radek = Record<string, unknown>;
 type Odpoved = Promise<{ data: unknown; error: null }>;
@@ -169,6 +170,43 @@ describe('Přefuk KEG — do řezu', () => {
     fireEvent.submit(formular);
     await waitFor(() => expect(h.vlozeno).toHaveLength(1));
     expect(h.vlozeno[0]).toMatchObject({ from_package_id: 'pkg-30', to_package_id: 'pkg-20', to_count: 1, note: null });
+  });
+
+  // Dnes je středa 7. 1. 2026. Přefuk na den, který teprve bude, se před uložením zeptá (Sklad počítá jen do dneška).
+  it('přefuk na den po dnešku: zeptá se; „Změnit den" nic nezapíše', async () => {
+    vi.mocked(potvrd).mockResolvedValueOnce(false);
+    otevri();
+    const formular = await vyplnZe('beer-10', 'pkg-30', '1');
+    fireEvent.click(screen.getByLabelText('Do řezu (nic se nepřičte)'));
+    fireEvent.change(formular.querySelector('input[type="date"]') as HTMLInputElement, { target: { value: '2026-01-09' } });
+    fireEvent.submit(formular);
+    await waitFor(() => expect(potvrd).toHaveBeenCalledTimes(1));
+    const [text, opts] = vi.mocked(potvrd).mock.calls[0];
+    expect(text).toContain('Den pátek 9. 1. (za 2 dny) teprve bude.');
+    expect(opts).toMatchObject({ titulek: 'Datum je v budoucnu', zrusit: 'Změnit den' });
+    expect(h.vlozeno).toHaveLength(0);
+  });
+
+  it('po potvrzení se přefuk zapíše přesně na vybraný den; minulý den se neptá', async () => {
+    otevri();
+    const formular = await vyplnZe('beer-10', 'pkg-30', '1');
+    fireEvent.click(screen.getByLabelText('Do řezu (nic se nepřičte)'));
+    fireEvent.change(formular.querySelector('input[type="date"]') as HTMLInputElement, { target: { value: '2026-01-09' } });
+    fireEvent.submit(formular);
+    await waitFor(() => expect(h.vlozeno).toHaveLength(1));
+    expect(h.vlozeno[0]).toMatchObject({ entry_date: '2026-01-09' });
+    // První otázka je ta o budoucím dni (další, o skladu, patří k vymyšlenému stavu skladu v testu).
+    expect(String(vi.mocked(potvrd).mock.calls[0][0])).toContain('Den pátek 9. 1. (za 2 dny) teprve bude.');
+
+    vi.mocked(potvrd).mockClear();
+    h.vlozeno.length = 0;
+    const druhy = await vyplnZe('beer-10', 'pkg-30', '1');
+    fireEvent.click(screen.getByLabelText('Do řezu (nic se nepřičte)'));
+    fireEvent.change(druhy.querySelector('input[type="date"]') as HTMLInputElement, { target: { value: '2026-01-05' } });
+    fireEvent.submit(druhy);
+    await waitFor(() => expect(h.vlozeno).toHaveLength(1));
+    expect(h.vlozeno[0]).toMatchObject({ entry_date: '2026-01-05' });
+    expect(vi.mocked(potvrd).mock.calls.some(([text]) => String(text).includes('teprve bude'))).toBe(false);
   });
 
   it('stejný sud ZE a DO se dál odmítne; při „Do řezu" se to nehlídá', async () => {

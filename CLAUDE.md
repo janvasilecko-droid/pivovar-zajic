@@ -402,6 +402,24 @@
   v Playwrightu okno 360 × 340 a klepnout na dlaždici piva; klávesnici jde napodobit podvrženým `window.visualViewport`.
   Hodnoty (400 px, 44 px cíle) měň jen s měřením v prohlížeči, ne od oka.
 
+## Den zápisu stáčení — zápis na budoucí den se ptá (14. 12. 2026)
+- Majitel 14. 12. 2026: „zadal sem stáčení na minulý týden, ale furt mi Sklad ukazuje stejný data" a „když se klikne u zadání
+  na určitý datum, tak se to musí připsat na ten datum". Šest zápisů stáčení KEG (63 sudů) mělo den 16. 12. (středa tohoto týdne)
+  místo minulé středy 9. 12. **Sklad počítá jen do dneška** (`Stock.tsx`: `monthEnd` = min(konec měsíce, dnes)), takže zápis
+  na budoucí den se v něm neukáže, dokud ten den nenastane — chyba Skladu to není. Den z „Jiné" appka uložila přesně takový, jaký
+  byl vybraný (zkoušeno na skutečné obrazovce, `Kegging.denZapisu.test.tsx`; i na staré verzi kódu); žádná cesta kódu den
+  neposouvá, nejspíš byla v kalendáři vybraná jiná středa. Na výslovnou žádost („tak to změň") jsem těch šest záznamů přepsal
+  na 9. 12. (jen `entry_date`, jen ta id, WHERE na id + původní den); jinak platí „Data neopravuj".
+- Stáčení KEG i lahví se teď **před uložením zeptá, když je den zápisu po dnešku** — zápis z formuláře i z okna s kusy, úprava
+  uloženého záznamu, změna dne celé šarže v tabulce lahví, Řezání a Přefuk KEG: `dotazZapisuDopredu(dny, dnes, 'staceni')` v `src/lib/denZapisu.ts`
+  (tlačítka „Ano, zapsat dopředu" / „Změnit den"; „Změnit den" nechá rozepsané řádky ve formuláři). Fasování a odpis se ptaly už
+  dřív, stejnou funkcí s větou o výdeji. Neplatné a dnešní/minulé dny se na nic neptají; řádky z fotky mají každý svůj den
+  a ptá se jednou.
+- Popisky uloženého říkají vybraný den („st 9. 12. stočeno KEG", „st 9. 12. 3×30") místo „dnes" a holého 2026-12-09
+  (`dnesNeboDen`).
+- **Když majitel hlásí „Sklad nereaguje na stáčení / lahve":** nejdřív přečíst `kegging` a `bottling` s `entry_date` po dnešku
+  (Node, jen čtení) — nehádat. Teprve pak hledat jinde.
+
 ## Odběratel ze zprávy a naučené zkratky
 - Majitel 2. 12. 2026 ke zprávě od Petra „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva
   takhle, tak je odběratel Míla, Lokálka" (v katalogu „Lokálka Říčany"), ne Petr, který objednávky jen předává. „mi/mně"

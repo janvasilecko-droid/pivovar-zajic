@@ -9,6 +9,7 @@ import { KeggingChecklistModal, KeggingChecklistBody, isStartChecklistCompleteFo
 import { autoLogKegSanitationFromChecklist, isLastWeekOfMonth } from '../lib/kegSanitation';
 import { cleanupMonthKey, writeMonthlyCleanupStage, isMonthlyLineDone, markMonthlyLineDone } from '../lib/monthlyCleanup';
 import { businessDateISO } from '../lib/businessDate';
+import { dnesNeboDen, dotazZapisuDopredu } from '../lib/denZapisu';
 import { EmptyState, Spinner, Modal } from '../components/ui';
 import { isoWeekKey, weekRange } from '../components/WeeklyOrderSummaryCard';
 
@@ -496,6 +497,9 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
   async function saveEditedRow(e: React.FormEvent) {
     e.preventDefault();
     if (!editingRow) return;
+    // 📅 Úprava na den, který teprve bude: stejná otázka jako při zápisu (add) — Sklad ho do toho dne nepočítá.
+    const dopredu = dotazZapisuDopredu([editingRow.entry_date], businessDateISO(), 'staceni');
+    if (dopredu && !(await potvrd(dopredu, { titulek: 'Datum je v budoucnu', potvrdit: 'Ano, zapsat dopředu', zrusit: 'Změnit den' }))) return;
     try {
       const selectedBeer = beers.find(b => b.id === editingRow.beer_id);
       const selectedPkg = packages.find(p => p.id === editingRow.package_id);
@@ -1153,6 +1157,13 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
     ];
     if (filled.length === 0) { setErr('Vyplň alespoň jeden řádek (pivo, obal a množství).'); return false; }
 
+    // 📅 Den, který teprve bude: stáčení se zapisuje, až když proběhlo, takže datum dopředu
+    // je skoro vždy přehmat v kalendáři — a Sklad ho do toho dne nepočítá (14. 12. 2026: šest
+    // zápisů s budoucí středou a „Sklad ukazuje pořád stejné"). Nezakazuje se, jen se zeptá;
+    // „Změnit den" nechá rozepsané řádky ve formuláři. Řádky z fotky mají každý svůj den.
+    const dopredu = dotazZapisuDopredu(filled.map((r) => r.datum), businessDateISO(), 'staceni');
+    if (dopredu && !(await potvrd(dopredu, { titulek: 'Datum je v budoucnu', potvrdit: 'Ano, zapsat dopředu', zrusit: 'Změnit den' }))) return false;
+
     // 🔒 Zápis do měsíce, který je už napočítaný (fyzická/schválená
     // inventura), nezakazujeme — legitimní dodatečná oprava se stát může —
     // ale nahlas na to upozorníme. Přesně tohle byl případ Manea (6. 9.):
@@ -1486,6 +1497,9 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
     // a chybu odhalil až Hloubkový audit, ne zadání samotné. Zápis dál
     // nezakazujeme (viz stockLedger.ts — appka schválně nic neořezává), jen
     // se předem zeptáme, ať to není omyl v počtu.
+    // 📅 Den, který teprve bude: přefuk se zapisuje, až když proběhl, a Sklad ho do toho dne nepočítá.
+    const dopreduPf = dotazZapisuDopredu([pfDate], businessDateISO(), 'staceni');
+    if (dopreduPf && !(await potvrd(dopreduPf, { titulek: 'Datum je v budoucnu', potvrdit: 'Ano, zapsat dopředu', zrusit: 'Změnit den' }))) return;
     const kAvailable = `${pfBeerId}__${pfFromPkgId}`;
     const available = currentStockMap?.get(kAvailable) ?? 0;
     if (fromCount > available) {
@@ -1893,8 +1907,9 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
                   .map((p) => ({ p, qty: jizUlozenoDnes(b.id, p.id) }))
                   .filter((x) => x.qty > 0);
                 if (jizPacky.length === 0) return jenPlan ? { filled: true, label: jenPlan } : { filled: false, label: '' };
-                const dnes = `dnes ${jizPacky.map((x) => `${x.qty}×${Math.round(Number(x.p.volume_l))}`).join(', ')}`;
-                return { filled: true, label: sPoznamkou(dnes) };
+                // „dnes", nebo vybraný den („st 9. 12.") — zápis na jiný den se nesmí tvářit jako dnešní.
+                const ulozeno = `${dnesNeboDen(date, businessDateISO())} ${jizPacky.map((x) => `${x.qty}×${Math.round(Number(x.p.volume_l))}`).join(', ')}`;
+                return { filled: true, label: sPoznamkou(ulozeno) };
               }}
             />
           </div>
@@ -1985,7 +2000,7 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
           </div>
 
           <DnesUlozeno
-            nadpis={`${date === businessDateISO() ? 'Dnes' : date} stočeno KEG`}
+            nadpis={`${date === businessDateISO() ? 'Dnes' : dnesNeboDen(date, businessDateISO())} stočeno KEG`}
             polozky={dnesPodleObalu(rows, date, packages)}
             beers={beers}
           />
