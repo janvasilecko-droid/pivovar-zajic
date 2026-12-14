@@ -67,8 +67,8 @@ function NahledOdberatelu({ rezim = 'jeden' }: { rezim?: 'jeden' | 'podil' }) {
     }
   }
   // 📊 Celek pro „Podíl z celku" (14. 12. 2026): navíc jedno jméno ze starých tabulek, které ještě není přiřazené, a stáčení po měsících.
-  orders.push({ id: 'no-x', place_name: 'Neznámé jméno', delivery_date: `${dnes.slice(0, 7)}-01`, order_date: `${dnes.slice(0, 7)}-01`, status: 'archiv' });
-  orderItems.push({ order_id: 'no-x', beer_id: 'b-12sv', package_id: 'p-keg30', quantity: 3 });
+  const nepriraz = { id: 'no-x', place_name: 'Neznámé jméno', delivery_date: `${dnes.slice(0, 7)}-01`, order_date: `${dnes.slice(0, 7)}-01`, status: 'archiv' };
+  const neprirazPolozky = [{ order_id: 'no-x', beer_id: 'b-12sv', package_id: 'p-keg30', quantity: 3 }];
   orderItems.push({ order_id: 'no-0', beer_id: 'b-11sv', package_id: 'p-lah05', quantity: 60 });
   orderItems.push({ order_id: 'no-1', beer_id: 'b-11sv', package_id: 'p-lah05', quantity: 120 });
   const sudy: any[] = [];
@@ -78,7 +78,7 @@ function NahledOdberatelu({ rezim = 'jeden' }: { rezim?: 'jeden' | 'podil' }) {
     sudy.push({ entry_date: den, beer_id: 'b-12sv', package_id: 'p-keg50', quantity: 24 }, { entry_date: den, beer_id: 'b-11sv', package_id: 'p-keg30', quantity: 20 }, { entry_date: den, beer_id: 'b-12tm', package_id: 'p-keg20', quantity: 8 });
     lahve.push({ entry_date: den, beer_id: 'b-11sv', package_id: 'p-lah05', quantity: 400 });
   }
-  const celek = { objednavky: orders, polozky: orderItems, sudy, lahve, neprirazenych: 1 };
+  const celek = { objednavky: [...orders, nepriraz], polozky: [...orderItems, ...neprirazPolozky], sudy, lahve, neprirazenych: 1 };
   const sloucena = new Map([['Lokálka Říčany', ['Dadali', 'Jona']]]);
   // Pohled a výběr se pamatují v telefonu — scénář je nastaví napevno, ať vypadá pokaždé stejně.
   ulozJson('statistika_odberatele_rezim', rezim);

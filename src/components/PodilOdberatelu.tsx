@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react';
 import { EmptyState } from './ui';
 import { Nadpis, Prepinac, barvyGrafu } from './StatistikaVystav';
 import VyberOdberatelu from './VyberOdberatelu';
+import GrafyPodilu from './GrafyPodilu';
 import {
   formatLitru, formatPodilu, moznostiObdobi, najdiObdobi, podilOdberatelu, popisDatumu, popisRozsahuDat, prvniDenDat,
   type DimenzePodilu, type RadekPodilu, type SrovnaniPodilu,
@@ -151,6 +152,12 @@ export default function PodilOdberatelu({ seznam, orders, orderItems, celek, oba
     [vybrani, srovnani, obdobi.od, obdobi.do, obalyMapa, pivaMapa, orders, orderItems, celek],
   );
 
+  // Grafy podílu odběratelů (14. 12. 2026): stejné objednávky a stejné období jako tabulka.
+  const vstupGrafu = useMemo(() => ({
+    objednavky: orders, polozky: orderItems, vsechnyObjednavky: celek.objednavky, vsechnyPolozky: celek.polozky,
+    obaly: obalyMapa, od: obdobi.od, do: obdobi.do, vybrani,
+  }), [orders, orderItems, celek, obalyMapa, obdobi.od, obdobi.do, vybrani]);
+
   const vystav = srovnani === 'vystav';
   const radky = dimenze === 'obaly' ? v.obaly : v.piva;
   const jeden = vybrani.length === 1;
@@ -256,6 +263,8 @@ export default function PodilOdberatelu({ seznam, orders, orderItems, celek, oba
           {zahrnuje.map((t) => <p key={t} data-testid="podil-zahrnuje">{t} (skupina závozu).</p>)}
         </div>
       </section>
+
+      <GrafyPodilu vstup={vstupGrafu} dnes={dnes} />
     </div>
   );
 }
