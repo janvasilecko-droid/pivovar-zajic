@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react';
 import { EmptyState } from './ui';
 import { Nadpis, Prepinac, barvyGrafu } from './StatistikaVystav';
 import VyberOdberatelu from './VyberOdberatelu';
+import PodilLetosLoni from './PodilLetosLoni';
 import {
   formatLitru, formatPodilu, moznostiObdobi, najdiObdobi, podilOdberatelu, popisDatumu, popisRozsahuDat, prvniDenDat,
   type DimenzePodilu, type RadekPodilu, type SrovnaniPodilu,
@@ -151,6 +152,14 @@ export default function PodilOdberatelu({ seznam, orders, orderItems, celek, oba
     [vybrani, srovnani, obdobi.od, obdobi.do, obalyMapa, pivaMapa, orders, orderItems, celek],
   );
 
+  const vstupLetosLoni = useMemo(
+    () => ({
+      nazvy: vybrani, srovnani, dnes, obaly: obalyMapa, piva: pivaMapa,
+      objednavky: orders, polozky: orderItems,
+      vsechnyObjednavky: celek.objednavky, vsechnyPolozky: celek.polozky, sudy: celek.sudy, lahve: celek.lahve,
+    }),
+    [vybrani, srovnani, dnes, obalyMapa, pivaMapa, orders, orderItems, celek],
+  );
   const vystav = srovnani === 'vystav';
   const radky = dimenze === 'obaly' ? v.obaly : v.piva;
   const jeden = vybrani.length === 1;
@@ -256,6 +265,8 @@ export default function PodilOdberatelu({ seznam, orders, orderItems, celek, oba
           {zahrnuje.map((t) => <p key={t} data-testid="podil-zahrnuje">{t} (skupina závozu).</p>)}
         </div>
       </section>
+
+      {vybrani.length > 0 && <PodilLetosLoni vstup={vstupLetosLoni} vystav={vystav} />}
     </div>
   );
 }
