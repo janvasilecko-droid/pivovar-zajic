@@ -87,8 +87,30 @@ describe('GrafyPodilu — kdo kolik odebírá', () => {
     expect(nadpis).toContain('nezávisle na přepínači „Podíl z“ výše');
     const legenda = txt(screen.getByTestId('graf-legenda'));
     expect(legenda).toContain('Vybraní');
-    expect(legenda).toContain('Ostatní odběratelé');
-    expect(legenda).toContain('Zbytek a nepřiřazená jména');
+    expect(legenda).toContain('Další odběratelé');
+    expect(legenda).toContain('Ostatní (součet) a nepřiřazená jména');
+    // slova v legendě sedí se slovy u řádků: „Ostatní (N)“ a „Nepřiřazená jména“ jsou ta světlá šeď, „Další odběratelé“ tmavší
+    expect(legenda).not.toContain('Zbytek');
+  });
+
+  it('„Další odběratelé“ se v legendě ukáže jen když je v grafu nějaký nevybraný jmenovaný odběratel', () => {
+    const { unmount } = vykresli(vstup({ vybrani: ['Alfa', 'Beta'] }));
+    const legenda = txt(screen.getByTestId('graf-legenda'));
+    expect(legenda).toContain('Vybraní');
+    expect(legenda).not.toContain('Další odběratelé');
+    expect(legenda).toContain('Ostatní (součet) a nepřiřazená jména');
+    unmount();
+    vykresli(vstup({ vybrani: [] }));
+    expect(txt(screen.getByTestId('graf-legenda'))).toContain('Další odběratelé');
+  });
+
+  it('značka ● v tabulce má klíč: čtečka řekne „(vybraný)“ a poznámka pod tabulkou ji vysvětlí', () => {
+    vykresli();
+    const alfa = screen.getByTestId('graf-zebricek-radek-Alfa');
+    expect(txt(alfa)).toContain('Alfa ●');
+    expect(alfa.querySelector('.sr-only')?.textContent).toBe(' (vybraný)');
+    expect(screen.getByTestId('graf-zebricek-radek-Beta').querySelector('.sr-only')).toBeNull();
+    expect(txt(screen.getByTestId('graf-zebricek-tabulka'))).toContain('● = vybraný odběratel');
   });
 
   it('bez nepřiřazených jmen věta nic o nich neříká', () => {
@@ -116,7 +138,7 @@ describe('GrafyPodilu — kdo kolik odebírá', () => {
     vykresli();
     expect(txt(screen.getByTestId('graf-legenda'))).toBe('SudyLahve');
     fireEvent.click(screen.getByRole('button', { name: 'Podíl' }));
-    expect(txt(screen.getByTestId('graf-legenda'))).toContain('Ostatní odběratelé');
+    expect(txt(screen.getByTestId('graf-legenda'))).toContain('Další odběratelé');
   });
 
   it('bez odběru v období se nekreslí nic (graf není z čeho)', () => {

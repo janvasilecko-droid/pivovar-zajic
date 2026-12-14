@@ -30,6 +30,12 @@ describe('sirkaTextu', () => {
     expect(sirkaTextu('WWWW', 11)).toBeGreaterThan(sirkaTextu('iiii', 11) * 3);
   });
 
+  it('pevná mezera (v popiscích „47 %“) je stejně široká jako obyčejná, ne jako neznámý znak', () => {
+    const pevna = String.fromCharCode(160);
+    expect(sirkaTextu(`47${pevna}%`, 10)).toBeCloseTo(sirkaTextu('47 %', 10), 6);
+    expect(sirkaTextu(pevna, 10)).toBeLessThan(3);
+  });
+
   it('znak, který tabulka nezná, se počítá jako široký — spíš se zkrátí, než aby přetekl', () => {
     expect(sirkaTextu('Ж', 10)).toBeGreaterThanOrEqual(8.5);
     expect(sirkaTextu('😀', 10)).toBeGreaterThanOrEqual(8.5);

@@ -17,7 +17,7 @@
 // Pořadí chipů se při klepnutí nemění a vybraný chip je stejně velký jako nevybraný (rámeček u obou, vybraný průhledný) —
 // jinak by se řádek za ním po klepnutí o dva pixely přeskládal a rychlé další klepnutí by mohlo trefit sousedního odběratele. Lupa je vedle pole, ne přes ně: pole v hustém zobrazení (Nastavení → Vzhled → S / XS)
 // mívalo vodorovné odsazení vynucené stylem a lupa by se kreslila přes text.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { hledejOdberatele, type OdberatelVeVyberu } from '../lib/statistikaOdberatele';
 
@@ -49,8 +49,29 @@ export default function VyberOdberatelu({ seznam, vybrani, onZmena, sloucena }: 
     return vybrani.filter((n) => !viditelni.has(n));
   }, [ukazani, vybrani]);
 
+  // Odebraný chip i „Zrušit výběr“ zmizí / vypnou se — fokus z klávesnice nebo čtečky by spadl na začátek stránky. Po odebrání
+  // přejde na dalšího vybraného v řádku, nezbyde-li nikdo, na „Největších 5“ (tlačítko, které tu je vždycky a nepřitahuje klávesnici).
+  const mimoRef = useRef<HTMLDivElement>(null);
+  const nejvetsiRef = useRef<HTMLButtonElement>(null);
+  const [fokusPoOdebrani, setFokusPoOdebrani] = useState<number | null>(null);
+  useEffect(() => {
+    if (fokusPoOdebrani === null) return;
+    const tlacitka = mimoRef.current?.querySelectorAll('button');
+    if (tlacitka && tlacitka.length > 0) tlacitka[Math.min(fokusPoOdebrani, tlacitka.length - 1)].focus({ preventScroll: true });
+    else nejvetsiRef.current?.focus({ preventScroll: true });
+    setFokusPoOdebrani(null);
+  }, [fokusPoOdebrani, dalsiVybrani]);
+
   const prepni = (nazev: string) => {
     onZmena(vybraniSada.has(nazev) ? vybrani.filter((n) => n !== nazev) : [...vybrani, nazev]);
+  };
+  const odeberDole = (nazev: string, index: number) => {
+    prepni(nazev);
+    setFokusPoOdebrani(index);
+  };
+  const zrusVyber = () => {
+    onZmena([]);
+    setFokusPoOdebrani(0);
   };
   const nejvetsi = () => onZmena(seznam.filter((o) => o.litry > 0).slice(0, POCET_NEJVETSICH).map((o) => o.nazev));
   const litryPodle = useMemo(() => new Map(seznam.map((o) => [o.nazev, o.litry])), [seznam]);
@@ -75,17 +96,17 @@ export default function VyberOdberatelu({ seznam, vybrani, onZmena, sloucena }: 
       </label>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-ghost btn-sm tap" onClick={nejvetsi} data-testid="podil-nejvetsi">
+        <button type="button" ref={nejvetsiRef} className="btn-ghost btn-sm tap" onClick={nejvetsi} data-testid="podil-nejvetsi">
           Největších {POCET_NEJVETSICH}
         </button>
-        <button type="button" className="btn-ghost btn-sm tap" onClick={() => onZmena([])} disabled={vybrani.length === 0} data-testid="podil-zrusit">
+        <button type="button" className="btn-ghost btn-sm tap" onClick={zrusVyber} disabled={vybrani.length === 0} data-testid="podil-zrusit">
           Zrušit výběr
         </button>
       </div>
 
       {/* Výšku řádku držíme i při hledání (přepínač zmizí), ať se seznam pod ním při psaní nehýbe. */}
       <div className={`flex items-center justify-between gap-2 ${seznam.length > POCET_HNED ? 'min-h-[44px]' : ''}`}>
-        <span className="text-udaj font-bold text-neutral-500" data-testid="podil-pocet">
+        <span className="text-udaj font-bold text-neutral-500" role="status" data-testid="podil-pocet">
           Vybráno {vybrani.length} z {seznam.length}
         </span>
         {lzeRozbalit && (
@@ -117,17 +138,16 @@ export default function VyberOdberatelu({ seznam, vybrani, onZmena, sloucena }: 
       {dalsiVybrani.length > 0 && (
         <div data-testid="podil-vybrani">
           <div className="text-udaj font-black uppercase tracking-wider text-neutral-500 mb-1">Vybraní mimo zobrazený seznam</div>
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Vybraní odběratelé mimo zobrazený seznam">
-            {dalsiVybrani.map((nazev) => (
+          <div ref={mimoRef} className="flex flex-wrap items-center gap-2" role="group" aria-label="Vybraní odběratelé mimo zobrazený seznam">
+            {dalsiVybrani.map((nazev, i) => (
               <button
                 key={nazev}
                 type="button"
-                onClick={() => prepni(nazev)}
-                aria-label={`Odebrat ${nazev}`}
+                onClick={() => odeberDole(nazev, i)}
                 title={popisek(nazev, litryPodle.get(nazev) ?? 0)}
                 className="btn-amber !rounded-full !pl-3 !pr-2 !py-1 text-xs !gap-1"
               >
-                {nazev}
+                <span className="sr-only">Odebrat </span>{nazev}
                 <X size={14} aria-hidden="true" />
               </button>
             ))}

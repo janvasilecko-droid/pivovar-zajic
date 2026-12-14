@@ -402,6 +402,22 @@
   graf rozměr), proto je `GrafyPodilu.kresleni.test.tsx`: graf dostane pevnou velikost, nakreslí se a čte se text v SVG.
   Stejnou vadu má starší `popisekSloupcu` v `StatistikaVystav.tsx`: u odběratele s prázdnými úvodními měsíci chybí v grafu
   „Odběr po měsících" popisky hodnot — sjednotit jen na přání majitele.
+- **Popisky sousedních měsíců se nesmí překrývat** (`lib/popiskyMesicu.ts`, revize 14. 12. 2026: na telefonu 360 px se „62 %" posledního
+  ukončeného a „57 %" běžícího měsíce dotýkaly, u dvou let měsíců ležely přes sebe). Popisek má nejvyšší ukončený měsíc, poslední
+  ukončený a běžící (pravidlo jako ve Výstavu); zkouší se v tomto pořadí a ten, který by se s už přijatým dotýkal, vypadne — na
+  telefonu s dvanácti měsíci tedy popisek běžícího měsíce chybí, jeho hodnota je v bublině a v tabulce „Čísla po měsících".
+  Odstup sloupců = (šířka plátna − 8 − 50) / počet měsíců; šířku hlásí `ResponsiveContainer` přes `onResize`, a dokud ji nezná,
+  nic se nevynechává (`indexyPopiskuBezPrekryvu` s neznámým odstupem dá totéž co `indexyPopisku`, hlídá test). Šířka popisku
+  se odhaduje z tabulky písma (`sirkaTextu`, zná i pevnou mezeru „47 %" — jinak by byla neznámým znakem 0,9 em). Pokud změníš
+  okraj, šířku osy nebo písmo popisků, změň konstanty nahoře v `GrafyPodilu.tsx` (jedno místo) a změř to v prohlížeči.
+  `GrafyPodilu.kresleni.test.tsx` šířku plátna „měří" (`plato.sirka`), ostatní testy ji nemají.
+- **Čitelnost grafů** (revize 14. 12. 2026): legenda ukazuje jen to, co v grafu je („Vybraní", „Další odběratelé" jen když je
+  nějaký nevybraný jmenovaný odběratel, „Ostatní (součet) a nepřiřazená jména"). Šedé sloupce žebříčku mají tenký tmavší obrys
+  (`OBRYS_SEDE`): výplň sama má proti kartě jen 1,5–2,6 : 1, obrys přes 4,5 : 1 (hranice sloupce musí mít aspoň 3 : 1).
+  Běžící měsíc je světlejší s čárkovaným obrysem plné barvy (jen světlost by v tmavém režimu splynula). Každý `BarChart` má
+  `title` a `desc` (čtečka ohlásí graf a odkáže na tabulku s čísly), bublina `separator=": "` a v Sudy × lahve `itemSorter`
+  (Sudy před Lahve). Hodnotu každého měsíce, i bez popisku, ukáže klepnutí prstem na sloupec (bublina; ověřeno emulací dotyku
+  360 px, i při více klepnutích po sobě) a najdeš ji v tabulce pod grafem.
 - **Výběr odběratelů bez vnitřního posuvníku a bez posouvání seznamu pod prstem** (majitel 14. 12. 2026 se snímkem telefonu
   nejdřív „ten sroller se blbě na telefonu posouvá", po nasazení v2.1092 znovu: „ten posuvník nefunguje, ať se dostanu ke všem
   odběratelům, vymysli to nějak líp na telefon"): `VyberOdberatelu.tsx`. Shora: hledání (bez háčků; lupa VEDLE pole) → „Největších
@@ -414,13 +430,18 @@
   klepnutí o 2 px přeskládal zbytek řádku. Změřeno na emulovaném telefonu (360 / 411 px, hustota S i M, světlý i tmavý):
   osm klepnutí podle souřadnic z jednoho měření trefilo osm zamýšlených odběratelů, žádný chip se neposunul. Okno s vlastním
   posuvníkem (`max-h-*` + `overflow-y-auto`) uvnitř posuvné stránky na dotykovém displeji zachytává tah a stránka se nehýbe —
-  nevracet, test to hlídá.
+  nevracet, test to hlídá (třídy i `style`, a to na výběru i na všech jeho předcích: `PodilOdberatelu.test.tsx`). Ovládání
+  z klávesnice a čtečkou: po odebrání chipu dole přejde fokus na dalšího vybraného v řádku, po odebrání posledního (i po „Zrušit
+  výběr") na „Největších 5"; tlačítka odebrání mají text „Odebrat" jen pro čtečku (`sr-only`, ne `aria-label`, ať se hlas
+  nerozchází s viditelným názvem) a „Vybráno N z M" je `role="status"`.
 - **Hustota zobrazení S / XS rušila levý odstup polí s ikonou** (`index.css`): pravidlo hustoty nastavovalo všem polím
   `padding-left/right` s `!important`, takže `!pl-9` u hledání s lupou se smrštilo na ~5 px a lupa seděla přes text (majitel má
   hustotu S). Teď hustota odsazuje jen pole, která si vodorovný odstup nezadala (`:not([class*="px-"])…`, stejně jako mobilní
   pravidlo výš v témže souboru). Týká se všech polí s ikonou (hledání v Odběratelích, Archivu, Haccp, Inventuře, Vrácení piva…);
   pole s vlastním `px-*` (kolem 50 míst, `!px-1.5` až `!px-3`) si při hustotě S/XS ponechají svůj odstup místo vynuceného
-  6 / 5 px. `hustotaPoli.test.ts` čte CSS.
+  5,2 px (S, 0,4 rem při písmu 13 px) / 3,6 px (XS, 0,3 rem při 12 px). `hustotaPoli.test.ts` čte CSS a kontroluje každý ze tří
+  výběrů (`.input`, `select`, holý `input`) zvlášť a přesnou hodnotu — kdyby výjimka zmizela jen z jednoho, lupa by zase přejela
+  přes text.
 
 ## Procenta tanku
 - Majitel 3. 12. 2026: „U stavu tanku vždycky ukazuj procenta z 75 hl, což je kapacita tanku." Stav náplně (Plocha —

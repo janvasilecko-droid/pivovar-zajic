@@ -62,6 +62,9 @@ const NEZNAMY_ZNAK_EM = 0.9;
 
 const SIRKY = new Map<string, number>();
 for (const [em, znaky] of SKUPINY) for (const z of znaky) SIRKY.set(z, em);
+// Pevná mezera (U+00A0, v popiscích „47 %“, ať se číslo se znakem nezalomí) je stejně široká jako obyčejná. Píše se kódem, ne
+// znakem: nepravidelné mezery ve zdrojáku hlásí eslint a v editoru se nedají odlišit.
+SIRKY.set(String.fromCharCode(160), SIRKY.get(' ') ?? 0.18);
 
 /** Šířka textu v pixelech při velikosti písma `px` (jedna řádka, bez zalamování). */
 export function sirkaTextu(text: string, px: number): number {

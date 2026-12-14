@@ -27,9 +27,14 @@ function Drzak({ seznam = SEZNAM, start = [], zmena, sloucena }: { seznam?: Odbe
 const chip = (nazev: string) => within(screen.getByTestId('podil-chipy')).getByRole('button', { name: nazev });
 const nazvyChipu = () => [...screen.getByTestId('podil-chipy').querySelectorAll('button')].map((b) => b.textContent);
 /** Chipy v řádku „Vybraní mimo zobrazený seznam" (jen když nějací jsou). */
-const mimoSeznam = () => [...(screen.queryByTestId('podil-vybrani')?.querySelectorAll('button') ?? [])].map((b) => b.getAttribute('aria-label'));
+const mimoSeznam = () => [...(screen.queryByTestId('podil-vybrani')?.querySelectorAll('button') ?? [])].map((b) => (b.textContent ?? '').trim());
 /** Je `a` v dokumentu dřív než `b`? */
 const drivJez = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+/**
+ * Okno s vlastním posuvníkem: výška omezená třídou i přímo ve stylu a přetékání (revize 14. 12. 2026: samotné jména tříd
+ * nechytí `style={{ maxHeight, overflowY }}`). Stejný výběr je v PodilOdberatelu.test.tsx pro předky celého výběru.
+ */
+const OKNO_S_POSUVNIKEM = '.overflow-y-auto, .overflow-auto, .overflow-y-scroll, .overflow-scroll, [class*="max-h-"], [style*="overflow"], [style*="max-height"]';
 
 describe('VyberOdberatelu', () => {
   it('každý odběratel je chip v pořadí podle odběru; nic není vybrané a nic dalšího se neukazuje', () => {
@@ -238,11 +243,49 @@ describe('VyberOdberatelu — dlouhý seznam bez vnitřního posuvníku (telefon
     expect(screen.queryByTestId('podil-vsichni')).toBeNull(); // krátký seznam (7) tlačítko nemá
   });
 
-  it('nikde není okno s vlastním posuvníkem (max-height + overflow) — na telefonu se prst zasekává', () => {
+  it('nikde není okno s vlastním posuvníkem (max-height + overflow, třídou ani přímo ve stylu) — na telefonu se prst zasekává', () => {
     const { container } = render(<Drzak seznam={MNOHO} start={['O30']} />);
     fireEvent.click(screen.getByTestId('podil-vsichni'));
-    expect(container.querySelector('.overflow-y-auto, .overflow-auto, .overflow-y-scroll, [class*="max-h-"]')).toBeNull();
+    expect(container.querySelector(OKNO_S_POSUVNIKEM)).toBeNull();
     fireEvent.click(screen.getByTestId('podil-vsichni'));
-    expect(container.querySelector('.overflow-y-auto, .overflow-auto, .overflow-y-scroll, [class*="max-h-"]')).toBeNull();
+    expect(container.querySelector(OKNO_S_POSUVNIKEM)).toBeNull();
+  });
+});
+
+describe('VyberOdberatelu — ovládání z klávesnice a čtečkou', () => {
+  it('po odebrání vybraného dole přejde fokus na dalšího vybraného v řádku; po odebrání posledního na „Největších 5“', () => {
+    render(<Drzak seznam={MNOHO} start={['O28', 'O29', 'O30']} />);
+    expect(mimoSeznam()).toEqual(['Odebrat O28', 'Odebrat O29', 'Odebrat O30']);
+    fireEvent.click(screen.getByRole('button', { name: 'Odebrat O28' }));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Odebrat O29' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Odebrat O30' })); // poslední v řádku → fokus na předchozí
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Odebrat O29' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Odebrat O29' }));
+    expect(screen.queryByTestId('podil-vybrani')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('podil-nejvetsi'));
+  });
+
+  it('po „Zrušit výběr“ (tlačítko se vypne) fokus nespadne na začátek stránky, ale přejde na „Největších 5“', () => {
+    render(<Drzak start={['Alfa', 'Beta']} />);
+    screen.getByTestId('podil-zrusit').focus();
+    fireEvent.click(screen.getByTestId('podil-zrusit'));
+    expect((screen.getByTestId('podil-zrusit') as HTMLButtonElement).disabled).toBe(true);
+    expect(document.activeElement).toBe(screen.getByTestId('podil-nejvetsi'));
+  });
+
+  it('počet vybraných je stavová zpráva (čtečka ohlásí změnu) a klepnutí na chip v seznamu fokus nikam nepřenáší', () => {
+    render(<Drzak />);
+    expect(screen.getByRole('status').textContent).toBe('Vybráno 0 z 7');
+    chip('Gama').focus();
+    fireEvent.click(chip('Gama'));
+    expect(screen.getByRole('status').textContent).toBe('Vybráno 1 z 7');
+    expect(document.activeElement).toBe(chip('Gama'));
+  });
+
+  it('tlačítka s viditelným textem nemají aria-label navíc — „Odebrat“ je ve skrytém textu uvnitř tlačítka', () => {
+    const { container } = render(<Drzak seznam={MNOHO} start={['O30']} />);
+    expect(container.querySelectorAll('button[aria-label]').length).toBe(0);
+    const tlacitko = screen.getByRole('button', { name: 'Odebrat O30' });
+    expect(tlacitko.querySelector('.sr-only')?.textContent).toBe('Odebrat ');
   });
 });

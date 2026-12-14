@@ -76,7 +76,7 @@ function NahledOdberatelu({ rezim = 'jeden' }: { rezim?: 'jeden' | 'podil' }) {
     // Dlouhá jména (revize 14. 12. 2026): u osy grafu se mají zalomit podle šířky písma, ne uříznout po osmnácti znacích.
     ['Restaurace a penzion U Zlatého Lva', 'HOSPODA NA VÝHLEDECH SPOLEK PŘÁTEL PIVA', 'WWWWWWWWWWWWWWWWWWWWWWWW'].forEach((jmeno, k) => {
       const id = `no-d${k}`;
-      const den = `${dnes.slice(0, 4)}-0${8 + k}-12`;
+      const den = `${dnes.slice(0, 4)}-${String(8 + k).padStart(2, '0')}-12`; // srpen, září, říjen (dvouciferný měsíc)
       orders.push({ id, place_name: jmeno, delivery_date: den, order_date: den, status: 'nova' });
       orderItems.push({ order_id: id, beer_id: 'b-12sv', package_id: 'p-keg30', quantity: 20 - k * 5 });
     });

@@ -49,10 +49,19 @@ const txt = (el: HTMLElement) => el.textContent!.replace(/[\u00a0\u202f]/g, ' ')
 const radek = (klic: string) => txt(screen.getByTestId(`podil-radek-${klic}`));
 const obdobi = (hodnota: string) => fireEvent.change(screen.getByTestId('podil-obdobi'), { target: { value: hodnota } });
 const chip = (nazev: string) => within(screen.getByTestId('podil-chipy')).getByRole('button', { name: nazev });
+/** Okno s vlastním posuvníkem (stejný výběr jako ve VyberOdberatelu.test.tsx): výška omezená třídou nebo stylem + přetékání. */
+const OKNO_S_POSUVNIKEM = '.overflow-y-auto, .overflow-auto, .overflow-y-scroll, .overflow-scroll, [class*="max-h-"], [style*="overflow"], [style*="max-height"]';
 
 beforeEach(() => { try { localStorage.clear(); } catch { /* bez úložiště */ } });
 
 describe('PodilOdberatelu', () => {
+  it('výběr odběratelů není v okně s vlastním posuvníkem ani v žádném jeho předku (na telefonu se prst zasekává)', () => {
+    vykresli();
+    // `closest` jde přes samotný prvek i všechny předky až ke kořeni: obalení výběru do max-h + overflow by test shodilo
+    expect(screen.getByTestId('podil-chipy').closest(OKNO_S_POSUVNIKEM)).toBeNull();
+    expect(screen.getByTestId('podil-pocet').closest(OKNO_S_POSUVNIKEM)).toBeNull();
+  });
+
   it('začíná odběratelem z detailu a letošním rokem; období jsou roky s daty, 12 měsíců a celé období', () => {
     vykresli();
     expect(chip('Alfa').getAttribute('aria-pressed')).toBe('true');
