@@ -45,7 +45,7 @@ const SEZNAM: OdberatelVeVyberu[] = [
 const vykresli = (d: Partial<React.ComponentProps<typeof PodilOdberatelu>> = {}) => render(
   <PodilOdberatelu seznam={SEZNAM} orders={ORDERS} orderItems={ITEMS} celek={CELEK} obaly={OBALY} piva={PIVA} dnes={DNES} vychozi="Alfa" {...d} />,
 );
-const txt = (el: HTMLElement) => el.textContent!.replace(/[  ]/g, ' ');
+const txt = (el: HTMLElement) => el.textContent!.replace(/[\u00a0\u202f]/g, ' ');
 const radek = (klic: string) => txt(screen.getByTestId(`podil-radek-${klic}`));
 const obdobi = (hodnota: string) => fireEvent.change(screen.getByTestId('podil-obdobi'), { target: { value: hodnota } });
 const chip = (nazev: string) => within(screen.getByTestId('podil-chipy')).getByRole('button', { name: nazev });
@@ -81,8 +81,9 @@ describe('PodilOdberatelu', () => {
     expect(radek('k50')).toContain('1 000 l');
     expect(radek('k50')).toContain('5 %');
     expect(radek('sudy')).toContain('4 ks');
-    expect(txt(screen.getByTestId('podil-tabulka'))).toContain('Lahve (přestočeno ze sudů)');
-    expect(txt(screen.getByTestId('podil-tabulka'))).toContain('Sudy (výstav)');
+    // Z výstavu: sudy jsou výstav, lahve jeho část (malý popisek pod názvem skupiny)
+    expect(radek('sudy')).toContain('výstav');
+    expect(radek('lahve')).toContain('část výstavu');
   });
 
   it('přepnutí na „Odběratelů": celek je odběr všech odběratelů, i nepřiřazená jména', () => {

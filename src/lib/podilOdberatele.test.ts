@@ -9,7 +9,7 @@ import {
   type VstupPodilu,
 } from './podilOdberatele';
 
-const bezNbsp = (s: string) => s.replace(/[  ]/g, ' ');
+const bezNbsp = (s: string) => s.replace(/[\u00a0\u202f]/g, ' ');
 
 const OBALY: Obal[] = [
   { id: 'k50', label: '50l', kind: 'keg', volume_l: 50 },
@@ -178,6 +178,18 @@ describe('podilOdberatelu — období a pravidla počítání', () => {
     }));
     expect(r.odberatelL).toBe(60); // jen „2" × 30 l
     expect(radek(r.obaly, 'k30')).toMatchObject({ odberatelKs: 2 });
+  });
+
+  it('PET a jiný druh než sud patří mezi lahve (jako ve Výstavu „Lahve a PET“)', () => {
+    const pet: Obal = { id: 'pet15', label: 'PET 1,5l', kind: 'pet', volume_l: 1.5 };
+    const r = podilOdberatelu(vstup({
+      od: '2025-03-01', do: '2025-03-01', srovnani: 'odberatele',
+      obaly: new Map([...MAPA_OBALU, ['pet15', pet]]),
+      polozky: [pol('o1', 'pet15', 10)],
+      vsechnyObjednavky: undefined, vsechnyPolozky: undefined,
+    }));
+    expect(radek(r.obaly, 'lahve')).toMatchObject({ odberatelL: 15, odberatelKs: 10 });
+    expect(radek(r.obaly, 'pet15')).toMatchObject({ skupina: 'lahve', odberatelL: 15, soucet: false });
   });
 
   it('bez dat stáčení je podíl z výstavu „není z čeho počítat" (null), ne nula', () => {

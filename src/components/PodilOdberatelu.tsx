@@ -47,7 +47,7 @@ const LS_OBDOBI = 'statistika_podil_obdobi';
 const LS_SROVNANI = 'statistika_podil_srovnani';
 const LS_DIMENZE = 'statistika_podil_dimenze';
 
-const ks = (n: number) => `${n.toLocaleString('cs-CZ')} ks`;
+const ks = (n: number) => `${n.toLocaleString('cs-CZ')}\u00a0ks`;
 /** „1 další", „3 další", „5 dalších". */
 const dalsich = (n: number) => `${n} ${n >= 1 && n <= 4 ? 'další' : 'dalších'}`;
 
@@ -68,11 +68,12 @@ function PodilSPruhem({ podil, barva }: { podil: number | null; barva: string })
   );
 }
 
-function nazevRadku(r: RadekPodilu, vystav: boolean, obaly: boolean): string {
-  if (!obaly || !r.soucet) return r.nazev;
-  if (r.klic === 'sudy') return vystav ? 'Sudy (výstav)' : 'Sudy';
-  if (r.klic === 'lahve') return vystav ? 'Lahve (přestočeno ze sudů)' : 'Lahve';
-  return r.nazev;
+/** Malý popisek pod názvem skupiny — v úzkém sloupci se nevejde do názvu (z výstavu: sudy jsou výstav, lahve jeho část). */
+function podpisRadku(r: RadekPodilu, vystav: boolean, obaly: boolean): string | null {
+  if (!vystav || !obaly || !r.soucet) return null;
+  if (r.klic === 'sudy') return 'výstav';
+  if (r.klic === 'lahve') return 'část výstavu';
+  return null;
 }
 
 function TabulkaPodilu({ radky, vystav, jedenOdberatel, dimenze, barva }: {
@@ -85,26 +86,27 @@ function TabulkaPodilu({ radky, vystav, jedenOdberatel, dimenze, barva }: {
         <thead>
           <tr className="text-udaj font-black uppercase tracking-wider text-neutral-500 border-b border-neutral-200">
             <th scope="col" className="text-left py-2">{obaly ? 'Obal' : 'Pivo'}</th>
-            <th scope="col" className="text-right py-2">{jedenOdberatel ? 'Odběratel' : 'Vybraní'}</th>
-            <th scope="col" className="text-right py-2">{vystav ? 'Stočeno' : 'Všichni'}</th>
-            <th scope="col" className="text-right py-2 w-[4.5rem]">Podíl</th>
+            <th scope="col" className="text-right py-2 pl-2 whitespace-nowrap">{jedenOdberatel ? 'Odběratel' : 'Vybraní'}</th>
+            <th scope="col" className="text-right py-2 pl-2 whitespace-nowrap">{vystav ? 'Stočeno' : 'Všichni'}</th>
+            <th scope="col" className="text-right py-2 pl-2 w-[3.75rem]">Podíl</th>
           </tr>
         </thead>
         <tbody>
           {radky.map((r) => (
             <tr key={`${r.skupina ?? ''}|${r.klic}`} className={`border-b border-neutral-100 last:border-0 ${r.soucet ? 'bg-neutral-50' : ''}`} data-testid={`podil-radek-${r.klic}`}>
-              <th scope="row" className={`text-left py-2 pr-2 ${r.soucet ? 'font-black text-neutral-900' : 'font-bold text-neutral-700 pl-3'}`}>
-                {nazevRadku(r, vystav, obaly)}
+              <th scope="row" className={`text-left py-2 pr-1 ${r.soucet ? 'font-black text-neutral-900' : 'font-bold text-neutral-700 pl-3'}`}>
+                {r.nazev}
+                {podpisRadku(r, vystav, obaly) && <span className="block text-udaj font-semibold text-neutral-500">{podpisRadku(r, vystav, obaly)}</span>}
               </th>
-              <td className="text-right tabular-nums py-2 pr-2">
+              <td className="text-right tabular-nums whitespace-nowrap py-2 pl-2">
                 <div className="font-black text-neutral-900">{formatLitru(r.odberatelL)}</div>
                 {r.odberatelKs !== null && <div className="text-udaj font-semibold text-neutral-500">{ks(r.odberatelKs)}</div>}
               </td>
-              <td className="text-right tabular-nums py-2 pr-2">
+              <td className="text-right tabular-nums whitespace-nowrap py-2 pl-2">
                 <div className="font-bold text-neutral-700">{formatLitru(r.celekL)}</div>
                 {r.celekKs !== null && <div className="text-udaj font-semibold text-neutral-500">{ks(r.celekKs)}</div>}
               </td>
-              <td className="text-right tabular-nums py-2"><PodilSPruhem podil={r.podil} barva={barva} /></td>
+              <td className="text-right tabular-nums whitespace-nowrap py-2 pl-2"><PodilSPruhem podil={r.podil} barva={barva} /></td>
             </tr>
           ))}
         </tbody>

@@ -348,6 +348,31 @@
   Když se majitel ptá, proč nějaká statistika začíná červencem: Tržby, Malé sudy a Tanky jsou jen z appky (od 1. 7. 2026),
   odběratelé z tabulek jen s přiřazeným jménem — ověř v `archiv_tabulek_nahrani` / `archiv_odberatele`, nehádat.
 
+## Statistika → Odběratelé: podíl z celku a skupiny závozu (14. 12. 2026)
+- Majitel 14. 12. 2026: „udělej mi statistiku … ať si můžu vyjet Radka nebo ostatní odběratele, ať vidím kolik výstavu, lahví,
+  sudů atd. měli. Oproti ostatním nebo z celkového výstavu, například loni se stočilo 100 l do lahví, Radek z toho 10 l, i
+  jednotlivý obaly i sudy", „v té statistice odběratelů musíš přiřadit, jak jsou v objednávkách — pro Radka jde i Jona,
+  Sklad…" a „ať si mohu naklikat víc odběratelů na statistiku lahví atd."
+- Nahoře v záložce je přepínač **Jeden odběratel | Podíl z celku** (`StatistikaOdberatelu.tsx`, volba se pamatuje). Podíl z
+  celku: `PodilOdberatelu.tsx` + `VyberOdberatelu.tsx` (odběratelé jako chipy — klepnutím se přidají do součtu, „Největších
+  5", hledání bez háčků), výpočet `lib/podilOdberatele.ts`. Období: letos / loni / starší roky s daty / 12 měsíců / celé období.
+  Rozpis po obalech (Sudy a Lahve se součty a každá velikost, kusy i litry) nebo po pivech; vybraní dohromady i každý zvlášť.
+- **Dva „celky", které si majitel přepíná:** *z výstavu* — výstav jsou stočené SUDY (Stáčení KEG + Řezání), lahve jsou jeho
+  část (lahvuje se z už stočených sudů, `podilSudyLahve`), takže Celkem = výstav a sudy s lahvemi se nesčítají; *ze všech
+  odběratelů* — všechny objednávky za stejné období, i ze starých tabulek se jmény, která ještě nejsou přiřazená (ta jsou jen
+  v celku, ne u žádného odběratele). Pravidla jako jinde: den závozu (bez závozu den objednávky), storno ne, limonády ne, letošek
+  a „12 měsíců" jen do dneška (objednávky na později by se počítaly proti výstavu, který ještě nebyl). Podíl nad 100 % se neřeže
+  (rozváželo se z dřívějších zásob) — poznámka pod tabulkou to řekne. Bez zápisů stáčení se nabízí jen „ze všech odběratelů".
+  Jiný druh obalu než sud (PET) se počítá mezi lahve jako ve Výstavu.
+- **Skupiny závozu** (`lib/skupinyOdberatelu.ts`, `places.delivery_group` = Katalogy → místo → „Skupina závozu"): ve statistice
+  odběratelů patří místo se skupinou pod odběratele se jménem skupiny (Jona a Dadali → Radek; řetěz akce → Food truck → Maneo).
+  Skupina bez odběratele stejného jména je jen štítek. Pod detailem odběratele je poznámka „Počítá se i: …". Slučuje se jen v
+  záložce Odběratelé (`History.tsx`); Výstav → Největší odběratelé, Žebříčky a Malé sudy dál ukazují jména z objednávek —
+  sjednotit jen na přání majitele. Naučené zkratky (`place_aliases`) se neslučují (jsou mezi nimi i sporné). „Sklad" a „Drobák"
+  jsou místa závozu Radka a jejich objednávky už jsou pod Radkem (migrace 20261231480000), jako samostatné jméno v datech nejsou.
+- Jména ze starých tabulek, která jsou jen varianta názvu odběratele (a nejsou přiřazená), přiřazuje správce tlačítkem
+  „Přiřadit odběratele" nahoře ve Statistika → Odběratelé — Claude je nepřiřazuje (pravidlo „Data neopravuj").
+
 ## Procenta tanku
 - Majitel 3. 12. 2026: „U stavu tanku vždycky ukazuj procenta z 75 hl, což je kapacita tanku." Stav náplně (Plocha —
   `PrehledTankuPlocha.tsx`, Sklep — `Cellar.tsx`, `UkazatelPlnosti`) je vždy z kapacity nádoby (`kapacitaTanku` v

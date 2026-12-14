@@ -81,7 +81,8 @@ export function prvniDenDat(
 /** „1 234 l" (celé litry; pod deset litrů na desetiny: „0,3 l", „3,3 l"). */
 export function formatLitru(l: number): string {
   const v = Math.abs(l) < 10 && l !== 0 ? Math.round(l * 10) / 10 : Math.round(l);
-  return `${v.toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} l`;
+  // Pevná mezera před „l“: číslo a jednotka se na úzkém telefonu nesmí rozdělit na dva řádky.
+  return `${v.toLocaleString('cs-CZ', { maximumFractionDigits: 1 })}\u00a0l`;
 }
 
 /** „12 %", „2,4 %", „<1 %"; null (není z čeho počítat) = „—". */
@@ -192,7 +193,8 @@ function soucetPolozek(
     const obal = obaly.get(it.package_id);
     const objem = cislo(obal?.volume_l);
     const ks = cislo(it.quantity);
-    if (!obal || objem <= 0 || (obal.kind !== 'keg' && obal.kind !== 'bottle') || ks === 0) continue;
+    // Jiný druh než sud (lahev, PET) je „lahve“ — jako ve Výstavu („Lahve a PET“).
+    if (!obal || objem <= 0 || ks === 0) continue;
     const l = ks * objem;
     pridej(obalyMapa, it.package_id, l, ks);
     pridej(pivaMapa, it.beer_id ?? `jmeno:${(it.beer_name ?? '').trim()}`, l, ks);
@@ -211,7 +213,7 @@ function soucetVyroby(radky: VyrobniRadek[], obaly: Map<string, Obal>, od: strin
     const obal = obaly.get(r.package_id);
     const objem = cislo(obal?.volume_l);
     const ks = cislo(r.quantity);
-    if (!obal || objem <= 0 || (obal.kind !== 'keg' && obal.kind !== 'bottle') || ks === 0) continue;
+    if (!obal || objem <= 0 || ks === 0) continue;
     pridej(obalyMapa, r.package_id, ks * objem, ks);
     pridej(pivaMapa, r.beer_id ?? 'jmeno:', ks * objem, ks);
   }
