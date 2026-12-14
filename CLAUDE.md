@@ -382,7 +382,11 @@
   světleji, měsíc bez odběru sloupec nemá). Pod každým grafem je rozbalovací tabulka s týmiž čísly. Co se do odběru počítá,
   je na jednom místě (`radkyOdberu` v `lib/podilOdberatele.ts`) — žebříček, měsíce i tabulka podílu čtou z něj; pravidlo se
   mění tam, ne v grafu. **Grafy počítají vždy z odběru všech objednávek** (ne z výstavu) a přepínač „Podíl z" nad nimi je
-  neovlivní — věta pod nadpisem to říká.
+  neovlivní — věta pod nadpisem to říká. Pod tabulkou podílu je ještě graf **Letos a loni** (`PodilLetosLoni.tsx`,
+  `lib/podilLetosLoni.ts`; majitel 14. 12. 2026 v jiné relaci: „dej tam ať si můžu taky kouknout na graf letos a loni na podíl
+  z výstavu"), ten se přepínačem „Podíl z" řídí. Je-li přepnuto na Výstav, má jiný základ než můj „Podíl vybraných po měsících" a
+  čísla po měsících se liší — poznámka pod mým grafem to říká (`grafLetosLoniZVystavu`). Dva grafy po měsících vedle sebe vznikly
+  ze dvou různých relací, ne z rozhodnutí majitele; jestli jeden schovat nebo sloučit, rozhodne majitel (zatím se neptalo).
 - **Procenta se v grafu nezaokrouhlují předem** (`pct = podil * 100`): zaokrouhluje je jedině `formatPodilu`, takže popisek,
   bublina i tabulka ukážou totéž číslo (dvojí zaokrouhlení z 10,48 % udělalo „11 %"). V Sudy × lahve nese popisek ta řada,
   která u řádku není nulová („jen sudy" na řadě Sudy, „1,6 % lahve" / „jen lahve" na řadě Lahve) — recharts nulový sloupec

@@ -166,10 +166,15 @@ function TabulkaZebricku({ radky, celekL }: { radky: RadekZebricku[]; celekL: nu
   );
 }
 
-export default function GrafyPodilu({ vstup, dnes }: {
+export default function GrafyPodilu({ vstup, dnes, grafLetosLoniZVystavu = false }: {
   vstup: VstupGrafu;
   /** Dnešek podle pivovaru — běžící měsíc se v grafu po měsících kreslí světleji. */
   dnes: string;
+  /**
+   * Graf „Letos a loni“ výš na stránce se řídí přepínačem „Podíl z“ a teď počítá z výstavu. Tyhle grafy počítají vždy z odběru
+   * všech odběratelů, takže čísla po měsících se od něj liší — poznámka pod grafem po měsících to řekne, ať majitele neplete.
+   */
+  grafLetosLoniZVystavu?: boolean;
 }) {
   const barvy = barvyGrafu();
   const INK = barvaZMotivu('--ink-neutral-900', '#0f172a');
@@ -332,7 +337,9 @@ export default function GrafyPodilu({ vstup, dnes }: {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <p className="text-udaj font-semibold text-neutral-500 mt-1">Světlejší sloupec s čárkovaným obrysem je měsíc, který ještě běží. Měsíc, ve kterém nikdo nic neodebral, sloupec nemá. Číslo každého měsíce ukáže klepnutí na sloupec nebo tabulka níže.</p>
+          <p className="text-udaj font-semibold text-neutral-500 mt-1">Světlejší sloupec s čárkovaným obrysem je měsíc, který ještě běží. Měsíc, ve kterém nikdo nic neodebral, sloupec nemá. Číslo každého měsíce ukáže klepnutí na sloupec nebo tabulka níže.
+            {grafLetosLoniZVystavu && ' Základ je odběr všech odběratelů, ne výstav — proto se čísla liší od grafu „Letos a loni“ výš, který počítá z výstavu.'}
+          </p>
           <details className="mt-2 rounded-xl border border-neutral-200" data-testid="graf-mesice-tabulka">
             <summary className={SHRNUTI_TABULKY}>Čísla po měsících</summary>
             <div className="px-3 pb-2 overflow-x-auto">

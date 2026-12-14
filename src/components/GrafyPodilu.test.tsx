@@ -167,6 +167,14 @@ describe('GrafyPodilu — podíl vybraných po měsících', () => {
     expect(txt(screen.getByTestId('graf-mesice'))).toContain('průměr za období: 53 %');
   });
 
+  it('když graf „Letos a loni“ výš počítá z výstavu, poznámka řekne, že tenhle má jiný základ; jinak mlčí', () => {
+    const { unmount } = render(<GrafyPodilu vstup={vstup()} dnes="2026-12-14" grafLetosLoniZVystavu />);
+    expect(txt(screen.getByTestId('graf-mesice'))).toContain('Základ je odběr všech odběratelů, ne výstav');
+    unmount();
+    vykresli();
+    expect(txt(screen.getByTestId('graf-mesice'))).not.toContain('Základ je odběr všech odběratelů');
+  });
+
   it('vybraný bez odběru v období: graf po měsících se nekreslí (průměr 0 % by nic neříkal), žebříček ano', () => {
     vykresli(vstup({ vybrani: ['Gama'] }));
     expect(screen.queryByTestId('graf-mesice')).toBeNull();

@@ -62,6 +62,13 @@ describe('PodilOdberatelu', () => {
     expect(screen.getByTestId('podil-pocet').closest(OKNO_S_POSUVNIKEM)).toBeNull();
   });
 
+  it('graf po měsících v poznámce říká, že počítá z odběru všech odběratelů, jen když graf „Letos a loni“ výš počítá z výstavu', () => {
+    vykresli();
+    expect(txt(screen.getByTestId('graf-mesice'))).toContain('Základ je odběr všech odběratelů, ne výstav');
+    fireEvent.click(screen.getByRole('button', { name: 'Odběratelů' }));
+    expect(txt(screen.getByTestId('graf-mesice'))).not.toContain('Základ je odběr všech odběratelů');
+  });
+
   it('začíná odběratelem z detailu a letošním rokem; období jsou roky s daty, 12 měsíců a celé období', () => {
     vykresli();
     expect(chip('Alfa').getAttribute('aria-pressed')).toBe('true');

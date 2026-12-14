@@ -84,4 +84,15 @@ describe('StatistikaOdberatelu — pohled „Podíl z celku"', () => {
     vykresli();
     expect(screen.queryByTestId('odberatel-zahrnuje')).toBeNull();
   });
+
+  it('pod tabulkou je graf letos × loni; řídí se přepínačem „Podíl z" a bez výběru se neukáže', () => {
+    vykresli();
+    fireEvent.click(screen.getByRole('button', { name: 'Podíl z celku' }));
+    const karta = screen.getByTestId('podil-letos-loni');
+    expect(karta.textContent).toContain('Podíl z výstavu: letos a loni');
+    // Alfa 500 l z 2 000 l výstavu letos
+    expect(within(screen.getByTestId('podil-letos-loni-tabulka')).getByText('25 %')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Odběratelů' }));
+    expect(screen.getByTestId('podil-letos-loni').textContent).toContain('Podíl z všech odběratelů: letos a loni');
+  });
 });
