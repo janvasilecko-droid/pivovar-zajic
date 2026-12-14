@@ -31,7 +31,7 @@ const vstup = (d: Partial<VstupGrafu> = {}): VstupGrafu => ({
   obaly: OBALY, od: '2025-01-01', do: '2025-12-31', vybrani: ['Alfa'], ...d,
 });
 const vykresli = (v: VstupGrafu = vstup(), dnes = '2026-12-14') => render(<GrafyPodilu vstup={v} dnes={dnes} />);
-const txt = (el: HTMLElement) => el.textContent!.replace(/[  ]/g, ' ');
+const txt = (el: HTMLElement) => el.textContent!.replace(new RegExp(`[${String.fromCharCode(160, 8239)}]`, 'g'), ' ');
 
 beforeEach(() => { try { localStorage.clear(); } catch { /* bez úložiště */ } });
 
