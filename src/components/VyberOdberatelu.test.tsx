@@ -65,6 +65,17 @@ describe('VyberOdberatelu', () => {
     expect(screen.getByTestId('podil-pocet').textContent).toBe('Vybráno 5 z 7');
   });
 
+  it('„Největších 5" nevybere ty, kdo za 12 měsíců nic nebrali, ani když by na pět nezbylo', () => {
+    const zmena = vi.fn();
+    const malo: OdberatelVeVyberu[] = [
+      { nazev: 'Prvni', litry: 100, objednavek: 1 }, { nazev: 'Druhy', litry: 50, objednavek: 1 },
+      { nazev: 'Treti', litry: 0, objednavek: 0 }, { nazev: 'Ctvrty', litry: 0, objednavek: 0 },
+    ];
+    render(<VyberOdberatelu seznam={malo} vybrani={[]} onZmena={zmena} />);
+    fireEvent.click(screen.getByTestId('podil-nejvetsi'));
+    expect(zmena).toHaveBeenLastCalledWith(['Prvni', 'Druhy']);
+  });
+
   it('„Zrušit výběr" je vypnuté, dokud nic není vybrané; pak výběr vyprázdní', () => {
     render(<Drzak start={['Alfa', 'Beta']} />);
     const zrusit = screen.getByTestId('podil-zrusit') as HTMLButtonElement;

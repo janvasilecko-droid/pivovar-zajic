@@ -268,6 +268,11 @@ describe('texty čísel', () => {
     expect(bezNbsp(formatLitru(99.6))).toBe('100 l');
   });
 
+  it('číslo a jednotka se nerozdělí na dva řádky (pevná mezera před „l“)', () => {
+    expect(formatLitru(1234)).toContain('\u00a0l');
+    expect(formatLitru(1234).endsWith('\u00a0l')).toBe(true);
+  });
+
   it('podíl: celá procenta, pod 10 % desetiny, pod 1 % „<1 %", není z čeho = „—"', () => {
     expect(formatPodilu(0.1234)).toBe('12 %');
     expect(formatPodilu(0.024)).toBe('2,4 %');
