@@ -94,6 +94,47 @@ describe('Řezání ze dvou tanků', () => {
     expect(rpc).toHaveBeenCalledWith('adjust_tank_volume', { p_tank_id: 't1', p_delta_l: -78 });
   });
 
+  // Dnes je středa 7. 10. 2026. Řez na den, který teprve bude, se před uložením zeptá (Sklad počítá jen do dneška).
+  describe('den řezu po dnešku', () => {
+    const vyplnRez = (den: string) => {
+      render(<RezaniPiva beers={piva} kegPackages={obaly} cellarTanks={tanky} mesicUzamcen={() => false} onUlozeno={() => {}} />);
+      vyberTank('A', 't1');
+      vyberTank('B', 't2');
+      fireEvent.click(screen.getByText('60/40'));
+      fireEvent.change(screen.getByLabelText('Počet KEG 50l'), { target: { value: '2' } });
+      fireEvent.change(document.getElementById('rez-datum') as HTMLInputElement, { target: { value: den } });
+      fireEvent.click(screen.getByText('Uložit řez'));
+    };
+
+    it('zeptá se; „Změnit den" nic nezapíše', async () => {
+      (potvrd as any).mockClear();
+      (potvrd as any).mockResolvedValueOnce(false);
+      vyplnRez('2026-10-09');
+      await waitFor(() => expect(potvrd).toHaveBeenCalledTimes(1));
+      const [text, opts] = (potvrd as any).mock.calls[0];
+      expect(text).toContain('Den pátek 9. 10. (za 2 dny) teprve bude.');
+      expect(opts).toMatchObject({ titulek: 'Datum je v budoucnu', zrusit: 'Změnit den' });
+      expect(zapisy).toHaveLength(0);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it('po potvrzení se řez zapíše přesně na ten den', async () => {
+      (potvrd as any).mockClear();
+      vyplnRez('2026-10-09');
+      await waitFor(() => expect(zapisy.some((z) => z.tabulka === 'kegging')).toBe(true));
+      expect(zapisy.find((z) => z.tabulka === 'kegging')!.data[0]).toMatchObject({ entry_date: '2026-10-09' });
+      expect((potvrd as any).mock.calls[0][0]).toContain('teprve bude');
+    });
+
+    it('dnešek a minulý den se na nic neptá', async () => {
+      (potvrd as any).mockClear();
+      vyplnRez('2026-10-05');
+      await waitFor(() => expect(zapisy.some((z) => z.tabulka === 'kegging')).toBe(true));
+      expect(zapisy.find((z) => z.tabulka === 'kegging')!.data[0]).toMatchObject({ entry_date: '2026-10-05' });
+      expect(potvrd).not.toHaveBeenCalled();
+    });
+  });
+
   it('přečerpaný tank B: nic se neuloží', async () => {
     render(<RezaniPiva beers={piva} kegPackages={obaly} cellarTanks={tanky} mesicUzamcen={() => false} onUlozeno={() => {}} />);
     vyberTank('A', 't1');

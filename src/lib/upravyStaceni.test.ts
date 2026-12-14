@@ -47,6 +47,8 @@ vi.mock('./supabase', () => {
 });
 vi.mock('./toast', () => ({ chyba: h.chyba, potvrd: h.potvrd, toastZpet: h.toastZpet }));
 vi.mock('./haptika', () => ({ zavibruj: h.zavibruj }));
+// Úterý 20. 10. 2026 — den „v budoucnu" musí být vzhledem k pevnému dnešku, ne k hodinám počítače.
+vi.mock('./businessDate', () => ({ businessDateISO: () => '2026-10-20' }));
 
 import { supabase } from './supabase';
 import { davkyStaceni } from './prehledStaceni';
@@ -352,6 +354,41 @@ describe('upravDatumPivo', () => {
       typ: 'update', tabulka: 'bottling', zmena: { entry_date: '2026-10-13', beer_id: 'bj', beer_name: 'Jantar' }, ids: ['a', 'b'],
     }]);
     expect(t.aktualni().every((r) => r.entry_date === '2026-10-13' && r.beer_id === 'bj' && r.beer_name === 'Jantar')).toBe(true);
+  });
+
+  describe('den, který teprve bude (středa 28. 10., dnes úterý 20. 10.)', () => {
+    it('zeptá se; „Změnit den" nic nezapíše', async () => {
+      h.potvrd.mockResolvedValue(false);
+      const t = nastav(SARZE);
+      expect(await t.uprava().upravDatumPivo(t.radek(), { datum: '2026-10-28', beerId: 'b12' })).toBe(false);
+      expect(h.potvrd).toHaveBeenCalledTimes(1);
+      expect(h.potvrd.mock.calls[0][0]).toContain('Den středa 28. 10. (za 8 dní) teprve bude.');
+      expect(h.potvrd.mock.calls[0][0]).toContain('Sklad ho započítá až v ten den.');
+      expect(h.potvrd.mock.calls[0][1]).toMatchObject({ titulek: 'Datum je v budoucnu', zrusit: 'Změnit den' });
+      expect(h.operace).toEqual([]);
+      expect(t.aktualni().every((r) => r.entry_date === '2026-10-12')).toBe(true);
+    });
+
+    it('po potvrzení přesune šarži přesně na ten den', async () => {
+      h.potvrd.mockResolvedValue(true);
+      const t = nastav(SARZE);
+      expect(await t.uprava().upravDatumPivo(t.radek(), { datum: '2026-10-28', beerId: 'b12' })).toBe(true);
+      expect(h.operace).toEqual([{ typ: 'update', tabulka: 'bottling', zmena: { entry_date: '2026-10-28', beer_id: 'b12', beer_name: '12° Světlá' }, ids: ['a', 'b'] }]);
+    });
+
+    it('minulý den ani dnešek se neptá', async () => {
+      const t = nastav(SARZE);
+      expect(await t.uprava().upravDatumPivo(t.radek(), { datum: '2026-10-20', beerId: 'bj' })).toBe(true);
+      expect(await t.uprava().upravDatumPivo(t.radek(), { datum: '2026-10-13', beerId: 'bj' })).toBe(true);
+      expect(h.potvrd).not.toHaveBeenCalled();
+    });
+
+    it('nic se nemění (stejný den i pivo) → neptá se ani u budoucího dne', async () => {
+      h.potvrd.mockResolvedValue(false);
+      const t = nastav(SARZE.map((r) => ({ ...r, entry_date: '2026-10-28' })));
+      expect(await t.uprava().upravDatumPivo(t.radek(), { datum: '2026-10-28', beerId: 'b12' })).toBe(true);
+      expect(h.potvrd).not.toHaveBeenCalled();
+    });
   });
 
   it('neznámé pivo nebo špatné datum je chyba bez zápisu', async () => {
