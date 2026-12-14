@@ -71,6 +71,15 @@ function NahledOdberatelu({ rezim = 'jeden' }: { rezim?: 'jeden' | 'podil' }) {
   const neprirazPolozky = [{ order_id: 'no-x', beer_id: 'b-12sv', package_id: 'p-keg30', quantity: 3 }];
   orderItems.push({ order_id: 'no-0', beer_id: 'b-11sv', package_id: 'p-lah05', quantity: 60 });
   orderItems.push({ order_id: 'no-1', beer_id: 'b-11sv', package_id: 'p-lah05', quantity: 120 });
+  // Skutečný seznam má kolem šedesáti odběratelů — v pohledu „Podíl z celku" jich je tolik i tady, ať je vidět, jak se vybírá.
+  if (rezim === 'podil') {
+    for (let i = 1; i <= 55; i++) {
+      const id = `no-m${i}`;
+      const den = `${dnes.slice(0, 4)}-${String((i % 6) + 7).padStart(2, '0')}-10`;
+      orders.push({ id, place_name: `Hospoda ${String(i).padStart(2, '0')}`, delivery_date: den, order_date: den, status: 'nova' });
+      orderItems.push({ order_id: id, beer_id: 'b-12sv', package_id: 'p-keg30', quantity: 1 + (i % 4) });
+    }
+  }
   const sudy: any[] = [];
   const lahve: any[] = [];
   for (let m = 0; m < 6; m++) {

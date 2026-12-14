@@ -6,7 +6,7 @@
 // u každého grafu vedle barvy text (popisky, legenda, tabulka pod grafem), tenké sloupce, žádné dvě osy.
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, LabelList, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { MAX_SLOUPEC, Nadpis, Prepinac, barvaZMotivu, barvyGrafu, indexyPopisku, popisekSloupcu } from './StatistikaVystav';
+import { MAX_SLOUPEC, Nadpis, Prepinac, barvaZMotivu, barvyGrafu, indexyPopisku } from './StatistikaVystav';
 import { formatLitru, formatPodilu } from '../lib/podilOdberatele';
 import { podilVybranychPoMesicich, zebricekOdberatelu, type RadekZebricku, type VstupGrafu } from '../lib/podilGrafy';
 import { nactiJson, ulozJson } from '../lib/uloziste';
@@ -36,6 +36,41 @@ function popisekJmena(nazvy: Map<string, { nazev: string; vybran: boolean }>, in
       </text>
     );
   };
+}
+
+/**
+ * Text nad vybranými sloupci (nejvyšší, poslední ukončený, běžící). Recharts nekreslí sloupec, který je nulový nebo bez
+ * hodnoty, a pořadí ostatních se v seznamu popisků posune — sloupec proto poznáme podle MĚSÍCE v řádku dat, ne podle
+ * pořadí. Řádek dat (`payload`) dostane jen `valueAccessor`, kreslící funkce `content` ho nedostane, takže text se
+ * připraví tady a kreslící funkce ho jen vypíše.
+ */
+function textPopisku(klice: Set<string>) {
+  return (entry: any): string | undefined => {
+    const radek = entry?.payload;
+    if (!radek || !klice.has(String(radek.klic)) || !(Number(radek.pct) > 0)) return undefined;
+    return bezZalomeni(formatPodilu(Number(radek.pct) / 100));
+  };
+}
+
+function popisekMesice(ink: string) {
+  return function Popisek(props: any) {
+    const { x, y, width, value } = props;
+    if (typeof value !== 'string' || value === '') return null;
+    return (
+      <text x={Number(x) + Number(width) / 2} y={Number(y) - 5} textAnchor="middle" fontSize={10} fontWeight={800} fill={ink}>
+        {value}
+      </text>
+    );
+  };
+}
+
+/** Osa v procentech: rovné kroky (5, 10, 20, 25, 50) a strop nejvýš 100 %. */
+function osaProcent(max: number): { horni: number; ticks: number[] } {
+  const krok = [5, 10, 20, 25, 50].find((k) => k * 4 >= max) ?? 50;
+  const horni = Math.min(100, Math.max(krok * 2, Math.ceil(max / krok) * krok));
+  const ticks: number[] = [];
+  for (let t = 0; t <= horni; t += krok) ticks.push(t);
+  return { horni, ticks };
 }
 
 function Barva({ barva, text, okraj = false }: { barva: string; text: string; okraj?: boolean }) {
@@ -109,11 +144,14 @@ export default function GrafyPodilu({ vstup, dnes }: {
   const mesicniData = useMemo(() => mesice.mesice.map((m) => ({
     popis: m.popis, klic: m.klic, pct: m.podil === null ? null : pct(m.podil), vybraniL: m.vybraniL, celekL: m.celekL, bezi: m.klic === dnes.slice(0, 7), maData: m.podil !== null,
   })), [mesice, dnes]);
-  const hodnotyMesicu = mesicniData.map((m) => m.pct ?? 0);
-  const popiskyMesicu = useMemo(() => indexyPopisku(hodnotyMesicu, mesicniData.map((m) => m.maData), mesicniData.findIndex((m) => m.bezi)), [mesicniData]); // eslint-disable-line react-hooks/exhaustive-deps
   const prumerPct = mesice.podilObdobi === null ? null : pct(mesice.podilObdobi);
+  const klicePopisku = useMemo(() => {
+    const hodnoty = mesicniData.map((m) => m.pct ?? 0);
+    const indexy = indexyPopisku(hodnoty, mesicniData.map((m) => m.maData), mesicniData.findIndex((m) => m.bezi));
+    return new Set([...indexy].map((i) => mesicniData[i]?.klic).filter((k): k is string => !!k));
+  }, [mesicniData]);
   // Podíl vybraných nemůže přesáhnout 100 % — osa se za sto neprotahuje.
-  const horniMez = Math.min(100, Math.max(10, Math.ceil((Math.max(0, ...hodnotyMesicu, prumerPct ?? 0) * 1.2) / 5) * 5));
+  const osa = useMemo(() => osaProcent(Math.max(0, ...mesicniData.map((m) => m.pct ?? 0), prumerPct ?? 0) * 1.1), [mesicniData, prumerPct]);
 
   if (zebricek.radky.length === 0) return null;
 
@@ -206,7 +244,7 @@ export default function GrafyPodilu({ vstup, dnes }: {
               <BarChart data={mesicniData} margin={{ top: 16, right: 8, bottom: 0, left: 0 }} barCategoryGap="22%">
                 <CartesianGrid stroke={barvy.MRIZKA} vertical={false} />
                 <XAxis dataKey="popis" tick={{ fontSize: 10, fill: barvy.INK_TLUMENA, fontWeight: 700 }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={6} />
-                <YAxis tick={{ fontSize: 11, fill: barvy.INK_TLUMENA }} axisLine={false} tickLine={false} width={50} domain={[0, horniMez]} tickFormatter={(v: number) => bezZalomeni(`${v} %`)} />
+                <YAxis tick={{ fontSize: 11, fill: barvy.INK_TLUMENA }} axisLine={false} tickLine={false} width={50} domain={[0, osa.horni]} ticks={osa.ticks} tickFormatter={(v: number) => bezZalomeni(`${v} %`)} />
                 <Tooltip
                   {...barvy.stylTooltipu}
                   formatter={(v: unknown, _n: unknown, polozka: any) => [
@@ -217,7 +255,7 @@ export default function GrafyPodilu({ vstup, dnes }: {
                 {prumerPct !== null && <ReferenceLine y={prumerPct} stroke={INK} strokeWidth={1.5} strokeDasharray="6 4" />}
                 <Bar dataKey="pct" name="Podíl vybraných" fill={BARVA_VYBRANI} radius={[4, 4, 0, 0]} maxBarSize={MAX_SLOUPEC} isAnimationActive={false}>
                   {mesicniData.map((m) => <Cell key={m.klic} fillOpacity={m.bezi ? 0.45 : 1} />)}
-                  <LabelList dataKey="pct" content={popisekSloupcu(popiskyMesicu, INK)} />
+                  <LabelList valueAccessor={textPopisku(klicePopisku)} content={popisekMesice(INK)} />
                 </Bar>
                 <Legend wrapperStyle={{ display: 'none' }} />
               </BarChart>

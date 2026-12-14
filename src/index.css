@@ -769,10 +769,17 @@ html.density-xs select,
 html.density-xs input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']) {
   padding-top: 0.15rem !important;
   padding-bottom: 0.15rem !important;
-  padding-left: 0.3rem !important;
-  padding-right: 0.3rem !important;
   min-height: 26px !important;
   font-size: 0.7rem !important;
+}
+/* Vodorovné odsazení jen u polí, která si ho nezadala sama — stejné :not(...) jako u mobilního pravidla výš. Pole s ikonou
+   uvnitř (`pl-9`, `pl-10`) si nesmí nechat vzít místo pro ni: 14. 12. 2026 se lupa v hledání odběratelů kreslila přes
+   první písmena (majitel má hustotu S) — hustota přebíjela `padding-left` s !important a vyšší specifičností. */
+html.density-xs .input:not([class*="px-"]):not([class*="pl-"]):not([class*="pr-"]),
+html.density-xs select:not([class*="px-"]):not([class*="pl-"]):not([class*="pr-"]),
+html.density-xs input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']):not([class*="px-"]):not([class*="pl-"]):not([class*="pr-"]) {
+  padding-left: 0.3rem !important;
+  padding-right: 0.3rem !important;
 }
 html.density-xs .btn {
   padding-top: 0.15rem !important;
@@ -795,10 +802,15 @@ html.density-compact select,
 html.density-compact input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']) {
   padding-top: 0.2rem !important;
   padding-bottom: 0.2rem !important;
-  padding-left: 0.4rem !important;
-  padding-right: 0.4rem !important;
   min-height: 30px !important;
   font-size: 0.75rem !important;
+}
+/* Vodorovné odsazení jen u polí bez vlastního (viz hustota XS výš). */
+html.density-compact .input:not([class*="px-"]):not([class*="pl-"]):not([class*="pr-"]),
+html.density-compact select:not([class*="px-"]):not([class*="pl-"]):not([class*="pr-"]),
+html.density-compact input:not([type='checkbox']):not([type='radio']):not([type='color']):not([type='range']):not([class*="px-"]):not([class*="pl-"]):not([class*="pr-"]) {
+  padding-left: 0.4rem !important;
+  padding-right: 0.4rem !important;
 }
 html.density-compact .btn {
   padding-top: 0.2rem !important;
