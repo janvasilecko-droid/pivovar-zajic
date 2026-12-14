@@ -70,6 +70,22 @@ describe('VyberOdberatelu', () => {
     expect(nazvyChipu()).toEqual(['Alfa', 'Lokálka Říčany', 'Beta', 'Gama', 'Delta', 'Epsilon', 'Dávno nebral']);
   });
 
+  it('vybraný chip je stejně velký jako nevybraný (rámeček mají oba) — jinak se po klepnutí přeskládá zbytek řádku a rychlé další klepnutí trefí souseda', () => {
+    render(<Drzak start={['Alfa']} />);
+    const vybrany = chip('Alfa');
+    const nevybrany = chip('Beta');
+    expect(vybrany.getAttribute('aria-pressed')).toBe('true');
+    expect(nevybrany.getAttribute('aria-pressed')).toBe('false');
+    // nevybraný má rámeček z `btn-ghost`, vybraný (`btn-amber` rámeček nemá) ho má výslovně — průhledný
+    expect(nevybrany.className.split(' ')).toContain('btn-ghost');
+    expect(vybrany.className.split(' ')).toEqual(expect.arrayContaining(['btn-amber', 'border', 'border-transparent']));
+    // stejné odsazení a velikost písma u obou
+    for (const trida of ['!px-3', '!py-1', 'text-xs', '!rounded-full']) {
+      expect(vybrany.className.split(' ')).toContain(trida);
+      expect(nevybrany.className.split(' ')).toContain(trida);
+    }
+  });
+
   it('pořadí v dokumentu: hledání → nástroje → počet a přepínač → seznam → vybraní mimo seznam (ti jsou až dole)', () => {
     render(<Drzak seznam={MNOHO} start={['O30']} />);
     const hledat = screen.getByTestId('podil-hledat');
