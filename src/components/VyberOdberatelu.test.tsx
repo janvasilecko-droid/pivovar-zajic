@@ -1,5 +1,6 @@
 // Výběr víc odběratelů klepnutím (majitel 14. 12. 2026: „ať si mohu naklikat víc odběratelů" a po zkoušce na telefonu
-// „ať to můžu líp naklikávat, ten scroller se blbě na telefonu posouvá"). Vymyšlená jména.
+// „ať to můžu líp naklikávat, ten scroller se blbě na telefonu posouvá" a podruhé „ať se dostanu ke všem odběratelům…
+// vymysli to nějak líp na telefon"). Vymyšlená jména.
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -25,15 +26,19 @@ function Drzak({ seznam = SEZNAM, start = [], zmena, sloucena }: { seznam?: Odbe
 }
 const chip = (nazev: string) => within(screen.getByTestId('podil-chipy')).getByRole('button', { name: nazev });
 const nazvyChipu = () => [...screen.getByTestId('podil-chipy').querySelectorAll('button')].map((b) => b.textContent);
-const vybraniChipy = () => [...screen.getByTestId('podil-vybrani').querySelectorAll('button')].map((b) => b.getAttribute('aria-label'));
+/** Chipy v řádku „Vybraní mimo zobrazený seznam" (jen když nějací jsou). */
+const mimoSeznam = () => [...(screen.queryByTestId('podil-vybrani')?.querySelectorAll('button') ?? [])].map((b) => b.getAttribute('aria-label'));
+/** Je `a` v dokumentu dřív než `b`? */
+const drivJez = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('VyberOdberatelu', () => {
-  it('každý odběratel je chip v pořadí podle odběru; nic není vybrané', () => {
+  it('každý odběratel je chip v pořadí podle odběru; nic není vybrané a nic dalšího se neukazuje', () => {
     render(<Drzak />);
     expect(nazvyChipu()).toEqual(['Alfa', 'Lokálka Říčany', 'Beta', 'Gama', 'Delta', 'Epsilon', 'Dávno nebral']);
     expect(chip('Alfa').getAttribute('aria-pressed')).toBe('false');
     expect(screen.getByTestId('podil-pocet').textContent).toBe('Vybráno 0 z 7');
-    expect(screen.getByTestId('podil-nikdo').textContent).toContain('Zatím nikdo');
+    expect(screen.queryByTestId('podil-vybrani')).toBeNull();
+    expect(screen.queryByTestId('podil-nikdo')).toBeNull();
   });
 
   it('klepnutí přidá, další odebere; pořadí chipů se nemění', () => {
@@ -50,25 +55,57 @@ describe('VyberOdberatelu', () => {
     expect(chip('Beta').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('vybraní jsou nahoře vždycky vidět a odeberou se jedním klepnutím', () => {
-    const zmena = vi.fn();
-    render(<Drzak start={['Gama', 'Alfa']} zmena={zmena} />);
-    expect(vybraniChipy()).toEqual(['Odebrat Gama', 'Odebrat Alfa']);
-    expect(screen.queryByTestId('podil-nikdo')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Odebrat Gama' }));
-    expect(zmena).toHaveBeenLastCalledWith(['Alfa']);
-    expect(vybraniChipy()).toEqual(['Odebrat Alfa']);
-    expect(chip('Gama').getAttribute('aria-pressed')).toBe('false');
+  it('vybraný odběratel, který je v seznamu vidět, se nikde nepřidává — jen se zvýrazní na svém místě (nic se nad seznamem nehýbe)', () => {
+    render(<Drzak />);
+    const nadSeznamem = () => screen.getByTestId('podil-vyber').innerHTML.split('data-testid="podil-chipy"')[0];
+    const pred = nadSeznamem();
+    fireEvent.click(chip('Gama'));
+    fireEvent.click(chip('Alfa'));
+    fireEvent.click(chip('Delta'));
+    expect(screen.queryByTestId('podil-vybrani')).toBeNull();
+    // celé, co je nad seznamem, se změnilo jen v textu „Vybráno N z M" a ve stavu „Zrušit výběr" (už není vypnuté) — žádný nový prvek, žádný nový řádek
+    const po = nadSeznamem();
+    expect(po.replace('Vybráno 3 z 7', 'Vybráno 0 z 7')).toBe(pred.replace(' disabled=""', ''));
+    // a každý chip zůstal na svém místě v pořadí
+    expect(nazvyChipu()).toEqual(['Alfa', 'Lokálka Říčany', 'Beta', 'Gama', 'Delta', 'Epsilon', 'Dávno nebral']);
   });
 
-  it('hledání bez háčků zúží chipy; vybraní zůstávají nahoře, i když je hledání nezahrnuje', () => {
+  it('pořadí v dokumentu: hledání → nástroje → počet a přepínač → seznam → vybraní mimo seznam (ti jsou až dole)', () => {
+    render(<Drzak seznam={MNOHO} start={['O30']} />);
+    const hledat = screen.getByTestId('podil-hledat');
+    const nejvetsi = screen.getByTestId('podil-nejvetsi');
+    const pocet = screen.getByTestId('podil-pocet');
+    const prepinac = screen.getByTestId('podil-vsichni');
+    const chipy = screen.getByTestId('podil-chipy');
+    const mimo = screen.getByTestId('podil-vybrani');
+    expect(drivJez(hledat, nejvetsi)).toBe(true);
+    expect(drivJez(nejvetsi, pocet)).toBe(true);
+    expect(drivJez(pocet, prepinac)).toBe(true);
+    expect(drivJez(prepinac, chipy)).toBe(true);
+    expect(drivJez(chipy, mimo)).toBe(true);
+  });
+
+  it('hledání bez háčků zúží chipy; vybraný, kterého hledání neukazuje, je dole v řádku „mimo zobrazený seznam"', () => {
     render(<Drzak start={['Gama']} />);
+    expect(mimoSeznam()).toEqual([]); // Gama je v seznamu vidět — nikde nic navíc
     fireEvent.change(screen.getByTestId('podil-hledat'), { target: { value: 'ricany' } });
     expect(nazvyChipu()).toEqual(['Lokálka Říčany']);
-    expect(vybraniChipy()).toEqual(['Odebrat Gama']);
+    expect(mimoSeznam()).toEqual(['Odebrat Gama']);
     fireEvent.change(screen.getByTestId('podil-hledat'), { target: { value: 'xyz' } });
     expect(screen.getByText('Nikoho takového nenacházím.')).toBeTruthy();
-    expect(vybraniChipy()).toEqual(['Odebrat Gama']);
+    expect(mimoSeznam()).toEqual(['Odebrat Gama']);
+    fireEvent.change(screen.getByTestId('podil-hledat'), { target: { value: '' } });
+    expect(mimoSeznam()).toEqual([]);
+  });
+
+  it('vybraný, který v seznamu vůbec není (zmizel z katalogu), jde dole odebrat, ať nezůstane viset ve výběru', () => {
+    const zmena = vi.fn();
+    render(<Drzak start={['Zrušený odběratel', 'Alfa']} zmena={zmena} />);
+    expect(mimoSeznam()).toEqual(['Odebrat Zrušený odběratel']);
+    expect(screen.getByTestId('podil-pocet').textContent).toBe('Vybráno 2 z 7');
+    fireEvent.click(screen.getByRole('button', { name: 'Odebrat Zrušený odběratel' }));
+    expect(zmena).toHaveBeenLastCalledWith(['Alfa']);
+    expect(mimoSeznam()).toEqual([]);
   });
 
   it('„Největších 5" vybere pět největších (kdo za 12 měsíců nic nebral, mezi ně nepatří)', () => {
@@ -97,7 +134,7 @@ describe('VyberOdberatelu', () => {
     fireEvent.click(zrusit);
     expect(screen.getByTestId('podil-pocet').textContent).toBe('Vybráno 0 z 7');
     expect((screen.getByTestId('podil-zrusit') as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId('podil-nikdo')).toBeTruthy();
+    expect(chip('Alfa').getAttribute('aria-pressed')).toBe('false');
   });
 
   it('popisek chipu řekne odběr za 12 měsíců a jména sloučená pod odběratele (skupina závozu)', () => {
@@ -124,6 +161,20 @@ describe('VyberOdberatelu — dlouhý seznam bez vnitřního posuvníku (telefon
     expect(nazvyChipu().length).toBe(POCET_HNED);
   });
 
+  it('po rozbalení je dostupný KAŽDÝ odběratel (i ten úplně poslední) a jde vybrat a zase odebrat', () => {
+    const zmena = vi.fn();
+    render(<Drzak seznam={MNOHO} zmena={zmena} />);
+    expect(nazvyChipu()).not.toContain('O30');
+    fireEvent.click(screen.getByTestId('podil-vsichni'));
+    expect(nazvyChipu()).toContain('O30');
+    fireEvent.click(chip('O30'));
+    expect(zmena).toHaveBeenLastCalledWith(['O30']);
+    expect(chip('O30').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByTestId('podil-vybrani')).toBeNull(); // je vidět v seznamu, takže dole nic navíc
+    fireEvent.click(chip('O30'));
+    expect(zmena).toHaveBeenLastCalledWith([]);
+  });
+
   it('při hledání se ukážou všichni nalezení a tlačítko rozbalení zmizí', () => {
     render(<Drzak seznam={MNOHO} />);
     fireEvent.change(screen.getByTestId('podil-hledat'), { target: { value: 'o2' } });
@@ -135,26 +186,46 @@ describe('VyberOdberatelu — dlouhý seznam bez vnitřního posuvníku (telefon
     expect(screen.getByTestId('podil-vsichni')).toBeTruthy();
   });
 
-  it('vybraný, který je mimo prvních dvanáct, je vidět nahoře mezi vybranými a jde odebrat', () => {
+  it('řádek s počtem drží výšku i při hledání, kdy přepínač zmizí — seznam pod ním se při psaní nehýbe; u krátkého seznamu ji nemá', () => {
+    const { unmount } = render(<Drzak seznam={MNOHO} />);
+    const radek = () => screen.getByTestId('podil-pocet').parentElement as HTMLElement;
+    expect(radek().className).toContain('min-h-[44px]');
+    fireEvent.change(screen.getByTestId('podil-hledat'), { target: { value: 'o2' } });
+    expect(screen.queryByTestId('podil-vsichni')).toBeNull();
+    expect(radek().className).toContain('min-h-[44px]');
+    unmount();
+    render(<Drzak />);
+    expect(screen.getByTestId('podil-pocet').parentElement!.className).not.toContain('min-h-');
+  });
+
+  it('vybraný, který je mimo prvních dvanáct, je při sbaleném seznamu dole mezi „mimo zobrazený seznam" a jde odebrat; po rozbalení je zase v seznamu', () => {
     const zmena = vi.fn();
     render(<Drzak seznam={MNOHO} start={['O30']} zmena={zmena} />);
     expect(nazvyChipu()).not.toContain('O30');
-    expect(vybraniChipy()).toEqual(['Odebrat O30']);
+    expect(mimoSeznam()).toEqual(['Odebrat O30']);
+    fireEvent.click(screen.getByTestId('podil-vsichni'));
+    expect(chip('O30').getAttribute('aria-pressed')).toBe('true');
+    expect(mimoSeznam()).toEqual([]);
+    fireEvent.click(screen.getByTestId('podil-vsichni')); // zase sbalit → O30 se vrací dolů
+    expect(mimoSeznam()).toEqual(['Odebrat O30']);
     fireEvent.click(screen.getByRole('button', { name: 'Odebrat O30' }));
     expect(zmena).toHaveBeenLastCalledWith([]);
   });
 
   it('rozbalení nemění výběr a krátký seznam tlačítko nemá', () => {
-    render(<Drzak seznam={MNOHO} start={['O01']} />);
+    const { unmount } = render(<Drzak seznam={MNOHO} start={['O01']} />);
     fireEvent.click(screen.getByTestId('podil-vsichni'));
     expect(screen.getByTestId('podil-pocet').textContent).toBe('Vybráno 1 z 30');
     expect(chip('O01').getAttribute('aria-pressed')).toBe('true');
+    unmount();
     render(<Drzak />);
-    expect(screen.queryAllByTestId('podil-vsichni').length).toBe(1); // jen u dlouhého; krátký seznam (7) tlačítko nemá
+    expect(screen.queryByTestId('podil-vsichni')).toBeNull(); // krátký seznam (7) tlačítko nemá
   });
 
   it('nikde není okno s vlastním posuvníkem (max-height + overflow) — na telefonu se prst zasekává', () => {
-    const { container } = render(<Drzak seznam={MNOHO} />);
+    const { container } = render(<Drzak seznam={MNOHO} start={['O30']} />);
+    fireEvent.click(screen.getByTestId('podil-vsichni'));
+    expect(container.querySelector('.overflow-y-auto, .overflow-auto, .overflow-y-scroll, [class*="max-h-"]')).toBeNull();
     fireEvent.click(screen.getByTestId('podil-vsichni'));
     expect(container.querySelector('.overflow-y-auto, .overflow-auto, .overflow-y-scroll, [class*="max-h-"]')).toBeNull();
   });

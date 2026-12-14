@@ -88,7 +88,7 @@ describe('zebricekOdberatelu — hodně odběratelů', () => {
     expect(z.radky.length).toBe(POCET_V_ZEBRICKU + 1);
     expect(z.radky[0].nazev).toBe('C01');
     expect(z.radky[POCET_V_ZEBRICKU - 1].nazev).toBe('C10');
-    expect(z.radky[POCET_V_ZEBRICKU]).toMatchObject({ druh: 'ostatni', nazev: 'Ostatní odběratelé (2)', litry: 30, vybran: false });
+    expect(z.radky[POCET_V_ZEBRICKU]).toMatchObject({ druh: 'ostatni', nazev: 'Ostatní odběratelé (2)', pocet: 2, litry: 30, vybran: false });
     expect(z.radky.reduce((s, r) => s + r.litry, 0)).toBe(z.celekL);
     expect(z.pocetOdberatelu).toBe(12);
   });
@@ -98,6 +98,23 @@ describe('zebricekOdberatelu — hodně odběratelů', () => {
     const z = zebricekOdberatelu(vstup({ objednavky, polozky, vsechnyObjednavky: undefined, vsechnyPolozky: undefined, vybrani: ['C12'] }));
     expect(z.radky.map((r) => r.nazev)).toEqual([...Array.from({ length: 10 }, (_, i) => `C${String(i + 1).padStart(2, '0')}`), 'C12', 'Ostatní odběratelé (1)']);
     expect(z.radky.find((r) => r.nazev === 'C12')).toMatchObject({ vybran: true, litry: 10 });
+    expect(z.radky.reduce((s, r) => s + r.litry, 0)).toBe(z.celekL);
+  });
+
+  it('VŠICHNI vybraní jsou v žebříčku zvýrazněni, i když jich mimo deset největších je víc než deset (nic se neschová do „Ostatní")', () => {
+    // 25 odběratelů D01 (240 l) … D25 (10 l); vybráno patnáct nejmenších (D11–D25)
+    const objednavky: ObjednavkaOdberatele[] = [];
+    const polozky: PolozkaOdberatele[] = [];
+    for (let i = 1; i <= 25; i++) {
+      const jmeno = `D${String(i).padStart(2, '0')}`;
+      objednavky.push(obj(`d${i}`, jmeno, '2025-05-05'));
+      polozky.push(pol(`d${i}`, 'l1', (26 - i) * 10));
+    }
+    const vybrani = Array.from({ length: 15 }, (_, k) => `D${String(k + 11).padStart(2, '0')}`);
+    const z = zebricekOdberatelu(vstup({ objednavky, polozky, vsechnyObjednavky: undefined, vsechnyPolozky: undefined, vybrani }));
+    expect(z.radky.length).toBe(25);
+    expect(z.radky.some((r) => r.druh === 'ostatni')).toBe(false);
+    expect(z.radky.filter((r) => r.vybran).map((r) => r.nazev)).toEqual(vybrani);
     expect(z.radky.reduce((s, r) => s + r.litry, 0)).toBe(z.celekL);
   });
 

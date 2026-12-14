@@ -3,7 +3,7 @@
 // jsou vedle grafu: legenda, popisky, čísla ke grafu (tabulky) a to, kdy se který graf ukáže. Vymyšlená data.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import GrafyPodilu from './GrafyPodilu';
+import GrafyPodilu, { odberatelu, popisekSudyLahve } from './GrafyPodilu';
 import type { Obal } from '../lib/statistika';
 import type { ObjednavkaOdberatele, PolozkaOdberatele } from '../lib/statistikaOdberatele';
 import type { VstupGrafu } from '../lib/podilGrafy';
@@ -55,6 +55,22 @@ describe('GrafyPodilu — kdo kolik odebírá', () => {
     expect(txt(tabulka)).toContain('Celkem 430');
   });
 
+  it('tabulka má tři sloupce (odběratel, odběr, podíl) a sudy s lahvemi jsou pod jménem — pět sloupců se na telefonu do karty nevešlo', () => {
+    vykresli();
+    const tabulka = screen.getByTestId('graf-zebricek-tabulka');
+    expect(Array.from(tabulka.querySelectorAll('thead th')).map((t) => txt(t as HTMLElement))).toEqual(['Odběratel', 'Odběr', 'Podíl']);
+    expect(txt(within(screen.getByTestId('graf-zebricek-radek-Alfa')).getByTestId('graf-zebricek-rozdeleni'))).toBe('sudy 91 % · lahve 8,7 %');
+    // každý řádek má právě tři buňky (jméno + dvě čísla)
+    for (const radek of Array.from(tabulka.querySelectorAll('tbody tr'))) expect(radek.children.length).toBe(3);
+  });
+
+  it('shrnutí „Čísla ke grafu“ a „Čísla po měsících“ jsou aspoň 44 px vysoká — výška v px, ne v rem, takže ji hustota zobrazení nezmenší', () => {
+    const { container } = vykresli();
+    const shrnuti = Array.from(container.querySelectorAll('details > summary'));
+    expect(shrnuti.length).toBe(2);
+    for (const s of shrnuti) expect(s.className).toContain('min-h-[44px]');
+  });
+
   it('podíl sudů a lahví u každého odběratele (z jeho odběru)', () => {
     vykresli();
     const alfa = txt(screen.getByTestId('graf-zebricek-radek-Alfa'));
@@ -64,13 +80,26 @@ describe('GrafyPodilu — kdo kolik odebírá', () => {
     expect(alfa).toContain('8,7 %'); // lahve 20 / 230
   });
 
-  it('nadpis řekne celkový odběr a počet odběratelů; legenda vysvětlí barvy', () => {
+  it('nadpis řekne celkový odběr (i s nepřiřazenými jmény), počet odběratelů ve správném tvaru a základ nezávislý na přepínači nad grafy; legenda vysvětlí barvy', () => {
     vykresli();
-    expect(txt(screen.getByTestId('graf-zebricek'))).toContain('Celkem 430 l · 2 odběratelů');
+    const nadpis = txt(screen.getByTestId('graf-zebricek'));
+    expect(nadpis).toContain('Celkem 430 l (i s nepřiřazenými jmény) · 2 odběratelé');
+    expect(nadpis).toContain('nezávisle na přepínači „Podíl z“ výše');
     const legenda = txt(screen.getByTestId('graf-legenda'));
     expect(legenda).toContain('Vybraní');
     expect(legenda).toContain('Ostatní odběratelé');
     expect(legenda).toContain('Zbytek a nepřiřazená jména');
+  });
+
+  it('bez nepřiřazených jmen věta nic o nich neříká', () => {
+    vykresli(vstup({ vsechnyObjednavky: undefined, vsechnyPolozky: undefined }));
+    expect(txt(screen.getByTestId('graf-zebricek'))).toContain('Celkem 380 l · 2 odběratelé');
+    expect(txt(screen.getByTestId('graf-zebricek'))).not.toContain('nepřiřazenými');
+  });
+
+  it('vybraný, který v období nic neodebral, legendu „Vybraní“ nedostane (žádný sloupec zvýrazněný není)', () => {
+    vykresli(vstup({ vybrani: ['Gama'] }));
+    expect(txt(screen.getByTestId('graf-legenda'))).not.toContain('Vybraní');
   });
 
   it('bez vybraného odběratele legenda „Vybraní" nemá', () => {
@@ -116,9 +145,40 @@ describe('GrafyPodilu — podíl vybraných po měsících', () => {
     expect(txt(screen.getByTestId('graf-mesice'))).toContain('průměr za období: 53 %');
   });
 
+  it('vybraný bez odběru v období: graf po měsících se nekreslí (průměr 0 % by nic neříkal), žebříček ano', () => {
+    vykresli(vstup({ vybrani: ['Gama'] }));
+    expect(screen.queryByTestId('graf-mesice')).toBeNull();
+    expect(screen.getByTestId('graf-zebricek')).toBeTruthy();
+  });
+
   it('bez vybraného odběratele graf po měsících není (nemá co ukázat), žebříček ano', () => {
     vykresli(vstup({ vybrani: [] }));
     expect(screen.queryByTestId('graf-mesice')).toBeNull();
     expect(screen.getByTestId('graf-zebricek')).toBeTruthy();
+  });
+});
+
+describe('počet odběratelů česky', () => {
+  it('1 odběratel, 2–4 odběratelé, 0 a 5+ odběratelů', () => {
+    expect([0, 1, 2, 4, 5, 11, 22].map(odberatelu)).toEqual(['0 odběratelů', '1 odběratel', '2 odběratelé', '4 odběratelé', '5 odběratelů', '11 odběratelů', '22 odběratelů']);
+  });
+});
+
+describe('popisek za sloupcem v pohledu Sudy × lahve', () => {
+  const NBSP = String.fromCharCode(160);
+  const mezery = (t: string | undefined) => (t ?? '').split(NBSP).join(' ');
+  it('odběratel jen se sudy dostane „jen sudy“ na řadě Sudy (řada Lahve u něj sloupec nemá)', () => {
+    expect(mezery(popisekSudyLahve({ lahvePct: 0 }, 'sudy'))).toBe('jen sudy');
+  });
+  it('smíšený odběratel: popisek jen na řadě Lahve, s desetinným číslem pod 10 %', () => {
+    expect(popisekSudyLahve({ lahvePct: 1.4 }, 'sudy')).toBeUndefined();
+    expect(mezery(popisekSudyLahve({ lahvePct: 1.4 }, 'lahve'))).toBe('1,4 % lahve');
+    expect(mezery(popisekSudyLahve({ lahvePct: 12.4 }, 'lahve'))).toBe('12 % lahve');
+    expect(mezery(popisekSudyLahve({ lahvePct: 0.3 }, 'lahve'))).toBe('<1 % lahve');
+  });
+  it('odběratel jen s lahvemi: „jen lahve“; chybějící řádek = žádný popisek', () => {
+    expect(mezery(popisekSudyLahve({ lahvePct: 100 }, 'lahve'))).toBe('jen lahve');
+    expect(popisekSudyLahve({ lahvePct: 100 }, 'sudy')).toBeUndefined();
+    expect(popisekSudyLahve(undefined, 'lahve')).toBeUndefined();
   });
 });

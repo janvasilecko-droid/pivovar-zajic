@@ -11,9 +11,6 @@ import { radkyOdberu } from './podilOdberatele';
 
 /** Kolik největších odběratelů žebříček ukáže (vybraní navíc, i když jsou menší). */
 export const POCET_V_ZEBRICKU = 10;
-/** Nejvýš kolik menších vybraných odběratelů se do žebříčku přidá nad nejvýše POCET_V_ZEBRICKU největších. */
-const NAVIC_VYBRANYCH = 10;
-
 export type DruhRadkuZebricku = 'odberatel' | 'ostatni' | 'neprirazeno';
 
 export type RadekZebricku = {
@@ -27,6 +24,8 @@ export type RadekZebricku = {
   podil: number;
   /** Je mezi vybranými odběrateli (zvýrazní se v grafu). */
   vybran: boolean;
+  /** Jen u řádky „Ostatní“: kolik odběratelů je v ní sloučeno. */
+  pocet?: number;
 };
 
 export type Zebricek = {
@@ -75,7 +74,8 @@ export function zebricekOdberatelu(p: VstupGrafu): Zebricek {
     .map(([nazev, s]) => ({ nazev, ...s }))
     .sort((a, b) => b.l - a.l || a.nazev.localeCompare(b.nazev, 'cs'));
   const nejvetsi = odberatele.slice(0, POCET_V_ZEBRICKU);
-  const zVybranych = odberatele.slice(POCET_V_ZEBRICKU).filter((o) => vybrani.has(o.nazev)).slice(0, NAVIC_VYBRANYCH);
+  // Vybraní se ukážou VŠICHNI (i menší než desátý) — zvýrazněné sloupce pak sedí s kartou Podíl z celku a s grafem po měsících.
+  const zVybranych = odberatele.slice(POCET_V_ZEBRICKU).filter((o) => vybrani.has(o.nazev));
   const ukazani = [...nejvetsi, ...zVybranych];
   const ukazaniJmena = new Set(ukazani.map((o) => o.nazev));
   const zbytek = odberatele.filter((o) => !ukazaniJmena.has(o.nazev));
@@ -86,7 +86,7 @@ export function zebricekOdberatelu(p: VstupGrafu): Zebricek {
   }));
   if (zbytek.length > 0) {
     const s = zbytek.reduce<Souhrn>((a, o) => ({ l: a.l + o.l, sudyL: a.sudyL + o.sudyL, lahveL: a.lahveL + o.lahveL }), { l: 0, sudyL: 0, lahveL: 0 });
-    radky.push({ klic: 'ostatni', nazev: `Ostatní odběratelé (${zbytek.length})`, druh: 'ostatni', litry: s.l, sudyL: s.sudyL, lahveL: s.lahveL, podil: podil(s.l), vybran: false });
+    radky.push({ klic: 'ostatni', nazev: `Ostatní odběratelé (${zbytek.length})`, druh: 'ostatni', litry: s.l, sudyL: s.sudyL, lahveL: s.lahveL, podil: podil(s.l), vybran: false, pocet: zbytek.length });
   }
   const prirazene = odberatele.reduce<Souhrn>((a, o) => ({ l: a.l + o.l, sudyL: a.sudyL + o.sudyL, lahveL: a.lahveL + o.lahveL }), { l: 0, sudyL: 0, lahveL: 0 });
   const neprirazene: Souhrn = { l: Math.max(0, celek.l - prirazene.l), sudyL: Math.max(0, celek.sudyL - prirazene.sudyL), lahveL: Math.max(0, celek.lahveL - prirazene.lahveL) };

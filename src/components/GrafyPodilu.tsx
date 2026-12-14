@@ -10,29 +10,48 @@ import { MAX_SLOUPEC, Nadpis, Prepinac, barvaZMotivu, barvyGrafu, indexyPopisku 
 import { formatLitru, formatPodilu } from '../lib/podilOdberatele';
 import { podilVybranychPoMesicich, zebricekOdberatelu, type RadekZebricku, type VstupGrafu } from '../lib/podilGrafy';
 import { nactiJson, ulozJson } from '../lib/uloziste';
+import { zalomJmeno } from '../lib/sirkaTextu';
 
 const LS_GRAF = 'statistika_podil_graf';
 
 /** Šířka sloupce se jmény odběratelů vlevo (na telefonu 360 px zbude pro sloupce zhruba 200 px). */
 const SIRKA_JMEN = 118;
+/**
+ * Písmo jmen u osy a nejširší řádek jména. Osa je široká SIRKA_JMEN; text končí 2 px (tickMargin) + 4 px (odsazení v popisku)
+ * před sloupci, zbývá 112 px; 4 px rezerva proti zaokrouhlení. Změřeno v prohlížeči se skutečným písmem 14. 12. 2026: dřív
+ * čárky (tickSize 6) ubíraly dalších 6 px, a řádek, který se podle odhadu vešel, přečníval o 1 px přes levý okraj plátna.
+ */
+const PISMO_JMEN = 11;
+const MAX_SIRKA_JMENA = SIRKA_JMEN - 2 - 4 - 4;
+/** Místo vpravo za sloupcem na popisek „<1 % lahve“ / „1,4 % lahve“ (změřeno: ~66 px text + odsazení; menší okraj popisek uřízne). */
+const SIRKA_POPISKU_LAHVE = 78;
 const VYSKA_RADKU = 28;
 
 type Pohled = 'podil' | 'sudyLahve';
 
-const kratce = (s: string, max = 18) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+/** Výška řádku, který se má dát prstem klepnout (shrnutí „Čísla ke grafu“ ve všech hustotách zobrazení, ty mění jen rem). */
+const SHRNUTI_TABULKY = 'cursor-pointer select-none px-3 min-h-[44px] leading-[44px] text-xs font-black text-neutral-700';
 /** Text do SVG popisku: pevná mezera, ať se „47 %“ nezalomí na dva řádky. */
 const bezZalomeni = (t: string) => t.replace(/ /g, String.fromCharCode(160));
-const pct = (podil: number) => Math.round(podil * 1000) / 10;
+/** Procenta se tu NEzaokrouhlují: zaokrouhluje je jedině `formatPodilu`, takže popisek i bublina ukážou totéž číslo jako tabulky. */
+const pct = (podil: number) => podil * 100;
+/** „1 odběratel“, „2 odběratelé“, „5 odběratelů“. */
+export const odberatelu = (n: number) => `${n} ${n === 1 ? 'odběratel' : n >= 2 && n <= 4 ? 'odběratelé' : 'odběratelů'}`;
 
-/** Jméno odběratele u osy: zkrácené, celé je v bublině a v tabulce pod grafem; vybraní tučně. */
-function popisekJmena(nazvy: Map<string, { nazev: string; vybran: boolean }>, ink: string, inkVybrany: string) {
+/**
+ * Jméno odběratele u osy: zalomené na nejvýš dva řádky podle skutečné šířky písma (lib/sirkaTextu.ts), co se nevejde, končí „…“;
+ * celé jméno je v bublině a v tabulce pod grafem. Vybraní tučně.
+ */
+function popisekJmena(nazvy: Map<string, { nazev: string; radky: string[]; vybran: boolean }>, ink: string, inkVybrany: string) {
   return function Popisek(props: any) {
     const { x, y, payload } = props;
     const r = nazvy.get(String(payload?.value));
     if (!r) return null;
+    const vpravo = Number(x) - 4;
+    const dvaRadky = r.radky.length > 1;
     return (
-      <text x={Number(x) - 4} y={Number(y)} dy={4} textAnchor="end" fontSize={11} fontWeight={r.vybran ? 900 : 700} fill={r.vybran ? inkVybrany : ink}>
-        {kratce(r.nazev)}
+      <text x={vpravo} y={Number(y)} dy={dvaRadky ? -2 : 4} textAnchor="end" fontSize={PISMO_JMEN} fontWeight={r.vybran ? 900 : 700} fill={r.vybran ? inkVybrany : ink}>
+        {dvaRadky ? r.radky.map((t, i) => <tspan key={i} x={vpravo} dy={i === 0 ? 0 : 12}>{t}</tspan>) : r.radky[0]}
       </text>
     );
   };
@@ -52,16 +71,28 @@ function textPopisku(klice: Set<string>) {
   };
 }
 
-function popisekMesice(ink: string) {
+function popisekMesice(ink: string, podklad: string) {
   return function Popisek(props: any) {
     const { x, y, width, value } = props;
     if (typeof value !== 'string' || value === '') return null;
+    // Obrys v barvě karty (paintOrder = nejdřív obrys): čárkovaná čára průměru probíhá u sloupců kolem průměru přes text.
     return (
-      <text x={Number(x) + Number(width) / 2} y={Number(y) - 5} textAnchor="middle" fontSize={10} fontWeight={800} fill={ink}>
+      <text x={Number(x) + Number(width) / 2} y={Number(y) - 5} textAnchor="middle" fontSize={10} fontWeight={800} fill={ink} stroke={podklad} strokeWidth={3} strokeLinejoin="round" paintOrder="stroke">
         {value}
       </text>
     );
   };
+}
+
+/**
+ * Text za sloupcem v pohledu Sudy × lahve. Recharts nekreslí sloupec s nulovou délkou (ani jeho popisek), takže popisek nese
+ * ta řada, která u řádku NENÍ nulová: odběratel jen se sudy → „jen sudy“ na řadě Sudy, ostatní → podíl lahví na řadě Lahve.
+ */
+export function popisekSudyLahve(radek: { lahvePct?: number } | undefined, rada: 'sudy' | 'lahve'): string | undefined {
+  const lahve = Number(radek?.lahvePct);
+  if (!Number.isFinite(lahve)) return undefined;
+  if (rada === 'sudy') return lahve <= 0 ? bezZalomeni('jen sudy') : undefined;
+  return bezZalomeni(lahve >= 100 ? 'jen lahve' : `${formatPodilu(lahve / 100)} lahve`);
 }
 
 /** Osa v procentech: rovné kroky (5, 10, 20, 25, 50) a strop nejvýš 100 %. */
@@ -82,11 +113,15 @@ function Barva({ barva, text, okraj = false }: { barva: string; text: string; ok
   );
 }
 
-/** Čísla ke grafu žebříčku — totéž co sloupce, k přečtení bez míření prstem. */
+/**
+ * Čísla ke grafu žebříčku — totéž co sloupce, k přečtení bez míření prstem. Tři sloupce (odběratel, odběr, podíl): rozdělení na
+ * sudy a lahve je pod jménem, ne ve vlastních sloupcích — pět sloupců se na telefonu 360 px do karty nevešlo (revize 14. 12. 2026:
+ * tabulka byla širší než karta a měla vlastní vodorovný posuvník, přesně to, co majitel na telefonu nechtěl).
+ */
 function TabulkaZebricku({ radky, celekL }: { radky: RadekZebricku[]; celekL: number }) {
   return (
     <details className="mt-2 rounded-xl border border-neutral-200" data-testid="graf-zebricek-tabulka">
-      <summary className="cursor-pointer select-none px-3 py-3 text-xs font-black text-neutral-700">Čísla ke grafu</summary>
+      <summary className={SHRNUTI_TABULKY}>Čísla ke grafu</summary>
       <div className="px-3 pb-2 overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -94,18 +129,19 @@ function TabulkaZebricku({ radky, celekL }: { radky: RadekZebricku[]; celekL: nu
               <th scope="col" className="text-left py-2">Odběratel</th>
               <th scope="col" className="text-right py-2 pl-2">Odběr</th>
               <th scope="col" className="text-right py-2 pl-2">Podíl</th>
-              <th scope="col" className="text-right py-2 pl-2">Sudy</th>
-              <th scope="col" className="text-right py-2 pl-2">Lahve</th>
             </tr>
           </thead>
           <tbody>
             {radky.map((r) => (
               <tr key={r.klic} className="border-b border-neutral-100 last:border-0" data-testid={`graf-zebricek-radek-${r.klic}`}>
-                <th scope="row" className={`text-left py-2 pr-1 ${r.vybran ? 'font-black text-neutral-900' : 'font-bold text-neutral-700'}`}>{r.nazev}{r.vybran ? ' ●' : ''}</th>
-                <td className="text-right tabular-nums whitespace-nowrap py-2 pl-2 font-black text-neutral-900">{formatLitru(r.litry)}</td>
-                <td className="text-right tabular-nums whitespace-nowrap py-2 pl-2 font-bold text-neutral-700">{formatPodilu(r.podil)}</td>
-                <td className="text-right tabular-nums whitespace-nowrap py-2 pl-2 text-neutral-600">{formatPodilu(r.litry > 0 ? r.sudyL / r.litry : null)}</td>
-                <td className="text-right tabular-nums whitespace-nowrap py-2 pl-2 text-neutral-600">{formatPodilu(r.litry > 0 ? r.lahveL / r.litry : null)}</td>
+                <th scope="row" className={`text-left align-top py-2 pr-1 ${r.vybran ? 'font-black text-neutral-900' : 'font-bold text-neutral-700'}`}>
+                  {r.nazev}{r.vybran ? ' ●' : ''}
+                  <span className="block text-udaj font-semibold text-neutral-500" data-testid="graf-zebricek-rozdeleni">
+                    sudy {formatPodilu(r.litry > 0 ? r.sudyL / r.litry : null)} · lahve {formatPodilu(r.litry > 0 ? r.lahveL / r.litry : null)}
+                  </span>
+                </th>
+                <td className="text-right align-top tabular-nums whitespace-nowrap py-2 pl-2 font-black text-neutral-900">{formatLitru(r.litry)}</td>
+                <td className="text-right align-top tabular-nums whitespace-nowrap py-2 pl-2 font-bold text-neutral-700">{formatPodilu(r.podil)}</td>
               </tr>
             ))}
           </tbody>
@@ -127,17 +163,23 @@ export default function GrafyPodilu({ vstup, dnes }: {
 
   const zebricek = useMemo(() => zebricekOdberatelu(vstup), [vstup]);
   const mesice = useMemo(() => podilVybranychPoMesicich(vstup), [vstup]);
-  const vybrani = vstup.vybrani;
 
-  const nazvy = useMemo(() => new Map(zebricek.radky.map((r) => [r.klic, { nazev: r.nazev, vybran: r.vybran }])), [zebricek]);
-  const data = useMemo(() => zebricek.radky.map((r) => {
-    const sudy = r.litry > 0 ? (r.sudyL / r.litry) * 100 : 0;
-    return { klic: r.klic, nazev: r.nazev, druh: r.druh, vybran: r.vybran, litry: r.litry, podil: r.podil, pct: pct(r.podil), sudyPct: Math.round(sudy * 10) / 10, lahvePct: r.litry > 0 ? Math.round((100 - sudy) * 10) / 10 : 0 };
-  }), [zebricek]);
+  // Na ose se „Ostatní odběratelé (48)“ nevejde; ukáže se „Ostatní (48)“, celý název je v bublině a v tabulce.
+  const nazvy = useMemo(() => new Map(zebricek.radky.map((r) => [r.klic, {
+    nazev: r.nazev,
+    radky: zalomJmeno(r.druh === 'ostatni' && r.pocet ? `Ostatní (${r.pocet})` : r.nazev, MAX_SIRKA_JMENA, PISMO_JMEN),
+    vybran: r.vybran,
+  }])), [zebricek]);
+  const data = useMemo(() => zebricek.radky.map((r) => ({
+    klic: r.klic, nazev: r.nazev, druh: r.druh, vybran: r.vybran, litry: r.litry, podil: r.podil, pct: pct(r.podil),
+    sudyPct: r.litry > 0 ? (r.sudyL / r.litry) * 100 : 0,
+    lahvePct: r.litry > 0 ? (r.lahveL / r.litry) * 100 : 0,
+  })), [zebricek]);
 
   const BARVA_VYBRANI = barvy.RADA[0];
   const BARVA_ODBERATEL = barvy.BARVA_LONI;
   const BARVA_ZBYTEK = barvaZMotivu('--bd-neutral-300', '#cbd5e1');
+  const PODKLAD = barvaZMotivu('--bg-white', '#ffffff');
   const barvaRadku = (d: { vybran: boolean; druh: string }) => (d.vybran ? BARVA_VYBRANI : d.druh === 'odberatel' ? BARVA_ODBERATEL : BARVA_ZBYTEK);
   const vyska = data.length * VYSKA_RADKU + 12;
 
@@ -154,6 +196,8 @@ export default function GrafyPodilu({ vstup, dnes }: {
   const osa = useMemo(() => osaProcent(Math.max(0, ...mesicniData.map((m) => m.pct ?? 0), prumerPct ?? 0) * 1.1), [mesicniData, prumerPct]);
 
   if (zebricek.radky.length === 0) return null;
+  const maNeprirazena = zebricek.radky.some((r) => r.druh === 'neprirazeno');
+  const nekdoVybranMaOdber = data.some((d) => d.vybran);
 
   return (
     <div className="space-y-4" data-testid="grafy-podilu">
@@ -161,7 +205,7 @@ export default function GrafyPodilu({ vstup, dnes }: {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <Nadpis
             text="Kdo kolik odebírá"
-            popis={`Celkem ${formatLitru(zebricek.celekL)} · ${zebricek.pocetOdberatelu} odběratelů. Odběr všech objednávek za zvolené období, sudy i lahve dohromady.`}
+            popis={`Celkem ${formatLitru(zebricek.celekL)}${maNeprirazena ? ' (i s nepřiřazenými jmény)' : ''} · ${odberatelu(zebricek.pocetOdberatelu)}. Podíl z odběru všech odběratelů, sudy i lahve dohromady — nezávisle na přepínači „Podíl z“ výše.`}
           />
           <Prepinac
             volby={[['podil', 'Podíl'], ['sudyLahve', 'Sudy × lahve']] as const}
@@ -173,7 +217,7 @@ export default function GrafyPodilu({ vstup, dnes }: {
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-udaj font-bold text-neutral-600" data-testid="graf-legenda">
           {pohled === 'podil' ? (
             <>
-              {vybrani.length > 0 && <Barva barva={BARVA_VYBRANI} text="Vybraní" />}
+              {nekdoVybranMaOdber && <Barva barva={BARVA_VYBRANI} text="Vybraní" />}
               <Barva barva={BARVA_ODBERATEL} text="Ostatní odběratelé" />
               {data.some((d) => d.druh !== 'odberatel') && <Barva barva={BARVA_ZBYTEK} text="Zbytek a nepřiřazená jména" okraj />}
             </>
@@ -190,7 +234,7 @@ export default function GrafyPodilu({ vstup, dnes }: {
             {pohled === 'podil' ? (
               <BarChart data={data} layout="vertical" margin={{ top: 2, right: 54, bottom: 2, left: 0 }} barCategoryGap="20%">
                 <XAxis type="number" hide domain={[0, (max: number) => Math.max(5, max)]} />
-                <YAxis type="category" dataKey="klic" width={SIRKA_JMEN} interval={0} axisLine={false} tickLine={false} tick={popisekJmena(nazvy, barvy.INK_TLUMENA, INK)} />
+                <YAxis type="category" dataKey="klic" width={SIRKA_JMEN} interval={0} axisLine={false} tickLine={false} tickSize={0} tick={popisekJmena(nazvy, barvy.INK_TLUMENA, INK)} />
                 <Tooltip
                   {...barvy.stylTooltipu}
                   cursor={{ fill: 'transparent' }}
@@ -203,23 +247,20 @@ export default function GrafyPodilu({ vstup, dnes }: {
                 </Bar>
               </BarChart>
             ) : (
-              <BarChart data={data} layout="vertical" margin={{ top: 2, right: 66, bottom: 2, left: 0 }} barCategoryGap="20%">
+              <BarChart data={data} layout="vertical" margin={{ top: 2, right: SIRKA_POPISKU_LAHVE, bottom: 2, left: 0 }} barCategoryGap="20%">
                 <XAxis type="number" hide domain={[0, 100]} />
-                <YAxis type="category" dataKey="klic" width={SIRKA_JMEN} interval={0} axisLine={false} tickLine={false} tick={popisekJmena(nazvy, barvy.INK_TLUMENA, INK)} />
+                <YAxis type="category" dataKey="klic" width={SIRKA_JMEN} interval={0} axisLine={false} tickLine={false} tickSize={0} tick={popisekJmena(nazvy, barvy.INK_TLUMENA, INK)} />
                 <Tooltip
                   {...barvy.stylTooltipu}
                   cursor={{ fill: 'transparent' }}
                   labelFormatter={(k: unknown) => nazvy.get(String(k))?.nazev ?? String(k)}
                   formatter={(v: unknown, n: unknown) => [formatPodilu(Number(v) / 100), String(n)]}
                 />
-                <Bar dataKey="sudyPct" name="Sudy" stackId="sl" fill={barvy.RADA[0]} stroke={barvaZMotivu('--bg-white', '#ffffff')} strokeWidth={2} maxBarSize={18} isAnimationActive={false} />
-                <Bar dataKey="lahvePct" name="Lahve" stackId="sl" fill={barvy.RADA[1]} stroke={barvaZMotivu('--bg-white', '#ffffff')} strokeWidth={2} maxBarSize={18} isAnimationActive={false}>
-                  <LabelList
-                    dataKey="lahvePct"
-                    position="right"
-                    formatter={(v: unknown) => bezZalomeni(Number(v) <= 0 ? 'jen sudy' : Number(v) >= 100 ? 'jen lahve' : `${formatPodilu(Number(v) / 100)} lahve`)}
-                    style={{ fontSize: 11, fontWeight: 800, fill: INK }}
-                  />
+                <Bar dataKey="sudyPct" name="Sudy" stackId="sl" fill={barvy.RADA[0]} stroke={PODKLAD} strokeWidth={2} maxBarSize={18} isAnimationActive={false}>
+                  <LabelList valueAccessor={(e: any) => popisekSudyLahve(e?.payload, 'sudy')} position="right" style={{ fontSize: 11, fontWeight: 800, fill: INK }} />
+                </Bar>
+                <Bar dataKey="lahvePct" name="Lahve" stackId="sl" fill={barvy.RADA[1]} stroke={PODKLAD} strokeWidth={2} maxBarSize={18} isAnimationActive={false}>
+                  <LabelList valueAccessor={(e: any) => popisekSudyLahve(e?.payload, 'lahve')} position="right" style={{ fontSize: 11, fontWeight: 800, fill: INK }} />
                 </Bar>
               </BarChart>
             )}
@@ -233,7 +274,7 @@ export default function GrafyPodilu({ vstup, dnes }: {
         <TabulkaZebricku radky={zebricek.radky} celekL={zebricek.celekL} />
       </section>
 
-      {vybrani.length > 0 && mesice.podilObdobi !== null && (
+      {nekdoVybranMaOdber && mesice.podilObdobi !== null && mesice.podilObdobi > 0 && (
         <section className="card p-3.5 sm:p-5" data-testid="graf-mesice">
           <Nadpis
             text="Podíl vybraných po měsících"
@@ -255,7 +296,7 @@ export default function GrafyPodilu({ vstup, dnes }: {
                 {prumerPct !== null && <ReferenceLine y={prumerPct} stroke={INK} strokeWidth={1.5} strokeDasharray="6 4" />}
                 <Bar dataKey="pct" name="Podíl vybraných" fill={BARVA_VYBRANI} radius={[4, 4, 0, 0]} maxBarSize={MAX_SLOUPEC} isAnimationActive={false}>
                   {mesicniData.map((m) => <Cell key={m.klic} fillOpacity={m.bezi ? 0.45 : 1} />)}
-                  <LabelList valueAccessor={textPopisku(klicePopisku)} content={popisekMesice(INK)} />
+                  <LabelList valueAccessor={textPopisku(klicePopisku)} content={popisekMesice(INK, PODKLAD)} />
                 </Bar>
                 <Legend wrapperStyle={{ display: 'none' }} />
               </BarChart>
@@ -263,7 +304,7 @@ export default function GrafyPodilu({ vstup, dnes }: {
           </div>
           <p className="text-udaj font-semibold text-neutral-500 mt-1">Světlejší sloupec je měsíc, který ještě běží. Měsíc, ve kterém nikdo nic neodebral, sloupec nemá.</p>
           <details className="mt-2 rounded-xl border border-neutral-200" data-testid="graf-mesice-tabulka">
-            <summary className="cursor-pointer select-none px-3 py-3 text-xs font-black text-neutral-700">Čísla po měsících</summary>
+            <summary className={SHRNUTI_TABULKY}>Čísla po měsících</summary>
             <div className="px-3 pb-2 overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
