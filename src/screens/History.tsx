@@ -28,6 +28,7 @@ import { nactiSdilenouTabulku } from '../lib/sdilenaData';
 import { archivProStatistiky, nactiArchivStatistik, pivaSArchivem, PRAZDNY_ARCHIV, type ArchivProStatistiky } from '../lib/archivStatistiky';
 import { normJmena, prirazovacOdberatelu } from '../lib/archivOdberatele';
 import { nactiKatalogOdberatelu, nactiRozhodnutiOdberatelu } from '../lib/archivOdberateleData';
+import { sloucSkupiny, type MistoSeSkupinou } from '../lib/skupinyOdberatelu';
 import { useAuth } from '../lib/auth';
 import { isAdminEmail } from '../lib/config';
 // Okno přiřazení odběratelů z tabulek jen pro správce, až po klepnutí (3. 12. 2026).
@@ -135,6 +136,8 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
   const [prodejnaLimonady, setProdejnaLimonady] = useState<ZapisProdejny[]>([]);
   const [vsechnaPivaStat, setVsechnaPivaStat] = useState<{ id: string; name: string }[]>([]);
   const [archiv, setArchiv] = useState<ArchivProStatistiky>(PRAZDNY_ARCHIV);
+  // 👥 Místa se skupinou závozu (Radek ← Jona, Dadali) — Statistika → Odběratelé je sloučí pod hlavního odběratele.
+  const [mistaSkupiny, setMistaSkupiny] = useState<MistoSeSkupinou[]>([]);
   const [odpisyStat, setOdpisyStat] = useState<VyrobniRadek[]>([]);
   const [objednavkyStat, setObjednavkyStat] = useState<any[]>([]);
   const [polozkyStat, setPolozkyStat] = useState<any[]>([]);
@@ -168,6 +171,13 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
     const archivSlib = nactiArchivStatistik();
     // 🏠 Odběratelé z tabulek → odběratelé v appce (katalog, naučené zkratky, rozhodnutí správce).
     const odberateleSlib = Promise.all([nactiKatalogOdberatelu(), nactiRozhodnutiOdberatelu()]);
+    // 👥 Skupiny závozu z katalogu míst. Bez sloupce (stará databáze) nebo bez signálu prázdné = nic se nesloučí.
+    const mistaSlib = (async (): Promise<MistoSeSkupinou[]> => {
+      try {
+        const { data } = await supabase.from('places').select('name,delivery_group');
+        return (data as MistoSeSkupinou[] | null) ?? [];
+      } catch { return []; }
+    })();
     const [{ data: bt }, { data: kg }, { data: fa }, { data: wo }, { data: ak }, { data: oi }, { data: ord }, { data: b }, { data: vsechnaPiva }, { data: pk }, { data: cen }, vyskrtnuteDotaz, { data: fp }] = await Promise.all([
       nactiSdilenouTabulku('bottling'),
       nactiSdilenouTabulku('kegging'),
@@ -190,10 +200,12 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
     ]);
     const archivRadky = await archivSlib;
     const [{ katalog: katalogOdberatelu, zkratky: zkratkyOdberatelu }, { rozhodnuti: rozhodnutiOdberatelu }] = await odberateleSlib;
+    const mistaDb = await mistaSlib;
     // Mezitím mohlo začít novější načtení, nebo už obrazovka není vidět.
     if (!smiZapsat()) return;
     const beerList = (b as Beer[]) ?? [];
     setBeers(beerList);
+    setMistaSkupiny(mistaDb);
     // 🥤 Limonády ven z výstavu — na jednom místě, všechny čtyři zdroje stejně
     // (jinak by rozpočet sudů „stočeno − fasováno − odpisy" přestal sedět).
     const idL = idLimonad([...((vsechnaPiva as { id: string; name: string }[]) ?? []), ...beerList]);
@@ -462,11 +474,22 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
     () => (archiv.polozkyObjednavek.length ? [...archiv.polozkyObjednavek, ...polozkyVystav] : polozkyVystav),
     [archiv, polozkyVystav],
   );
+  // 👥 Radek = Radek + Jona + Dadali: místa se skupinou závozu se ve statistice odběratelů počítají pod hlavního odběratele
+  // (majitel 14. 12. 2026: „musíš přiřadit, jak jsou v objednávkách — pro Radka jde i Jona, Sklad…").
+  const odberateleSeSkupinami = useMemo(() => sloucSkupiny(objednavkyOdberatelu, mistaSkupiny), [objednavkyOdberatelu, mistaSkupiny]);
   // Stejně jako okno přiřazení: jedno jméno = jeden zápis bez háčků a velkých písmen.
   const neprirazenychJmen = useMemo(
     () => new Set(archiv.objednavky.filter((o) => o.prirazeni === 'neprirazeno').map((o) => normJmena(o.jmeno_tabulky ?? ''))).size,
     [archiv],
   );
+  // 📊 Celek pro „Podíl z celku": VŠECHNY objednávky (i jména ze starých tabulek, která ještě nejsou přiřazená) a zápisy stáčení.
+  const celekOdberatelu = useMemo(() => ({
+    objednavky: archiv.objednavky.length ? [...archiv.objednavky, ...objednavkyStat] : objednavkyStat,
+    polozky: polozkyOdberatelu,
+    sudy: sudySArchivem,
+    lahve: lahveSArchivem,
+    neprirazenych: neprirazenychJmen,
+  }), [archiv, objednavkyStat, polozkyOdberatelu, sudySArchivem, lahveSArchivem, neprirazenychJmen]);
   // Limonády zvlášť (2. 11. 2026: „do inventury a výstavu nikdy nepočítej limonády, počítej je zvlášť").
   const obalPodleId = useMemo(() => new Map(packages.map((p) => [p.id, p as { kind?: string | null; volume_l?: number | string | null }])), [packages]);
   const radkyLimonad = useMemo(() => [...limonadySudy, ...limonadyLahve], [limonadySudy, limonadyLahve]);
@@ -602,7 +625,10 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
               )}
             </div>
           )}
-          <StatistikaOdberatelu orders={objednavkyOdberatelu} orderItems={polozkyOdberatelu} obaly={obalyStat as any} piva={pivaStat as any} dnes={todayISO()} />
+          <StatistikaOdberatelu
+            orders={odberateleSeSkupinami.objednavky} orderItems={polozkyOdberatelu} obaly={obalyStat as any} piva={pivaStat as any} dnes={todayISO()}
+            celek={celekOdberatelu} sloucena={odberateleSeSkupinami.sloucena}
+          />
         </>
       )}
 

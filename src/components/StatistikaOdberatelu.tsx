@@ -23,6 +23,7 @@ import {
   type ObjednavkaOdberatele, type PolozkaOdberatele,
 } from '../lib/statistikaOdberatele';
 import PorovnaniLet from './PorovnaniLet';
+import PodilOdberatelu, { type CelekPodilu } from './PodilOdberatelu';
 import { OKNO_TRENDU_MESICE, SLOVA_MESICE, SLOVA_TYDNY, radaProTrend, trendRady } from '../lib/trendRady';
 import { popisDne } from '../lib/denZapisu';
 import { nactiJson, ulozJson } from '../lib/uloziste';
@@ -35,9 +36,17 @@ type Props = {
   obaly: Obal[];
   piva: { id: string; name: string }[];
   dnes: string;
+  /**
+   * Celek pro „Podíl z celku" (všechny objednávky i se jmény, která ještě nejsou přiřazená, a zápisy stáčení).
+   * Bez něj se přepínač „Podíl z celku" neukáže a obrazovka je jen detail jednoho odběratele.
+   */
+  celek?: CelekPodilu;
+  /** Odběratel → jména, která se pod něj sloučila podle skupiny závozu (Radek ← Jona, Dadali). */
+  sloucena?: Map<string, string[]>;
 };
 
 const LS_ODBERATEL = 'statistika_odberatel';
+const LS_REZIM = 'statistika_odberatele_rezim';
 const hl = (litry: number) => litry / 100;
 const hlText = (litry: number) => `${hl(litry).toLocaleString('cs-CZ', { maximumFractionDigits: 1 })} hl`;
 /** „pá 27. 11." (rok jen když není letošní). */
@@ -46,7 +55,7 @@ const kratkyDen = (iso: string, dnes: string) => {
   return `${['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'][d.getUTCDay()]} ${d.getUTCDate()}. ${d.getUTCMonth() + 1}.${iso.slice(0, 4) !== dnes.slice(0, 4) ? ` ${iso.slice(0, 4)}` : ''}`;
 };
 
-export default function StatistikaOdberatelu({ orders, orderItems, obaly, piva, dnes }: Props) {
+export default function StatistikaOdberatelu({ orders, orderItems, obaly, piva, dnes, celek, sloucena }: Props) {
   const barvy = barvyGrafu();
   const INK = barvaZMotivu('--ink-neutral-900', '#0f172a');
   const legenda = {
@@ -61,6 +70,9 @@ export default function StatistikaOdberatelu({ orders, orderItems, obaly, piva, 
   const [dotaz, setDotaz] = useState('');
   const [vybranyRucne, setVybranyRucne] = useState<string | null>(() => nactiJson<string | null>(LS_ODBERATEL, null));
   const [pohled, setPohled] = useState<'mesice' | 'tydny'>('mesice');
+  // Dva pohledy: detail jednoho odběratele, nebo podíl víc odběratelů z celku (14. 12. 2026).
+  const [rezim, setRezim] = useState<'jeden' | 'podil'>(() => (nactiJson<string>(LS_REZIM, 'jeden') === 'podil' ? 'podil' : 'jeden'));
+  const zmenRezim = (r: 'jeden' | 'podil') => { setRezim(r); ulozJson(LS_REZIM, r); };
   // Zapamatovaný odběratel jen když pořád existuje; jinak ten s největším odběrem.
   const vybrany = vybranyRucne && seznam.some((o) => o.nazev === vybranyRucne) ? vybranyRucne : seznam[0]?.nazev ?? null;
   const nabidka = useMemo(() => {
@@ -130,6 +142,23 @@ export default function StatistikaOdberatelu({ orders, orderItems, obaly, piva, 
     return <EmptyState text="Zatím tu nejsou žádné objednávky." />;
   }
 
+  const prepinacRezimu = celek ? (
+    <div data-testid="odberatele-rezim">
+      <Prepinac volby={[['jeden', 'Jeden odběratel'], ['podil', 'Podíl z celku']] as const} vybrano={rezim} onZmena={zmenRezim} />
+    </div>
+  ) : null;
+  if (celek && rezim === 'podil') {
+    return (
+      <div className="space-y-4" data-testid="statistika-odberatelu">
+        {prepinacRezimu}
+        <PodilOdberatelu
+          seznam={seznam} orders={orders} orderItems={orderItems} celek={celek} obaly={obaly} piva={piva}
+          dnes={dnes} vychozi={vybrany} sloucena={sloucena}
+        />
+      </div>
+    );
+  }
+
   const nejvicDen = prehled ? Math.max(0, ...prehled.dnyZavozu.map((d) => d.objednavek)) : 0;
   const dnyCelkem = prehled ? prehled.dnyZavozu.reduce((s, d) => s + d.objednavek, 0) : 0;
   const nejcastejsi = prehled && nejvicDen > 0 ? prehled.dnyZavozu.filter((d) => d.objednavek === nejvicDen) : [];
@@ -139,6 +168,7 @@ export default function StatistikaOdberatelu({ orders, orderItems, obaly, piva, 
 
   return (
     <div className="space-y-4" data-testid="statistika-odberatelu">
+      {prepinacRezimu}
       <section className="card p-3.5 sm:p-5">
         <Nadpis text="Odběratel" popis="Seřazeno podle odběru za posledních 12 měsíců. Hledá se i bez háčků." />
         <div className="grid gap-2 sm:grid-cols-2">
@@ -177,6 +207,11 @@ export default function StatistikaOdberatelu({ orders, orderItems, obaly, piva, 
         <>
           <section className="card p-3.5 sm:p-5" data-testid="odberatel-souhrn">
             <h3 className="font-display font-black text-base text-neutral-900 mb-3">{prehled.nazev}</h3>
+            {sloucena?.get(prehled.nazev)?.length ? (
+              <p className="-mt-2 mb-3 text-udaj font-semibold text-neutral-500" data-testid="odberatel-zahrnuje">
+                Počítá se i: {sloucena.get(prehled.nazev)!.join(', ')} (skupina závozu {prehled.nazev}).
+              </p>
+            ) : null}
             <dl className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3">
               <div>
                 <dt className="text-udaj font-black uppercase tracking-wider text-neutral-500">Za 12 měsíců</dt>

@@ -27,6 +27,7 @@ import StatistikaProdejny from '../src/components/StatistikaProdejny';
 import StatistikaMalychSudu from '../src/components/StatistikaMalychSudu';
 import { KrokoveZadavani, PrepinacDne } from '../src/components/KrokoveZadavani';
 import { businessDateISO } from '../src/lib/businessDate';
+import { ulozJson } from '../src/lib/uloziste';
 import CoStocitOkno from '../src/components/CoStocitOkno';
 import RozborScreen from '../src/screens/RozborScreen';
 import ProdejnaScreen from '../src/screens/ProdejnaScreen';
@@ -49,7 +50,7 @@ import ImportExcelScreen from '../src/screens/ImportExcelScreen';
 import * as data from './mock/data';
 
 /** Vymyšlená historie objednávek tří odběratelů od července do dneška. */
-function NahledOdberatelu() {
+function NahledOdberatelu({ rezim = 'jeden' }: { rezim?: 'jeden' | 'podil' }) {
   const dnes = businessDateISO();
   const orders: { id: string; place_name: string; delivery_date: string | null; order_date: string; status: string }[] = [];
   const orderItems: { order_id: string; beer_id: string; package_id: string; quantity: number }[] = [];
@@ -65,7 +66,24 @@ function NahledOdberatelu() {
       if (n % 2 === 0) orderItems.push({ order_id: id, beer_id: 'b-12tm', package_id: 'p-keg20', quantity: 2 });
     }
   }
-  return <div style={{ maxWidth: 760 }}><StatistikaOdberatelu orders={orders} orderItems={orderItems} obaly={data.packages as any} piva={data.beers as any} dnes={dnes} /></div>;
+  // 📊 Celek pro „Podíl z celku" (14. 12. 2026): navíc jedno jméno ze starých tabulek, které ještě není přiřazené, a stáčení po měsících.
+  orders.push({ id: 'no-x', place_name: 'Neznámé jméno', delivery_date: `${dnes.slice(0, 7)}-01`, order_date: `${dnes.slice(0, 7)}-01`, status: 'archiv' });
+  orderItems.push({ order_id: 'no-x', beer_id: 'b-12sv', package_id: 'p-keg30', quantity: 3 });
+  orderItems.push({ order_id: 'no-0', beer_id: 'b-11sv', package_id: 'p-lah05', quantity: 60 });
+  orderItems.push({ order_id: 'no-1', beer_id: 'b-11sv', package_id: 'p-lah05', quantity: 120 });
+  const sudy: any[] = [];
+  const lahve: any[] = [];
+  for (let m = 0; m < 6; m++) {
+    const den = `${new Date(Date.UTC(Number(dnes.slice(0, 4)), Number(dnes.slice(5, 7)) - 1 - m, 1)).toISOString().slice(0, 8)}05`;
+    sudy.push({ entry_date: den, beer_id: 'b-12sv', package_id: 'p-keg50', quantity: 24 }, { entry_date: den, beer_id: 'b-11sv', package_id: 'p-keg30', quantity: 20 }, { entry_date: den, beer_id: 'b-12tm', package_id: 'p-keg20', quantity: 8 });
+    lahve.push({ entry_date: den, beer_id: 'b-11sv', package_id: 'p-lah05', quantity: 400 });
+  }
+  const celek = { objednavky: orders, polozky: orderItems, sudy, lahve, neprirazenych: 1 };
+  const sloucena = new Map([['Lokálka Říčany', ['Dadali', 'Jona']]]);
+  // Pohled a výběr se pamatují v telefonu — scénář je nastaví napevno, ať vypadá pokaždé stejně.
+  ulozJson('statistika_odberatele_rezim', rezim);
+  if (rezim === 'podil') ulozJson('statistika_podil_vyber', ['Lokálka Říčany', 'Maneo']);
+  return <div style={{ maxWidth: 760 }}><StatistikaOdberatelu key={rezim} orders={orders} orderItems={orderItems} obaly={data.packages as any} piva={data.beers as any} dnes={dnes} celek={celek} sloucena={sloucena} /></div>;
 }
 
 /** Sklad → pruh „zápisy na den po dnešku": vymyšlené pohyby dva až čtyři dny dopředu (14. 12. 2026). */
@@ -181,6 +199,7 @@ const OBRAZOVKY = {
   },
   // Statistika → Odběratelé: jeden odběratel podrobně (2. 12. 2026). Vymyšlená historie od července.
   odberatele: { popis: 'Statistika → Odběratelé (jeden odběratel podrobně)', vykresli: () => <NahledOdberatelu /> },
+  podilOdberatelu: { popis: 'Statistika → Odběratelé → Podíl z celku (víc odběratelů naklikaných)', vykresli: () => <NahledOdberatelu rezim="podil" /> },
   // Okno stáčení KEG s výběrem dne: „Jiné" místo „Týden" otevře kalendář (2. 12. 2026).
   staceniJine: { popis: 'Stáčení KEG — okno s výběrem dne („Jiné" = kalendář)', vykresli: () => <OknoStaceniJine /> },
   // Rovnou jen tento a minulý měsíc, starší pod „Starší (N)" (2. 12. 2026).
