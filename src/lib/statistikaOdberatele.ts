@@ -36,8 +36,10 @@ const MESICE_CELE = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen',
 const DNY = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
 const DNY_ZKR = ['ne', 'po', 'út', 'st', 'čt', 'pá', 'so'];
 
-const jmenoObjednavky = (o: Pick<ObjednavkaOdberatele, 'place_name'>) => (o.place_name ?? '').trim() || NEUVEDENY;
-const denObjednavky = (o: Pick<ObjednavkaOdberatele, 'delivery_date' | 'order_date'>) => (o.delivery_date || o.order_date || '').slice(0, 10);
+/** Jméno odběratele na objednávce (prázdné = „Neuvedený odběratel“). */
+export const jmenoObjednavky = (o: Pick<ObjednavkaOdberatele, 'place_name'>) => (o.place_name ?? '').trim() || NEUVEDENY;
+/** Den, který se počítá: den závozu, bez závozu den objednávky. */
+export const denObjednavky = (o: Pick<ObjednavkaOdberatele, 'delivery_date' | 'order_date'>) => (o.delivery_date || o.order_date || '').slice(0, 10);
 const cislo = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const objemObalu = (o: Obal | undefined) => cislo(o?.volume_l);
 
