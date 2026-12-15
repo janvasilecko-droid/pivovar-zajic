@@ -1,7 +1,7 @@
 import { ReactNode, type CSSProperties, useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { usePolohuDoku } from '../lib/polohaDoku';
 import { ObloukNavigace } from './ObloukNavigace';
-import { AlarmClock, AlertTriangle, ArrowRight, BarChart3, Beer as BeerIcon, BookOpen, CalendarDays, Car, ClipboardCheck, ClipboardList, Compass, Download, FilePlus, FileSpreadsheet, FileText, FlaskConical, GlassWater, History as HistoryIcon, Home, Info, ArrowUpDown, LogOut, MapPin, Megaphone, MessageCircle, Package as PackageIcon, Receipt, Search, Settings, Shield, ShieldCheck, ShoppingBag, Snowflake, Sparkles, StickyNote, Store, Tag, Truck, type LucideIcon, Wifi, WifiOff, X, XCircle, ChevronLeft, ClipboardPlus } from 'lucide-react';
+import { AlarmClock, AlertTriangle, ArrowRight, BarChart3, Beer as BeerIcon, Car, ClipboardCheck, ClipboardList, Download, FilePlus, FileSpreadsheet, FileText, FlaskConical, History as HistoryIcon, Home, Info, ArrowUpDown, LogOut, MapPin, Megaphone, MessageCircle, Package as PackageIcon, Receipt, Search, Settings, ShieldCheck, Snowflake, Sparkles, StickyNote, Store, Tag, Truck, type LucideIcon, Wifi, WifiOff, X, XCircle, ChevronLeft, ClipboardPlus } from 'lucide-react';
 
 import { useAuth } from '../lib/auth';
 import { potvrd } from '../lib/toast';
@@ -49,7 +49,7 @@ export type NavItem = {
   dockLabel?: string;
 };
 
-export type Page = 'export_excel' | 'import_excel' | 'home' | 'depozitar' | 'dashboard' | 'concentration' | 'checklists' | 'haccp' | 'sanitation_log' | 'sanitace_lahve' | 'sanitace_kegy' | 'sanitace_vycepy' | 'history' | 'orders_entry' | 'orders' | 'orders_detail' | 'orders_celkem' | 'orders_vraceni' | 'orders_zavoz' | 'zavoz' | 'kniha_jizd' | 'historie_tras' | 'stock' | 'stock_pohyby' | 'bottling' | 'kegging' | 'fasovani' | 'prodejna' | 'obchod' | 'akce' | 'sklo_promo' | 'vycepy' | 'exkurze' | 'reminders' | 'notes' | 'writeoffs' | 'inventory' | 'calendar' | 'feedback' | 'places' | 'beers' | 'packages' | 'pricelist' | 'vehicles' | 'cellar' | 'users' | 'app_settings' | 'app_versions' | 'bottling_needs' | 'stopwatch' | 'timer' | 'keg_timer' | 'zaloha' | 'co2' | 'nakladka' | 'male_sudy' | 'rozbor' | 'navod' | 'hlaseni' | 'audit' | 'bible' | 'signout';
+export type Page = 'export_excel' | 'import_excel' | 'home' | 'depozitar' | 'dashboard' | 'concentration' | 'history' | 'orders_entry' | 'orders' | 'orders_detail' | 'orders_celkem' | 'orders_vraceni' | 'orders_zavoz' | 'zavoz' | 'historie_tras' | 'stock' | 'stock_pohyby' | 'bottling' | 'kegging' | 'fasovani' | 'prodejna' | 'akce' | 'vycepy' | 'reminders' | 'notes' | 'writeoffs' | 'inventory' | 'places' | 'beers' | 'packages' | 'pricelist' | 'vehicles' | 'cellar' | 'users' | 'app_settings' | 'app_versions' | 'bottling_needs' | 'stopwatch' | 'timer' | 'keg_timer' | 'zaloha' | 'co2' | 'nakladka' | 'male_sudy' | 'rozbor' | 'navod' | 'hlaseni' | 'audit' | 'signout';
 
 export const NAV: NavItem[] = [
   // --- VÝROBA ---
@@ -66,15 +66,10 @@ export const NAV: NavItem[] = [
   // přepínač „Kam se vydává" hned v zápisu, takže tři vstupy na plochu byly
   // čistá duplicita. Zůstává jeden, přepínání zůstává uvnitř.
   { id: 'prodejna', label: 'Fasování', icon: Store, group: 'Výroba' },
-  // Obchod (10. 10. 2026): vlastní sklad obchodu, uzávěrky z pokladny z fotky,
-  // inventura, statistiky prodeje, hlídání zásob a fasování do obchodu na
-  // jednom místě (screens/ObchodScreen.tsx).
-  { id: 'obchod', label: 'Obchod', icon: ShoppingBag, group: 'Výroba' },
-  { id: 'akce', label: 'Akce, Exkurze', icon: Sparkles, group: 'Výroba' },
+  { id: 'akce', label: 'Akce', icon: Sparkles, group: 'Výroba' },
 
   // --- PIVOVAR ---
   { id: 'dashboard', label: 'Sklad', icon: BarChart3, group: 'Pivovar' },
-  { id: 'sklo_promo', label: 'Sklo, Etikety, Podtáčky', icon: GlassWater, group: 'Pivovar' },
   { id: 'cellar', label: 'Sklep', icon: Snowflake, group: 'Pivovar' },
   // Přejmenováno z „Potřeby stáčení" — plétlo se to se záložkou „Potřeba
   // stočit lahve" uvnitř Lahví (jiná obrazovka, skoro stejné jméno).
@@ -82,7 +77,7 @@ export const NAV: NavItem[] = [
   { id: 'history', label: 'Statistika', icon: HistoryIcon, group: 'Pivovar' },
   // Export a Import byly 2 dlaždice na jednu obrazovku se záložkami
   // (ExcelTabbed.tsx) — zrcadlová akce (ven/dovnitř), sloučeno stejně jako
-  // Objednávky nebo Sanitační deníky.
+  // Objednávky.
   { id: 'export_excel', label: 'Excel (Export, Import)', icon: FileSpreadsheet, group: 'Pivovar' },
   // Všechny audity a kontroly na jednom místě (screens/AuditScreen.tsx) —
   // dřív rozházené po Inventuře, Objednávkách, Nastavení a Uživatelích.
@@ -90,13 +85,7 @@ export const NAV: NavItem[] = [
 
   // --- NÁSTROJE ---
   { id: 'concentration', label: 'Kalkulačky', icon: FlaskConical, group: 'Nástroje' },
-  // Pivovarská bible (30. 10. 2026) — odborná knihovna a AI sládek
-  // (screens/BibleScreen.tsx). Soukromé knihy: dlaždici vidí jen správci
-  // a komu ji admin povolí v Uživatelé → Práva (lib/bibleOpravneni.ts).
-  { id: 'bible', label: 'Pivovarská bible', icon: BookOpen, group: 'Nástroje' },
-  { id: 'calendar', label: 'Kalendář & Upozornění', icon: CalendarDays, group: 'Nástroje' },
   { id: 'timer', label: 'Časovač', icon: AlarmClock, group: 'Nástroje' },
-  { id: 'haccp', label: 'Sanitace', icon: Shield, group: 'Nástroje' },
   { id: 'vehicles', label: 'Auta', icon: Car, group: 'Nástroje' },
 
   // --- ČÍSELNÍKY ---
@@ -154,7 +143,6 @@ export const EXTRA_NAV: NavItem[] = [
   // hlavní dlaždice byla navíc vedle Skladu. Kdo ji chce na ploše, přidá si ji.
   { id: 'inventory', label: 'Inventura', icon: ClipboardCheck, group: 'Pivovar' },
   { id: 'notes', label: 'Poznámky', icon: StickyNote, group: 'Nástroje' },
-  { id: 'exkurze', label: 'Exkurze', icon: Compass, group: 'Výroba' },
   // Info — návody ke všem funkcím a údaje o aplikaci. Jako dlaždice na ploše,
   // protože „?" v horní liště je malé a kdo appku teprve poznává, hledá spíš
   // ikonu než otazník. Id zůstává 'navod': mění se jen popisek, takže komu
@@ -174,11 +162,6 @@ export const EXTRA_NAV: NavItem[] = [
 // která je jen vnitřní záložkou jiné (viz homeLayout.stranky.test.ts) — přesně
 // tak tam skončily „Lahve — zápis" a „Lahve — přehled" vedle „Lahve".
 export const PAGE_GROUP_PARENT: Partial<Record<Page, Page>> = {
-  sanitation_log: 'haccp',
-  checklists: 'haccp',
-  sanitace_lahve: 'haccp',
-  sanitace_kegy: 'haccp',
-  sanitace_vycepy: 'haccp',
   orders_entry: 'orders',
   orders_detail: 'orders',
   orders_celkem: 'orders',
@@ -187,14 +170,9 @@ export const PAGE_GROUP_PARENT: Partial<Record<Page, Page>> = {
   beers: 'depozitar',
   packages: 'depozitar',
   pricelist: 'depozitar',
-  kniha_jizd: 'vehicles',
   // Přesunuto ze Statistiky 24. 9. 2026 („presun do auta") — trasovky/závozy
   // patří logicky k vozovému parku, ne k výrobním číslům.
   historie_tras: 'vehicles',
-  feedback: 'calendar',
-  reminders: 'calendar',
-  notes: 'calendar',
-  exkurze: 'akce',
   stock_pohyby: 'dashboard',
   inventory: 'dashboard',
   fasovani: 'prodejna',
@@ -210,7 +188,7 @@ function navPageFor(page: Page): Page {
 // Top-level stránky, co mají vlastní TabBar (viz src/components/TabBar.tsx) —
 // ta záložka nahoře už jméno sekce ukazuje, takže mobilní hlavička ho
 // nezobrazuje znovu (viz její render níže).
-const TABBED_PAGES = new Set<Page>(['orders', 'akce', 'haccp', 'vehicles', 'depozitar', 'calendar', 'export_excel', 'obchod']);
+const TABBED_PAGES = new Set<Page>(['orders', 'vehicles', 'depozitar', 'export_excel']);
 
 export default function Layout({ page, setPage, children }: { page: Page; setPage: (p: Page, sec?: string) => void; children: ReactNode }) {
   const { profile, user, signOut } = useAuth();

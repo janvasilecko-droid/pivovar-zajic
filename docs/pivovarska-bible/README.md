@@ -7,6 +7,12 @@ s citací kniha–kapitola–strana a počítá deterministickým výpočetním 
 - [ETAPY.md](ETAPY.md): plán po etapách a stav
 - [ROZHODNUTI.md](ROZHODNUTI.md): rozhodnutí s datem a důvodem
 
+> **Stav od 15. 12. 2026:** uživatelské rozhraní bible v appce (knihovna, AI sládek, samostatná aplikace `/sladek/`,
+> schválení Claude konektoru, blok „Databáze bible" v Systému) je v úschově — `archiv/pivovarska-bible/`
+> (návod k návratu: `archiv/README.md`, `archiv/pivovarska-bible/NAVRAT.md`). Odkazy „v appce" níže proto vedou na Domů
+> a popisy obrazovek platí pro případný návrat. **Serverová část běží dál:** edge funkce `bible-*`, zpracování knih
+> v Actions, zálohy. Jestli ji také uložit do úschovy, rozhodne majitel.
+
 ## Odkazy pro majitele
 
 - **Bible v appce:** https://zajic-pivovar.pages.dev/?page=bible

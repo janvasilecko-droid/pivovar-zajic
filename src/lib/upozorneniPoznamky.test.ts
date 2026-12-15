@@ -125,9 +125,8 @@ describe('poznámka má v aplikaci jedno místo', () => {
     expect(app).toMatch(/requestOpenHomeNotes\(\)/);
   });
 
-  it('záložka Poznámky v plánování už není', () => {
-    const tabs = readFileSync('src/screens/PlanningTabbed.tsx', 'utf8');
-    expect(tabs).not.toMatch(/id: 'notes'/);
+  it('záložka Poznámky v plánování už není (obrazovka Plánování je celá v úschově, archiv/)', () => {
+    expect(() => readFileSync('src/screens/PlanningTabbed.tsx', 'utf8')).toThrow();
   });
 });
 
@@ -216,9 +215,9 @@ describe('upozornění žijí jen v Poznámkách', () => {
 
   it('v záložkách plánování není ani „Upozornění", ani „Poznámky"', () => {
     // Obojí žije v bloku poznámek na ploše — viz komentář u setPage v App.tsx.
-    const tabs = readFileSync('src/screens/PlanningTabbed.tsx', 'utf8');
-    expect(tabs).not.toMatch(/id: 'reminders'/);
-    expect(tabs).not.toMatch(/id: 'notes'/);
+    // Obrazovka Plánování (kalendář + zpětná vazba) je od 15. 12. 2026 celá v úschově (archiv/),
+    // takže v appce žádné záložky plánování nejsou.
+    expect(() => readFileSync('src/screens/PlanningTabbed.tsx', 'utf8')).toThrow();
   });
 
   it('dlaždice „Připomínky" je pryč z menu', () => {

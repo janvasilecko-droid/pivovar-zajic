@@ -12,4 +12,9 @@
 # Hlídá to src/lib/instalace.test.ts.
 /apk  https://github.com/janvasilecko-droid/pivovar-zajic/releases/latest/download/pivovar-zajic.apk  302
 
+# Samostatná aplikace „AI sládek“ (/sladek/) je od 15. 12. 2026 v úschově (archiv/pivovarska-bible/) —
+# stará adresa a ikona nainstalovaná na ploše vedou do hlavní aplikace. Hlídá to src/lib/profilAplikace.test.ts.
+/sladek  /  302
+/sladek/*  /  302
+
 /*  /index.html  200

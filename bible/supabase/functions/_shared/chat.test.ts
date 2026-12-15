@@ -7,7 +7,6 @@ import {
   nazevKonverzace, obsahKOdeslani, popisKroku, pozadavekChatu, provozBlok, sectiCeny, SYSTEM_PROMPT, textSCitacemi, type ZdrojKnihy,
 } from './chat';
 import { NASTROJE, odkazNaList } from './mcp';
-import { MAX_ZNAKU_PROVOZU } from '../../../../src/lib/bibleProvozKontext';
 import { ChybaVstupu } from './vstupy';
 
 const ID = '11111111-2222-3333-4444-555555555555';
@@ -22,10 +21,11 @@ describe('vstup chatu', () => {
       .toEqual({ otazka: 'Proč pivo málo pění?', konverzaceId: ID, problemId: null, web: true, provoz: null, rezim: 'sladek' });
     expect(pozadavekChatu({ otazka: 'pH rmutu', problem_id: ID, web: 'ano' })).toEqual({ otazka: 'pH rmutu', konverzaceId: null, problemId: ID, web: false, provoz: null, rezim: 'sladek' });
   });
-  it('strop provozních údajů na serveru je 6 000 znaků a je nad tím, co appka přikládá (3 500)', () => {
+  it('strop provozních údajů na serveru je 6 000 znaků', () => {
+    // Appka jich přikládala nejvýš 3 500 (MAX_ZNAKU_PROVOZU v bibleProvozKontext.ts). Ta strana je od
+    // 15. 12. 2026 v úschově (archiv/pivovarska-bible/), takže se tu nepočítá; po jejím vrácení se
+    // k testu vrátí i porovnání s tím limitem (archiv/README.md).
     expect(MAX_PROVOZ).toBe(6000);
-    expect(MAX_ZNAKU_PROVOZU).toBe(3500);
-    expect(MAX_ZNAKU_PROVOZU).toBeLessThan(MAX_PROVOZ);
   });
   it('provozní údaje (stav sklepa): text bez řídicích znaků; prázdný nebo chybějící = žádný; jiný tvar a přes strop se odmítne', () => {
     expect(pozadavekChatu({ otazka: 'pěna', provoz: '  Tank 7: 12° Světlá\u0000\u0007\nTank 8  ' }).provoz).toBe('Tank 7: 12° Světlá\nTank 8');

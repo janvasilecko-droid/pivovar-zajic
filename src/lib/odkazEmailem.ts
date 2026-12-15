@@ -12,7 +12,7 @@ import { supabase } from './supabase';
 import { cestaAplikace } from './profilAplikace';
 
 function navratovaAdresa(): string {
-  // Druhá aplikace (Zajíc 2, AI sládek) se vrací do sebe, ne do hlavní aplikace.
+  // Druhá aplikace (Zajíc 2) se vrací do sebe, ne do hlavní aplikace.
   return typeof window !== 'undefined' ? `${window.location.origin}${cestaAplikace()}` : '/';
 }
 

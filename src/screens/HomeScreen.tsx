@@ -6,13 +6,12 @@
 // zobrazuje se jen komu je nastaveno (Uživatelé → "Dostává upozornění na
 // vozidla") a musí ho jednou potvrdit, pak zmizí (dokud se stav nezmění).
 import { lazy, Suspense, useEffect, useMemo, useState, useRef, type ComponentType } from 'react';
-import { CalendarX2, CloudUpload, Download, Check, ChevronLeft, ChevronRight, Lightbulb, LogOut, Palette, Plus, AlarmClockPlus, SlidersHorizontal, Trash2, TriangleAlert, X, Truck, ClipboardList, MessageCircle, PlusCircle, Snowflake, FlaskConical, CalendarDays, BarChart3, TrendingDown, GlassWater, BookOpen, Droplet, Car, FileText, ClipboardCheck, Shield, Store, Receipt, MapPin, Beer as BeerIcon, Tag, Sparkles, Compass, ArrowLeftRight, StickyNote, AlarmClock, Play, Pause, RotateCcw, Pin, Flame, Settings, LayoutGrid, ArrowUpDown, Scissors, Wind } from 'lucide-react';
+import { CalendarX2, CloudUpload, Download, Check, ChevronLeft, ChevronRight, Lightbulb, LogOut, Palette, Plus, AlarmClockPlus, SlidersHorizontal, Trash2, TriangleAlert, X, Truck, ClipboardList, MessageCircle, PlusCircle, Snowflake, FlaskConical, CalendarDays, BarChart3, TrendingDown, Car, FileText, ClipboardCheck, Store, Receipt, MapPin, Beer as BeerIcon, Tag, Sparkles, ArrowLeftRight, StickyNote, AlarmClock, Play, Pause, RotateCcw, Pin, Flame, Settings, LayoutGrid, ArrowUpDown, Scissors, Wind } from 'lucide-react';
 import { NAV, EXTRA_NAV, type Page, type NavItem } from '../components/Layout';
 import LauncherTile, { tileGridStyle } from '../components/LauncherTile';
 import { Modal } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { canUserView, getUserPermissions, PAGE_TO_MODULE, vidiMesicniUklid } from '../lib/permissions';
-import { useObchodUpozorneni } from '../lib/useObchodUpozorneni';
 import { isAdminEmail } from '../lib/config';
 import { supabase, Vehicle, fetchAllRows, useRealtime, beerBg, beerText } from '../lib/supabase';
 import { getVehicleExpiryStatus, textUpozorneniAuta } from '../lib/vozidla';
@@ -35,14 +34,12 @@ const QuickSearchModal = lazyStranka(() => import('../components/QuickSearchModa
 // Okno úprav rychlých odpočtů se načte až po klepnutí na budík s plusem — do startu aplikace nepatří
 // (strop velikosti, scripts/zkontroluj-velikost.mjs).
 const RychleOdpoctyModal = lazy(() => import('../components/RychleOdpoctyModal').then((m) => ({ default: m.RychleOdpoctyModal })));
-import { HomeChecklistModal } from '../components/HomeChecklistModal';
 import { OknoAzPriOtevreni } from '../components/OknoAzPriOtevreni';
 import { lazyStranka } from '../lib/lazyStranka';
-import { smiBytDlazdici, CHECKLISTY_ZAPNUTE, CO2_ZAPNUTO } from '../lib/skryteModuly';
+import { smiBytDlazdici, CO2_ZAPNUTO } from '../lib/skryteModuly';
 import { polozkyDlazdice, pocetCekajicich } from '../lib/dlazdicePoznamek';
 import { nactiSdilene, prepniHotovo, SDILENE_POZNAMKY_ZMENA, type SdilenaPoznamka } from '../lib/sdilenePoznamky';
 import { getHomeNotes, toggleHomeNote, HOME_NOTES_CHANGED_EVENT, OPEN_HOME_NOTES_EVENT, consumeOpenHomeNotesRequest, type HomeNote, rozvrhniPoznamky, kolikPoznamekZobrazit } from '../lib/homeNotes';
-import { getDailyTasks, DAILY_CHECKLIST_CHANGED_EVENT, type DailyTask } from '../lib/homeChecklist';
 import { getHomeLayout, saveHomeLayout, pouzijPozadavekNakladky, type PozadavekNakladky, addPage, removePage, moveTileToPage, hideTile, addTile, mergeTiles, addToGroup, removeFromGroup, deleteGroup, isGroupId, isCountdownId, ensurePositions, ensureTrailingEmptyPage, unifyColorsByCategory, stepTileCell, addDockSlot, removeDockSlot, moveDockSlot, PAGE_CATEGORY, CATEGORY_ORDER, CATEGORY_SHADES, type Category, moveTileToPageCell, okrajProPrepnuti, dalsiStranka, rozdelVseDoStranek, idsKRozmisteni, vyrovnejStranku, VYCHOZI_STRANKA, type OkrajTazeni, MIN_OPACITY, MAX_OPACITY, MIN_TILE_GAP, MAX_TILE_GAP, MIN_W, MAX_W, MIN_H, MAX_H, TILE_COLORS, COLOR_HEX, defaultTileColor, GRID_COLS_DESKTOP, GRID_COLS_MOBILE, MOBILE_BREAKPOINT_PX, ROW_HEIGHT_DESKTOP, ROW_HEIGHT_MOBILE, MIN_DOCK, MAX_DOCK, UNIT_COLS, CO2_TILE_ID, type HomeLayout, type TileColor, type TileId, type GroupId, type CountdownTileId } from '../lib/homeLayout';
 import { co2Bezi, co2Zbyva, prepniCo2, zastavOdpocetVSeznamu, CO2_ID } from '../lib/co2Foukani';
 import { seznamRychlychOdpoctu, prepniRychlyOdpocet, rychlyBezi, rychlyZbyva, rychlyOdpocet, spustJednorazovy, kratkyCas, stitekDelky, popisDelky } from '../lib/rychleOdpocty';
@@ -850,10 +847,6 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
       setShowNotesModal(true);
       return;
     }
-    if (id === 'checklists') {
-      setShowChecklistModal(true);
-      return;
-    }
     setPage(id as Page);
   }
 
@@ -876,7 +869,6 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
   // Modály pro rychlé poznámky a denní checklist
   const [showNotesModal, setShowNotesModal] = useState(false);
   const [showNavodModal, setShowNavodModal] = useState(false);
-  const [showChecklistModal, setShowChecklistModal] = useState(false);
 
   // 🔀 Kdokoli zavolá setPage('notes') (vyhledávání, menu, záložky —
   // App.tsx to přesměruje sem, viz lib/homeNotes.ts), skončí tady s otevřeným
@@ -1087,14 +1079,6 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
     return () => { zruseno = true; window.removeEventListener(SDILENE_POZNAMKY_ZMENA, obnov); };
   }, []);
   useRealtime(['sdilene_poznamky'], () => { void nactiSdilene().then(setSdilenePoznamky); });
-
-  // ---- Denní checklist na ploše ----
-  const [dailyTasks, setDailyTasks] = useState<DailyTask[]>(() => getDailyTasks().tasks);
-  useEffect(() => {
-    const handleUpdate = () => setDailyTasks(getDailyTasks().tasks);
-    window.addEventListener(DAILY_CHECKLIST_CHANGED_EVENT, handleUpdate);
-    return () => window.removeEventListener(DAILY_CHECKLIST_CHANGED_EVENT, handleUpdate);
-  }, []);
 
   // ---- Živá dlaždice: Sklep (objem ležícího piva v hl a plné tanky) ----
   const [cellarLiveStats, setCellarLiveStats] = useState<{ activeTanks: number; totalHl: number } | null>(null);
@@ -1326,30 +1310,13 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
       { id: 'sklad', label: 'Přehled skladu', sublabel: 'Kompletní stav piv a zásob', icon: BarChart3, onClick: () => setPage('dashboard') },
       { id: 'vratky', label: 'Evidence vratek sudů', sublabel: 'Příjem a evidence prázdných kegů', icon: IkonaSud, onClick: () => setPage('stock') },
       { id: 'odpis', label: 'Odpis ze skladu', sublabel: 'Zápis vadných nebo vylitých zásob', icon: TrendingDown, onClick: () => setPage('writeoffs') },
-      { id: 'sklo', label: 'Sklo, etikety, podtáčky', sublabel: 'Materiály a promo předměty', icon: GlassWater, onClick: () => setPage('sklo_promo') },
     ],
     stock: [
       { id: 'vratky', label: 'Vratky sudů', sublabel: 'Příjem a vracení kegů od odběratelů', icon: IkonaSud, onClick: () => setPage('stock') },
       { id: 'sklad', label: 'Stav skladu piva', sublabel: 'Přehled naskladněných sudů a lahví', icon: BarChart3, onClick: () => setPage('dashboard') },
     ],
     vehicles: [
-      { id: 'jizdy', label: 'Kniha jízd — nová jízda', sublabel: 'Záznam trasy a ujetých kilometrů', icon: BookOpen, onClick: () => setPage('kniha_jizd', undefined, 'jizdy') },
-      { id: 'tankovani', label: 'Zapsat tankování PHM', sublabel: 'Litrů, cena a účtenky za naftu/benzín', icon: Droplet, onClick: () => setPage('kniha_jizd', undefined, 'tankovani') },
       { id: 'auta', label: 'Správa aut & STK', sublabel: 'Platnosti STK a dálničních známek', icon: Car, onClick: () => setPage('vehicles') },
-    ],
-    kniha_jizd: [
-      { id: 'jizda', label: 'Zapsat novou jízdu', sublabel: 'Cíl cesty, řidič a kilometry', icon: BookOpen, onClick: () => setPage('kniha_jizd', undefined, 'jizdy') },
-      { id: 'tank', label: 'Zapsat tankování PHM', sublabel: 'Účtenka a stav nádrže', icon: Droplet, onClick: () => setPage('kniha_jizd', undefined, 'tankovani') },
-      { id: 'auta', label: 'Přehled vozidel', sublabel: 'Seznam aut v pivovaru', icon: Car, onClick: () => setPage('vehicles') },
-    ],
-    haccp: [
-      { id: 'denik', label: 'Sanitační deník', sublabel: 'Zápis a protokoly sanitací', icon: FileText, onClick: () => setPage('sanitation_log') },
-      { id: 'checklists', label: 'Kontrolní checklisty', sublabel: 'Denní a týdenní kontrolní seznamy', icon: ClipboardCheck, onClick: () => setPage('checklists') },
-      { id: 'haccp', label: 'Sanitace výčepů a kegů', sublabel: 'HACCP evidence sanitačních cyklů', icon: Shield, onClick: () => setPage('haccp') },
-    ],
-    sanitation_log: [
-      { id: 'denik', label: 'Nový zápis sanitace', sublabel: 'Záznam provedené sanitace', icon: FileText, onClick: () => setPage('sanitation_log') },
-      { id: 'checklists', label: 'Checklisty', sublabel: 'Kontroly v pivovaru', icon: ClipboardCheck, onClick: () => setPage('checklists') },
     ],
     prodejna: [
       { id: 'pokladna', label: 'Nový prodej na prodejně', sublabel: 'Přímý nákup zákazníka', icon: Store, onClick: () => setPage('prodejna') },
@@ -1367,7 +1334,6 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
     ],
     akce: [
       { id: 'akce', label: 'Pivní akce a festivaly', sublabel: 'Zapůjčené výčepy, piva a stánky', icon: Sparkles, onClick: () => setPage('akce') },
-      { id: 'exkurze', label: 'Exkurze pivovaru', sublabel: 'Prohlídky a degustace', icon: Compass, onClick: () => setPage('exkurze') },
       { id: 'vycepy', label: 'Půjčovna výčepů', sublabel: 'Evidence zapůjčených chlazení', icon: IkonaVycep, onClick: () => setPage('vycepy') },
     ],
   }), [setPage]);
@@ -1402,10 +1368,6 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
   useEffect(() => { nactiVehicleAlerts(); }, [canSeeVehicleAlerts]);
   // Je dlaždice Auta přímo na ploše (ne ve složce)? Pak upozornění nese ona.
   const autaNaPlose = kreslenyLayout.pages.some((stranka) => stranka.includes('vehicles' as any));
-  // Odznak dlaždice Obchod (počet upozornění) — načítá se jen tomu, kdo Obchod
-  // vidí a má dlaždici přímo na ploše.
-  const obchodNaPlose = kreslenyLayout.pages.some((stranka) => stranka.includes('obchod' as any));
-  const obchodUpozorneni = useObchodUpozorneni(obchodNaPlose && canUserView(profile?.role, user?.id, 'entry', userPerms));
 
   // 🔴 Živé dlaždice na Domů (sklep, dnešní závoz, sklad dne, plán stáčení
   // lahví, vozidla) se dřív načetly JEN při otevření appky — kdo měl Domů
@@ -2240,7 +2202,6 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
             // přeškrtnuté, ať je vidět, že se odškrtnutí podařilo, a dá se vzít
             // zpět. Samy zmizí do 24 h (viz uklidStareOdskrtnute).
             const notesTileList = polozkyDlazdice(homeNotes, sdilenePoznamky);
-            const doneTasksCount = dailyTasks.filter((t) => t.completed).length;
             const runningTimers = countdowns.filter((c) => c.targetAt !== null && countdownRemainingMs(c) > 0);
             const doneTimers = countdowns.filter((c) => c.targetAt !== null && countdownRemainingMs(c) === 0);
             const shortestRunning = runningTimers.length > 0
@@ -2251,14 +2212,12 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
               id === 'male_sudy' && maleSudyStitek ? maleSudyStitek
               : id === 'cellar' && cellarLiveStats ? `${cellarLiveStats.totalHl} hl`
               : (id === 'bottling' || id === 'bottling_needs') && bottlingTodayCount ? `${bottlingTodayCount} plán`
-              : id === 'checklists' && dailyTasks.length > 0 ? `${doneTasksCount}/${dailyTasks.length}`
               : (id === 'timer' || id === 'stopwatch') && doneTimers.length > 0 ? '⏰ Hotovo!'
               : (id === 'timer' || id === 'stopwatch') && runningTimers.length === 1 ? `⏱️ ${formatDurationMs(countdownRemainingMs(runningTimers[0]))}`
               : (id === 'timer' || id === 'stopwatch') && runningTimers.length > 1 ? `⏱️ ${runningTimers.length} běží (${formatDurationMs(countdownRemainingMs(shortestRunning!))})`
               : id === 'keg_timer' && kegLastDuration ? kegLastDuration
               : id === 'zaloha' && (nocniZaloha === 'selhala' || nocniZaloha === 'stara') ? '⚠ noční neběží'
               : id === 'zaloha' && zalohaChybi ? (zalohaDnu === null ? '⚠ nikdy' : `⚠ ${zalohaDnu} dní`)
-              : id === 'obchod' && obchodUpozorneni && obchodUpozorneni.celkem > 0 ? `⚠ ${obchodUpozorneni.celkem}`
               : undefined;
 
             let customContent: React.ReactNode = undefined;
@@ -2527,68 +2486,6 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
                       </div>
                     ) : null;
                   })()}
-                </div>
-              );
-            }
-
-            // Widget Checklist (checklists):
-            if (id === 'checklists' && ((override.w ?? 1) >= 2 || (override.h ?? 1) >= 2)) {
-              const allDone = dailyTasks.length > 0 && doneTasksCount === dailyTasks.length;
-              customContent = (
-                <div className="w-full h-full flex flex-col justify-between p-3 text-left select-none overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 border-b border-black/10 pb-1">
-                    <span className="font-extrabold text-xs uppercase tracking-wider flex items-center gap-1.5 opacity-90">
-                      <ClipboardCheck size={14} /> Denní úkoly
-                    </span>
-                    <span className={`text-udaj font-bold ${allDone ? 'text-emerald-950 font-black' : 'opacity-80'}`}>
-                      {doneTasksCount}/{dailyTasks.length} {allDone && '✓'}
-                    </span>
-                  </div>
-                  <div className="my-auto py-1 space-y-1">
-                    {dailyTasks.slice(0, 2).map((t) => (
-                      <div key={t.id} className="flex items-center gap-2 text-xs font-bold truncate">
-                        <span className={`w-3.5 h-3.5 rounded-sm border border-current grid place-items-center shrink-0 ${t.completed ? 'bg-current text-white font-black' : ''}`}>
-                          {t.completed && <Check size={12} className="stroke-[3]" />}
-                        </span>
-                        <span className={`truncate ${t.completed ? 'line-through opacity-60' : ''}`}>{t.title}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="text-udaj font-bold opacity-60 flex items-center justify-between pt-1 border-t border-black/10">
-                    <span>{allDone ? 'Vše splněno 🎉' : 'Dnešní rutina'}</span>
-                    <span>Odškrtnout ➔</span>
-                  </div>
-                </div>
-              );
-            }
-
-            // Widget Kalendář (calendar):
-            if (id === 'calendar' && ((override.w ?? 1) >= 2 || (override.h ?? 1) >= 2)) {
-              const now = new Date();
-              const dayNum = now.getDate();
-              const dayName = now.toLocaleDateString('cs-CZ', { weekday: 'long' });
-              const monthName = now.toLocaleDateString('cs-CZ', { month: 'short' });
-              customContent = (
-                <div className="w-full h-full flex flex-col justify-between p-3 text-left select-none overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 border-b border-black/10 pb-1">
-                    <span className="font-extrabold text-xs uppercase tracking-wider flex items-center gap-1.5 opacity-90">
-                      <CalendarDays size={14} /> {dayName}
-                    </span>
-                    <span className="text-udaj font-bold opacity-80">{dayNum}. {monthName}</span>
-                  </div>
-                  <div className="my-auto py-1 text-xs font-bold leading-snug">
-                    {bottlingTodayCount ? (
-                      <span className="flex items-center gap-1.5">
-                        <IkonaLahev className="shrink-0" /> Dnes: {bottlingTodayCount} šarže stáčení
-                      </span>
-                    ) : (
-                      <span className="opacity-80">Plánovač & události</span>
-                    )}
-                  </div>
-                  <div className="text-udaj font-bold opacity-60 flex items-center justify-between pt-1 border-t border-black/10">
-                    <span>Plánovač</span>
-                    <span>Kalendář ➔</span>
-                  </div>
                 </div>
               );
             }
@@ -3284,13 +3181,6 @@ export default function HomeScreen({ setPage }: { setPage: (p: Page, targetSecti
           <NavodPouziti />
         </Suspense>
       </Modal>
-
-      {CHECKLISTY_ZAPNUTE && (
-        <HomeChecklistModal
-          isOpen={showChecklistModal}
-          onClose={() => setShowChecklistModal(false)}
-        />
-      )}
 
       <OknoAzPriOtevreni otevreno={showSearchModal}>
         <QuickSearchModal

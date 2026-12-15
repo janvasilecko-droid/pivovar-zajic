@@ -576,11 +576,6 @@ export function OrderDetail({ order, items, beers, packages, places, priceList, 
               <input type="date" className="input" value={deliveryDate} onChange={(e) => setDeliveryDate(e.target.value)} />
             </Field>
           </div>
-          {deliveryDate && (
-            <div className="mt-2 text-xs text-primary-700">
-              <Bell className="ikona-text" /> Upomínka se automaticky vytvoří v kalendáři na <strong>{new Date(new Date(deliveryDate).getTime() - 3 * 86400000).toLocaleDateString('cs-CZ')}</strong> v 8:45.
-            </div>
-          )}
           {/* 🕐 Čas dovozu z poznámky/zprávy ("přijedou kolem poledne" apod.)
               — nabídni tlačítko na upozornění hodinu předem, ať to stáčeč
               nemusí hlídat sám. Zmizí, jakmile je upozornění nastavené. */}

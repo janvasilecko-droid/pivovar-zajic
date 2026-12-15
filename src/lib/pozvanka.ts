@@ -96,7 +96,7 @@ export function textPozvanky(odkaz: string = odkazAplikace(), pristup?: Pristup,
     ...(prehled === 'zadny'
       ? []
       : ['━━ KROK 5 — CO V APLIKACI VŠECHNO JE ━━', '(každý oddíl se v Info rozbalí a má postupy)', ...prehledAplikace(prehled === 'podrobny'), '']),
-    'Když se něco nedaří, napiš do „Zpětné vazby“ v aplikaci, nebo se ozvi správci.',
+    'Když se něco nedaří, ozvi se správci.',
   ].join('\n');
 }
 
@@ -207,7 +207,7 @@ export function sablonaEmailuSupabase(druh: DruhSablony, odkaz: string = odkazAp
 <ul>
 ${prehled}
 </ul>
-<p style="color:#777;font-size:13px">Když se něco nedaří, napiš do „Zpětné vazby“ v aplikaci, nebo se ozvi správci.</p>
+<p style="color:#777;font-size:13px">Když se něco nedaří, ozvi se správci.</p>
 </div>`;
 }
 

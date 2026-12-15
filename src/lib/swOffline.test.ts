@@ -123,7 +123,7 @@ describe('service worker — navigace bez signálu', () => {
 
   it('stejně i na jiné adrese v aplikaci (např. odkaz z e-mailu) — vždy stránka, nikdy holé slovo', async () => {
     const sw = nactiSw(bezSite);
-    for (const u of [`${ORIGIN}/?page=orders`, `${ORIGIN}/instalace`, `${ORIGIN}/sladek/`]) {
+    for (const u of [`${ORIGIN}/?page=orders`, `${ORIGIN}/instalace`, `${ORIGIN}/zajic2/`]) {
       const html = await (await sw.pozadavek(u))!.text();
       expect(html, u).toContain('Bez připojení');
     }

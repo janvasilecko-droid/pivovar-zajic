@@ -12,6 +12,7 @@ on:
       - 'docs/**'
       - 'CLAUDE.md'
       - 'zalohy/**'
+      - 'archiv/**'
   workflow_dispatch:
 
 # contents: write — aby GITHUB_TOKEN mohl pushnout „chore: bump version" commit.

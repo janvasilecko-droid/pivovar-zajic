@@ -82,7 +82,7 @@ Tohle žádný skript neověří:
    vlastní komponenty. Přepis najednou ne — jen to, čeho se úprava týká.
 4. **Nasazení sdružovat.** Každé sloučení do `main`, které se týká appky, zvedne verzi a nabídne
    všem telefonům aktualizaci. Drobnosti patří do jedné změny. Změna jen v `whatsapp-bridge/`,
-   `docs/`, `CLAUDE.md` nebo `zalohy/` appku nenasazuje (`paths-ignore` v `deploy.yml`).
+   `docs/`, `CLAUDE.md`, `zalohy/` nebo `archiv/` appku nenasazuje (`paths-ignore` v `deploy.yml`).
 5. **Nová tabulka = záznam v záloze** (jinak spadne test a později i záloha) a pravidla (RLS)
    jen pro přihlášené (jinak spadne denní kontrola oprávnění).
 6. **Knihovny:** bezpečnostní opravy hned, vývojové nástroje při čtvrtletní údržbě, knihovny, které
@@ -93,6 +93,12 @@ Tohle žádný skript neověří:
 8. **Nový model nebo nová AI služba ve funkci = řádek v `scripts/lib/aiSluzby.mjs`** (jinak spadne
    test). Seznam říká, který model kde běží, k čemu je a co se stane, když ho služba vypne — a čte
    ho týdenní kontrola. Jméno modelu zůstává napsané v kódu funkce; do seznamu se opisuje.
+9. **Nepoužívané části appky jdou do úschovy `archiv/`, ne do „skrytých" příznaků** (úklid 15. 12. 2026: Obchod,
+   Pivovarská bible, Exkurze, Kniha jízd, Sanitační deníky + HACCP, Sklo/Etikety/Podtácky, Kalendář, Zpětná vazba).
+   Zdrojáky se přesunou `git mv` s původními cestami, zapojení se z appky odstraní (stránka, dlaždice, práva, Návod,
+   testy) a databáze zůstane beze změny. Návod, seznam toho, co tam je, a postup návratu: `archiv/README.md`;
+   přehled stále skrytých věcí: `docs/skryte-moduly.md`. Archiv nekontrolují typy, testy ani lint a nenasazuje se
+   (`paths-ignore`), takže kód v něm časem zastará — po návratu ho vždy prověř. Start appky po tomhle úklidu: 237,3 kB.
 
 ## Knihovny: co se drží a proč (stav 5. 12. 2026)
 

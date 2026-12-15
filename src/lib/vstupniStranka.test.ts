@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { zjistiStrankuZUrl, jeChecklistKonceZUrl, jeClaudePripojeni, zjistiPodstrankuZUrl } from './vstupniStranka';
+import { zjistiStrankuZUrl, jeChecklistKonceZUrl, zjistiPodstrankuZUrl } from './vstupniStranka';
 
 const PLATNE = new Set(['orders', 'kegging', 'bottling', 'home']);
 
@@ -37,16 +37,10 @@ describe('jeChecklistKonceZUrl', () => {
   });
 });
 
-describe('odkaz na stránku knihy a schválení Claude', () => {
+describe('vnitřní záložka z adresy (?sub=)', () => {
   it('podstránka z adresy jen z bezpečných znaků', () => {
-    expect(zjistiPodstrankuZUrl('?page=bible&sub=kniha:11111111-2222-3333-4444-555555555555:170')).toBe('kniha:11111111-2222-3333-4444-555555555555:170');
-    expect(zjistiPodstrankuZUrl('?page=bible&sub=<script>')).toBeNull();
-    expect(zjistiPodstrankuZUrl('?page=bible')).toBeNull();
-  });
-
-  it('cesta schválení připojení Claude', () => {
-    expect(jeClaudePripojeni('/claude-pripojeni')).toBe(true);
-    expect(jeClaudePripojeni('/claude-pripojeni/')).toBe(true);
-    expect(jeClaudePripojeni('/')).toBe(false);
+    expect(zjistiPodstrankuZUrl('?page=cellar&sub=tank:11111111-2222-3333-4444-555555555555:170')).toBe('tank:11111111-2222-3333-4444-555555555555:170');
+    expect(zjistiPodstrankuZUrl('?page=cellar&sub=<script>')).toBeNull();
+    expect(zjistiPodstrankuZUrl('?page=cellar')).toBeNull();
   });
 });

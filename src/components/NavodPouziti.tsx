@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlarmClock, BarChart3, BookOpen, Car, ChevronDown, ClipboardList, FileSpreadsheet, FlaskConical, Fuel, CircleCheck, Download as DownloadIkona, EllipsisVertical, Hand, Home, Hourglass, KeyRound, LayoutGrid, Info, Lock, Mail, type LucideIcon, Pencil, Plus, Rocket, Search, Settings, Share, SquarePlus, Shield, ShoppingBag, Sparkles, Store, Tag, Users, Zap } from 'lucide-react';
+import { AlarmClock, BarChart3, Car, ChevronDown, ClipboardList, FileSpreadsheet, FlaskConical, CircleCheck, Download as DownloadIkona, EllipsisVertical, Hand, Home, Hourglass, KeyRound, LayoutGrid, Info, Mail, type LucideIcon, Rocket, Search, Settings, Share, SquarePlus, Sparkles, Store, Tag, Users } from 'lucide-react';
 import { IkonaSud, IkonaLahev } from './ikony';
 import { APP_VERSION, APP_VERSION_DATE } from '../lib/version';
 
@@ -106,7 +106,7 @@ const ODDILY: Oddil[] = [
       },
       {
         co: 'Co když se spletu',
-        jak: 'Nic nemaž naslepo. Špatný zápis oprav nebo smaž v přehledu (u řádku je tužka a koš) a zapiš správný. Když číslo ve Skladu nesedí, otevři Sklad → Pohyby: je tam každý pohyb po dnech a vidíš, kde se to rozešlo. Nevíš si rady? Napiš do „Zpětné vazby“ — vidí to správce.',
+        jak: 'Nic nemaž naslepo. Špatný zápis oprav nebo smaž v přehledu (u řádku je tužka a koš) a zapiš správný. Když číslo ve Skladu nesedí, otevři Sklad → Pohyby: je tam každý pohyb po dnech a vidíš, kde se to rozešlo. Nevíš si rady? Zeptej se správce.',
       },
     ],
     ikony: [
@@ -167,7 +167,7 @@ const ODDILY: Oddil[] = [
       },
       {
         co: 'Když něco nesedí',
-        jak: 'Napiš to do Zpětné vazby (Nástroje → Zpětná vazba). Vidí to všichni kolegové a nezapadne to. U chyby pomůže napsat, na které obrazovce byla a co jsi zrovna dělal.',
+        jak: 'Napiš to správci aplikace — nejlépe se snímkem obrazovky. U chyby pomůže napsat, na které obrazovce byla a co jsi zrovna dělal.',
       },
       {
         co: 'Kdo co smí',
@@ -219,7 +219,7 @@ const ODDILY: Oddil[] = [
     body: [
       {
         co: 'Začátek stáčení',
-        jak: 'Vyber pivo dlaždicí, obal a počet kusů. Uložit. Před prvním stáčením dne se prokliká Příprava (Checklist) — zapíše se do sanitačního deníku.',
+        jak: 'Vyber pivo dlaždicí, obal a počet kusů. Uložit.',
       },
       {
         co: 'Zápis na jiný den („Jiné“)',
@@ -228,10 +228,6 @@ const ODDILY: Oddil[] = [
       {
         co: 'Limonády (Citron, Grep…)',
         jak: 'Limonáda nemá tank. Stáčí se bez něj, do skladu se zapíše normálně a appka ji nikde nehlásí jako „Stáčení bez tanku“ (ani v Auditu, ani ve Sklepě).',
-      },
-      {
-        co: 'Konec stáčení (Checklist)',
-        jak: 'Po stáčení se prokliká úklid — i ten jde do sanitačního deníku. Musí být vyplněný každý den, kdy se stáčelo. Když v 16:00 chybí, přijde upozornění na telefon; když v 18:00 pořád chybí, přijde znovu a klepnutím se rovnou otevře tabulka k vyplnění.',
       },
       {
         co: 'Přehled',
@@ -284,10 +280,6 @@ const ODDILY: Oddil[] = [
       },
       { co: 'Plán po dnech', jak: 'Tatáž tabule „Co stočit na který den“ včetně rozpadu po obalech.' },
       { co: 'Zápis na jiný den („Jiné“)', jak: 'Jako u sudů: „Jiné“ v řádku dní otevře kalendář a změní datum zápisu; dny vedle přepínají jen plán.' },
-      {
-        co: 'Sklo, etikety, podtácky',
-        jak: 'Vlastní záložka na obalový materiál: nákupy a spotřeba. Korunky a PET víčka se odečítají zvlášť — jedna zavřená lahev = jedna závěrka.',
-      },
       {
         co: 'Plán stáčení',
         jak: 'Samostatná obrazovka: kolik chybí stočit proti tomu, co je objednané. Založí úkol, který se pak sám nabídne v zápisu stáčení.',
@@ -434,66 +426,6 @@ const ODDILY: Oddil[] = [
     ],
   },
   {
-    klic: 'obchod',
-    nazev: 'Obchod',
-    ikona: ShoppingBag,
-    kCemu: 'Všechno o podnikové prodejně na jednom místě — vlastní sklad obchodu, uzávěrky z pokladny, fasování, inventura a statistiky.',
-    body: [
-      {
-        co: 'Sklad obchodu',
-        jak: 'Obchod má vlastní sklad — nejsou v něm jen piva, ale i ostatní zboží. Stav se nikde neukládá, počítá se: poslední inventura + fasování z pivovaru + příjem − prodej z uzávěrek − odpis. Zboží, které ještě nemá inventuru, ukazuje „bez inventury“, ne nulu.',
-      },
-      {
-        co: 'Uzávěrka z pokladny',
-        jak: 'V záložce Uzávěrky zvol Denní, Týdenní nebo Měsíční a vyfoť účtenku „Sumář prodeje“. Appka přečte zboží a množství, zkontroluje, že kusy × cena sedí na částku i na „Celkem“, a teprve potom jde uložit. Co nesedí, je vidět u řádku, i s nabídkou „Podle částky je to N ks“.',
-      },
-      {
-        co: 'Přidat zboží dlaždicemi',
-        jak: 'Ve Skladu „Přidat zboží“: nejdřív skupina (Piva, Půllitry, Kosmetika, Ostatní), v ní dlaždice zboží — klepáním se jich vybere víc a „Přidat vybrané“ je přidá najednou. Je tu připravené zboží z účtenky „Sumář prodeje“ (kód z pokladny, název a cena). U piva je vidět, ke kterému pivu a obalu se přiřadí; kdo v katalogu piv a obalů chybí, má dlaždici šedou a řekne proč. Co v nabídce není, jde přidat ručně přes „Jiné zboží“.',
-      },
-      {
-        co: 'Nové zboží z pokladny',
-        jak: 'Když je v uzávěrce kód, který appka nezná, navrhne k němu pivo a obal. Navržené spojení musíš jednou potvrdit (nebo zvolit „ostatní zboží“) — pak si ho pamatuje a příště už se neptá.',
-      },
-      {
-        co: 'Fasování do obchodu',
-        jak: 'Záložka Fasování je stávající „Fasování → Prodejna“. Co se tam nafasuje ze skladu pivovaru, odečte se ze skladu pivovaru a přičte do skladu obchodu (u piv a obalů, ke kterým je zboží spárované).',
-      },
-      {
-        co: 'Inventura na konci měsíce',
-        jak: 'V záložce Inventura napočítáš, co je na regálu; „Sedí“ doplní očekávaný stav. První inventura je počáteční stav obchodu. Rozdíl proti očekávanému stavu se ukáže před uložením a zůstane v historii. Konec měsíce a první dny dalšího to appka připomene nahoře ve Skladu obchodu.',
-      },
-      {
-        co: 'Hlídání zásob',
-        jak: 'U zboží si v rozbaleném řádku nastavíš minimum. Pod ním, na nule nebo do mínusu se zboží ukáže nahoře ve Skladu s upozorněním. Mínus obvykle znamená, že chybí fasování nebo příjem.',
-      },
-      {
-        co: 'Statistika',
-        jak: 'Tržba po dnech, týdnech a měsících, prodej po pivech v litrech a nejprodávanější zboží — vše z uzávěrek. Prodej se připisuje ke konci období uzávěrky.',
-      },
-      {
-        co: 'Odpis zboží',
-        jak: 'Rozbitá láhev, prošlé zboží, ztráta: ve Skladu tlačítko „Odpis“ (nahoře, nebo v rozbaleném zboží). Zvol důvod a kusy — odečte se ze skladu obchodu. Pivo z pivovaru se tím nevrací, to se odečetlo už Fasováním. Omylem zapsaný odpis nebo příjem jde smazat v „Posledních pohybech“ zboží.',
-      },
-      {
-        co: 'Uzávěrka přes inventuru',
-        jak: 'Inventura na konci měsíce a týdenní uzávěrka, která začíná před ní a končí po ní (třeba týden 26. 10.–1. 11. a inventura 31. 10.): prodej do inventury už je v napočítaném stavu a odečetl by se podruhé. Appka to pozná, napíše nahoře ve Skladu, u Inventury i při zadávání uzávěrky a bez tvého souhlasu ji neuloží. Správně: za ty dny zadat denní uzávěrky, nebo dělat inventuru k poslednímu dni uzávěrky.',
-      },
-      {
-        co: 'Chybějící uzávěrky',
-        jak: 'Chybí-li uzávěrka za nějaké dny, sklad obchodu ukazuje víc, než je na regálu — appka to napíše nahoře ve Skladu i v Uzávěrkách. Tam u každé mezery zvolíš „Zadat uzávěrku“, nebo „Zavřeno“, když se ten den neprodávalo (neděle, svátek). Označení jde zase zrušit. Hlídá se posledních asi dva měsíce a dnešek se nepočítá, uzávěrka se dělá večer.',
-      },
-      {
-        co: 'Odznak na dlaždici',
-        jak: 'Na dlaždici Obchod na ploše je číslo se znakem ⚠ — kolik věcí čeká: zboží pod minimem nebo v mínusu, chybějící uzávěrky, fasování bez zboží a chybějící inventura. Co přesně, uvidíš po otevření dlaždice.',
-      },
-      {
-        co: 'Smazání uzávěrky',
-        jak: 'Smazáním uzávěrky se prodané kusy vrátí do skladu obchodu. Překrývající se období stejné pokladny appka nepustí, aby se prodej neodečetl dvakrát.',
-      },
-    ],
-  },
-  {
     klic: 'sklad',
     nazev: 'Sklad, Sklep, Inventura',
     ikona: BarChart3,
@@ -529,7 +461,7 @@ const ODDILY: Oddil[] = [
       },
       {
         co: 'Počítání přímo v poli (58+17×12+2)',
-        jak: 'V Inventuře, Úpravě skladu i inventuře obchodu jde do pole napsat výpočet, ne jen číslo. Když máš pivo na dvou místech: napiš 58, klepni na „+“ v liště nad polem a dopiš 17×12+2 — v liště hned uvidíš „= 264“ a do inventury jde 264. Lišta má + − × ÷ a „=“ (spočítá rovnou v poli); jde i 12x7 nebo 100/3 (výsledek se zaokrouhlí na setiny, 33,33). Znaménko z lišty jde vždy na konec čísla. Po opuštění pole zůstane v poli výsledek a pod ním malým písmem výpočet, ze kterého vznikl. Co spočítat nejde (třeba dělení nulou), se neuloží — pole se vrátí na poslední číslo a napíše proč.',
+        jak: 'V Inventuře a Úpravě skladu jde do pole napsat výpočet, ne jen číslo. Když máš pivo na dvou místech: napiš 58, klepni na „+“ v liště nad polem a dopiš 17×12+2 — v liště hned uvidíš „= 264“ a do inventury jde 264. Lišta má + − × ÷ a „=“ (spočítá rovnou v poli); jde i 12x7 nebo 100/3 (výsledek se zaokrouhlí na setiny, 33,33). Znaménko z lišty jde vždy na konec čísla. Po opuštění pole zůstane v poli výsledek a pod ním malým písmem výpočet, ze kterého vznikl. Co spočítat nejde (třeba dělení nulou), se neuloží — pole se vrátí na poslední číslo a napíše proč.',
       },
       {
         co: 'Rozpad piva',
@@ -609,129 +541,23 @@ const ODDILY: Oddil[] = [
     ],
   },
   {
-    klic: 'bible',
-    nazev: 'Pivovarská bible',
-    ikona: BookOpen,
-    kCemu: 'Odborná knihovna pivovarské literatury a AI sládek — chatbot na všechno, co se řeší v pivovaru (návody, varna, hygiena a plísně, vady, výpočty). Z knih odpovídá s citací knihy, kapitoly a strany; co v knihách není, odpoví z obecné odborné praxe a řekne to.',
-    body: [
-      {
-        co: 'Kdo ji vidí',
-        jak: 'Knihy jsou soukromé, proto je dlaždice jen pro admina, šéfa, sládka a manažera. Ostatním ji admin povolí v Uživatelé → Práva → „Pivovarská bible“: vidět = číst, upravovat = i nahrávat knihy.',
-      },
-      {
-        co: 'Nahrát knihy',
-        jak: 'Pivovarská bible → Knihovna dokumentů → „Nahrát knihy“. Vyber jeden nebo víc souborů (klidně celou složku) — PDF, EPUB, DjVu, DOCX, XLSX, CSV, TXT, MD nebo fotky stran. U každého zkontroluj navržený název, potvrď, že dokumenty smíte interně používat, a klepni na „Nahrát“ nahoře. Stejný soubor se podruhé nenahraje.',
-      },
-      {
-        co: 'Stav zpracování',
-        jak: 'U každé knihy je vidět, jestli čeká, zpracovává se, je hotová, nebo má chybu, a kolik má stran, kapitol a pasáží. Dokud kniha není zpracovaná, AI z ní neodpovídá. Popis (autor, rok, vydání, oblasti A–T) jde doplnit tlačítkem „Upravit popis“.',
-      },
-      {
-        co: 'Číst knihu',
-        jak: 'U zpracované knihy klepni na „Číst“. Obsah ukáže kapitoly (klepnutím otevřeš jejich stranu), Čtení listuje stranu po straně šipkami nebo skokem na číslo strany a Tabulky a vzorce ukáže tabulky a vzorce rozpoznané v přepisu skenů. Strana „s. 158“ je vytištěné číslo, „list 170“ pořadí v souboru. U strany ke kontrole ověř čísla v originále. Cizojazyčná kniha se po zpracování sama přeloží do češtiny (strany i názvy kapitol v obsahu): čtení ukáže češtinu, tlačítkem „Originál“ přepneš na text knihy. Překlad, kde čísla nesedí s originálem, má upozornění.',
-      },
-      {
-        co: 'Zeptat se AI sládka (chatbot)',
-        jak: 'Pivovarská bible → AI sládek → Zeptat se (nejdřív migrace bible 20261111030000_bible_chat v Systém → Databázové migrace → Databáze bible). Ptej se na cokoli, co se řeší v pivovaru — „Napiš podrobný návod na vaření 12° ležáku“, „Jak krok za krokem obsluhovat varnu?“, „Na těsnění tanku je plíseň — co s tím?“, „Proč mi pivo málo pění?“, „Porovnej poslední várky Desítky“. Návod dostaneš podrobně v číslovaných krocích (teploty, časy, množství, časté chyby, bezpečnost), krátká otázka dostane krátkou odpověď. Hlavní zdroj jsou nahrané knihy; když v nich téma není, AI sládek to řekne jednou větou a odpoví z obecné odborné praxe — neodmítne a nevydává ji za knihu. Přepínač „Režim odpovědí“ pod otázkou: „Sládek“ (výchozí) je tohle chování, „Jen z knih a dat“ odpovídá přísně jen z knih, zkušeností, várek, profilu pivovaru, stavu sklepa a výpočtů — bez obecné znalosti a bez internetu — a když to v datech není, řekne to; volba se pamatuje na zařízení. U problému popiš pivo nebo várku, co se děje a od kdy: AI sládek se doptá na chybějící údaje a jde krok za krokem — příčiny od nejpravděpodobnější, jak je ověřit nebo změřit a co doporučuje; na další zprávu navazuje, nezačíná od nuly. Nad otázkou je skládací „Z čeho AI sládek čerpá“: knihy, ze kterých odpovídá (např. Kunze, Košař), a ty, které ještě čekají na zpracování (z nich zatím nic neví); „Přidat další knihu“ otevře Knihovnu dokumentů. K otázce se přikládá stav sklepa ze Sklepa (zaškrtávátko „Přiložit stav sklepa“): tanky a co je v nich, od kdy, poslední sanitace, přečerpání za 14 dní a poslední ztráty — AI sládek se pak neptá na to, co appka ví; „co přikládám“ ukáže přesně odeslaný text, vypnout jde u každé otázky. Na tvoje předplatné Claude klepni „Zeptat se v Claude (předplatné)“: otevře se Claude s otázkou (v mobilní aplikaci Claude ji vlož — je ve schránce), tam ji jen odešli a Claude odpoví přes konektor „Pivovarská bible“ se stejnými nástroji (připojíš ho ve Správě znalostí → Aplikace Claude). Odpověď sám uloží zpátky sem — appka ji načte i s odkazy na stránky knih a najdeš ji i v Historii (nejdřív migrace bible 20261114000000_bible_dotazy_claude). Když se v tom chatu v Claude ptáš dál, uloží se sem i další otázky a odpovědi (pokračování konverzace); otázku položenou rovnou v Claude sem uloží, když řekneš „ulož to do appky“ — v Historii bude jako nová konverzace. Přímo v appce odpoví „Odpovědět tady (Claude API)“ — to se platí z kreditu. AI sládek (Claude) průběžně ukazuje, co hledá: v knihách, várkách, profilu pivovaru a zkušenostech sládků, čísla počítá výpočetním modulem. V knihách hledá podle slov i podle významu — najde pasáž, i když v ní nejsou slova z otázky (česká otázka tak najde německý nebo anglický text); podle významu se hledá, až je spuštěná migrace bible 20261124000000_bible_vektory a spočítané vektory knih (Správa znalostí → AI a náklady → „Hledání podle významu“ ukáže, kolik pasáží je hotových). U rozboru problému má odpověď pevnou strukturu (krátká odpověď, literatura, praxe, výpočet, doporučení, rozpory a co chybí, při chybějícím údaji i „Na co se ještě ptám“), návod a krátká otázka mají tvar podle otázky; u tvrzení z knih je číslo [n] — klepnutím se kniha otevře na té stránce; dole jsou zdroje s citovanou větou. Navazující otázky pokračují v konverzaci, Historie ukáže starší (od šesti konverzací v ní jde hledat podle názvu). Tlačítko „Kopírovat“ u odpovědi dá do schránky otázku, odpověď i zdroje (na mobilu „Sdílet“ ji pošle rovnou třeba do WhatsAppu nebo e-mailu). „Hledat i na internetu“ přidá web (jen u odpovědi přímo tady), vždy zvlášť jako neověřený zdroj. U zdroje z internetu je tlačítko „Uložit do bible“ (nebo „Uložit všechny zdroje z internetu“): uloží se jako neověřený zdroj do Správa znalostí → Rešerše z internetu, kde ho správce ověří; tlačítko má jen přispěvatel a správce. V Claude (předplatné) hledá Claude na internetu sám, když knihy téma nepokrývají, a užitečné zdroje do bible uloží (poprvé se zeptá, jestli smí použít nástroj „Uložit webový zdroj“ — Povolit). V Analýze problémů je tlačítko „Najít příčiny s AI sládkem“. Odpověď trvá 20–90 s a platí se z kreditu Claude API (řádově desetníky dolaru); měsíční strop nastaví správce ve Správě znalostí (0 = vypnuto).',
-      },
-      {
-        co: 'Naučit AI sládka',
-        jak: 'Pivovarská bible → AI sládek → Naučit (i v samostatné aplikaci AI sládek). Napiš nebo nadiktuj mikrofonem na klávesnici, co si má pamatovat — „Podlahy ve sklepě myjeme pěnou, po oplachu dezinfekce, v pátek celý sklep“ — vyber, jak moc to platí („Takhle to děláme u nás“, „Moje zkušenost“, „Slyšel jsem, nejsem si jistý“), a klepni Naučit. Název se složí sám z první věty. Od další otázky to AI sládek používá, řekne „podle toho, co jste mě naučili“ a v odpovědi na to odkáže číslem jako na knihu; kde se to liší od knih, řekne obojí. „Vyzkoušet v chatu“ se ho na to hned zeptá. Pod formulářem je „Co už umí“ — všechno naučené, s úpravou a mazáním. Učit jde i přímo z chatu: pod odpovědí je „Opravit / doplnit“ (napíšeš, jak je to správně) a pod tvou zprávou „Naučit tohle“. Sám si AI sládek nic neukládá — ukládáš vždy ty svými slovy. Učit smí přispěvatel a správce bible.',
-      },
-      {
-        co: 'Hledat v knihách',
-        jak: 'Pivovarská bible → AI sládek → Hledání v knihách. Napiš slova (např. „chmelovar odpar“) nebo celou otázku a klepni Hledat. Hledá se v textu zpracovaných knih i v jejich českém překladu, takže česky najdeš i to, co je v anglické knize. Stačí začátek slova („amyl“ najde amylázu). Hledají se i odborné varianty v němčině a angličtině („mladina“ najde i Würze a wort, „rmutování“ i Maischen a mashing). Nejdřív se ukážou stránky se všemi slovy; když takové nejsou, stránky s nejvíc slovy z otázky (u výsledku „shoda 2 z 3 slov“) — odtud jde otázka jedním klepnutím položit AI sládkovi. Tlačítko Filtry omezí hledání na jednu knihu, oblast A–T, jazyk, druh dokumentu, autora nebo rok vydání (od–do); filtr je vidět nad výsledky a „Zrušit filtry“ ho smaže. Výsledek ukáže knihu, kapitolu a stranu; klepnutím se kniha otevře přesně na té stránce. Nad výsledky z knih jsou Zkušenosti sládků k dotazu (praxe, ne literatura) s úrovní důvěryhodnosti — „Celý text“ zkušenost rozbalí; s filtrem knihy, autora, roku, jazyka nebo druhu se nehledají. Pod hledáním jsou Přehledy témat: Claude porovná, co o tématu (chmelovar, rmutování…) píšou všechny knihy, a napíše to nejlepší; čísla v závorkách otevřou knihu na té stránce. Přehledy vzniknou, až jsou všechny knihy zpracované a přeložené, a po přidání nové knihy se doplní o nová fakta. Tohle ruční hledání jde jen podle slov; podle významu hledá AI sládek a konektor Claude.',
-      },
-      {
-        co: 'Ptát se Clauda na knihy',
-        jak: 'Pivovarská bible → Správa znalostí → Aplikace Claude: zkopíruj adresu konektoru, v aplikaci Claude (claude.ai → Nastavení → Konektory) přidej vlastní konektor „Pivovarská bible" a v appce pivovaru potvrď „Povolit". Pak se v Claude (i v mobilu) zeptáš třeba „napiš to nejlepší o chmelovaru z mých knih" a Claude prohledá knihy, přečte stránky a odpoví s odkazy na knihu a stranu. Zapisovat jde i hlasem: „Zapiš várku Desítky z dneška: sypání 450 kg, pH rmutu 5,6, mladina 11,8 °P", „K poslední várce Desítky doplň kvašení 8 dní" nebo „Zapiš zkušenost: …" — Claude hodnoty shrne a uloží je až po tvém potvrzení; stejnou várku ani zkušenost neuloží dvakrát a zapsanou hodnotu nepřepíše bez výslovné opravy. Odpojit jde tamtéž tlačítkem Odpojit.',
-      },
-      {
-        co: 'AI sládek jako samostatná aplikace',
-        jak: 'AI sládka si můžeš dát na plochu telefonu jako vlastní aplikaci s ikonou zajíce s pivem a žlutou bublinou: otevře se rovnou na chat a hledání v knihách, bez zbytku aplikace pivovaru. Adresa je https://zajic-pivovar.pages.dev/sladek/ — odkaz s tlačítkem „Otevřít AI sládka“ najdeš v Nastavení („AI sládek — samostatná aplikace“) i nad chatem v Pivovarské bibli. Klepni na „Otevřít AI sládka“, přihlas se a v prohlížeči zvol „Přidat na plochu“ / „Nainstalovat aplikaci“. Přihlašuje se zvlášť (stejným e-mailem a heslem) a zůstane přihlášená, i když se v hlavní aplikaci odhlásíš. Má stejné knihy a data, stejné odpovědi s odkazy na stránky i přepínač „Režim odpovědí“; klepnutí na odkaz ve zdroji otevře stránku knihy a šipka Zpět tě vrátí do chatu. Správa knihovny a nahrávání knih zůstávají v hlavní aplikaci (domeček v záhlaví tam vede). Přístup má jen ten, komu admin povolil Pivovarskou bibli.',
-      },
-      {
-        co: 'Výpočtová laboratoř',
-        jak: 'Pivovarská bible → Výpočtová laboratoř: stupňovitost a hustota, alkohol, ředění, výtěžek, IBU, barva, CO₂, chlazení mladiny, výměník, voda a pH, vyslazovací voda, odpar, kvasnice, potrubí a čerpadla, CIP, energie, daň a náklady várky. Každý výsledek ukáže vzorec, mezikroky a předpoklady; vstup mimo rozsah se odmítne. Stejně počítá i Claude přes konektor.',
-      },
-      {
-        co: 'Technologie pivovaru',
-        jak: 'Pivovarská bible → Technologie pivovaru (nejdřív migrace bible 20261111000000_bible_technologie v Systém → Databázové migrace → Databáze bible). Založ pivovar a zapiš zařízení — varnu, tanky, čerpadla, potrubí, výměníky, chlazení — s parametry; u každého čísla vyber, odkud je (štítek, dokumentace, změřeno, odhad). „Převzít tanky ze Sklepa“ zapíše Spilky a Tanky s objemem z kapacity. Přidat jde i provozní postupy a další pivovary. Claude tyhle údaje přes konektor bere jako parametry našeho provozu, odděleně od knih.',
-      },
-      {
-        co: 'Receptury a várky',
-        jak: 'Pivovarská bible → Receptury a várky (nejdřív migrace bible 20261111010000_bible_varky v Systém → Databázové migrace → Databáze bible). V záložce Receptury zapiš recepturu s cíli (objem, stupňovitost, alkohol, IBU, barva), surovinami a kroky. „Zapsat várku“ uloží, co je změřené: sypání, vodu, pH, objemy a extrakty sladiny a mladiny, chmelovar, kvašení, ležení a laboratoř — prázdné pole zůstane nezapsané. Zaškrtni 2 až 12 várek a „Porovnat vybrané“ ukáže hodnoty vedle sebe s cílem receptury a odchylkou, spočítá výtěžek, odpar a prokvašení a vyjmenuje, co chybí. Příčiny odchylek najde Claude přes konektor („porovnej posledních 5 várek…“) a přes něj jde várku i zapsat nebo doplnit hlasem („Zapiš várku Desítky z dneška…“).',
-      },
-      {
-        co: 'Analýza problémů',
-        jak: 'Pivovarská bible → Analýza problémů (migrace bible 20261111020000_bible_web_problemy). „Nový problém“: název, příznaky, pivo a dotčené várky. U problému je porovnání dotčených várek a zjištění s typem — doložený fakt (vždy se zdrojem), výpočet, zkušenost, doporučení, hypotéza, chybí. Hypotézu potvrdíš nebo vyvrátíš tlačítkem. Příčiny najde AI sládek tlačítkem „Najít příčiny s AI sládkem“ (nebo Claude přes konektor „analyzuj problém…“) a zjištění zapíše sám s typem. Dole je Trend várek: vyber hodnotu (výtěžek, extrakt…) a recepturu a graf ukáže várky v čase s cílem receptury.',
-      },
-      {
-        co: 'Rešerše z internetu',
-        jak: 'Pivovarská bible → Správa znalostí → Rešerše z internetu. Zdroje z webu jsou vždy odděleně od knih, s adresou, datem publikace a zjištění a důvěrou 1–5. Ukládá je Claude přes konektor („najdi na webu… a ulož zdroj“) vždy jako neověřené; z odpovědi AI sládka je uložíš sám tlačítkem „Uložit do bible“. Správce je tady ověří nebo zamítne. Ručně jde zdroj přidat tlačítkem „Přidat zdroj“ — shrnutí piš vlastními slovy.',
-      },
-      {
-        co: 'Správa znalostí',
-        jak: 'Dlaždice Správa znalostí ukazuje tematické oblasti A–T s počtem dokumentů, kdo má přístup a kolik místa zabírá databáze a úložiště. Je tu i připojení knihovny k aplikaci Claude a rešerše z internetu.',
-      },
-    ],
-  },
-  {
-    klic: 'sanitace',
-    nazev: 'Sanitace a hygiena',
-    ikona: Shield,
-    kCemu: 'Doklady o čištění — tohle chce kontrola vidět.',
-    body: [
-      {
-        co: 'Sanitační deníky',
-        jak: 'Zvlášť pro tanky a zařízení, lahvovou linku, KEGy a výčepy. Zápis z checklistu při stáčení se do deníku propíše sám.',
-      },
-      { co: 'Sanitační postupy & Řád', jak: 'Psané postupy (HACCP) — co, čím a jak často.' },
-      { co: 'Check-listy & Návody', jak: 'Postupy k obsluze strojů, odškrtávají se při práci.' },
-    ],
-  },
-  {
     klic: 'auta',
-    nazev: 'Auta a kniha jízd',
+    nazev: 'Auta',
     ikona: Car,
-    kCemu: 'Vozový park, jízdy a hlídání termínů.',
+    kCemu: 'Vozový park a hlídání termínů.',
     body: [
       { co: 'Vozový park', jak: 'Auta, STK a známky. Po termínu se to ozve na ploše.' },
-      {
-        co: 'Kniha jízd',
-        jak: 'Evidenční list jízd a tankování za měsíc, po autech. Jízdy z objednávek se zapíšou jedním klepnutím (objednávky, které jedou druhým autem — Kačenou — k druhému autu), jízdy mimo objednávky a tankování přidáš ručně. Každá jízda navazuje tachometrem na předchozí jízdu téhož auta. Průměrná spotřeba l/100 km se počítá z tankování. Excel a tisk jsou pod tlačítkem ⋯.',
-        klepni: [
-          { ikona: Zap, co: 'Klepni na „Generovat z objednávek“', kde: 'Kniha jízd, nahoře. Z dnů závozu ve vybraném měsíci sestaví jízdy; před uložením je uvidíš a zkontroluješ.' },
-          { ikona: Plus, co: 'Jízda mimo objednávky: klepni na „Jízda“ s plusem', kde: 'Vedle výběru měsíce. Napiš kam jedeš, účel a ujeté km — odhad stačí, rozdíl se doladí při uzavření měsíce. Návrat do Kynšperku se doplní sám.' },
-          { ikona: Fuel, co: 'Tankování: klepni na ikonu čerpací stanice', kde: 'Vedle tlačítka „Jízda“. Zapíše natankované litry; podle nich se počítá spotřeba.' },
-        ],
-      },
-      {
-        co: 'Oprava a smazání jízdy',
-        jak: 'U každé jízdy je tužka (upravit) a koš (smazat). Změna nebo smazání posune tachometr jen pozdějších jízd téhož auta ve stejném měsíci, aby na sebe pořád navazovaly — appka před uložením napíše, kolika jízd se to týká. Jízdy v uzavřeném měsíci jsou zamčené (zámek) a nejdou měnit.',
-        klepni: [
-          { ikona: Pencil, co: 'Klepni na tužku u jízdy', kde: 'V seznamu jízd. Jde změnit datum, auto, řidiče, trasu, účel i ujeté km — i u jízdy, která vznikla z objednávek.' },
-        ],
-      },
-      {
-        co: 'Uzávěrka měsíce',
-        jak: 'Jednou měsíčně srovnej knihu s tachometrem na palubní desce: zadáš stav na konci měsíce a rozdíl proti trasám se rozpočítá mezi jízdy — rovnoměrně, nebo úměrně délce jízdy. Tankování se nemění. Před uzavřením je v náhledu vidět, kolik kterou jízdu přibude (nebo ubude). Uzavřený měsíc se zamkne. Znovu otevřít ho může jen správce, tlačítkem „Otevřít měsíc“ na stejné kartě.',
-        klepni: [
-          { ikona: Lock, co: 'Klepni na „Uzavřít měsíc“', kde: 'Kniha jízd → karta „Uzávěrka měsíce“, u auta. Zadej tachometr na konci měsíce, zkontroluj náhled a potvrď.' },
-        ],
-      },
+      { co: 'Historie tras', jak: 'Druhá záložka na stejné obrazovce: zavezené objednávky po dnech. Dá se v nich hledat, vytisknout trasovka a opravit objednávku, která už je zavezená.' },
     ],
   },
   {
     klic: 'planovani',
-    nazev: 'Kalendář, upozornění, poznámky',
+    nazev: 'Upozornění, poznámky, hlášení',
     ikona: AlarmClock,
     kCemu: 'Co se kdy má stát a na co se nesmí zapomenout.',
     body: [
-      { co: 'Kalendář', jak: 'Stáčení, závozy a akce v jednom měsíci. Klepnutím na den se rozbalí, co ten den je.' },
       { co: 'Upozornění a připomínky', jak: 'Vlastní připomínky k datu. Na ploše svítí, co je po termínu.' },
       { co: 'Poznámky', jak: 'Lísteček na ploše — pro vzkazy mezi směnami.' },
-      { co: 'Zpětná vazba', jak: 'Co by se mělo vylepšit nebo opravit. Vidí to všichni kolegové.' },
       {
         co: 'Hlášení',
         jak: 'Najdeš ho v Nastavení (tlačítko „Otevřít Hlášení“). Vyhlásí zprávu, která všem naskočí přes celou obrazovku a musí ji odklepnout — odstávka varny, změna závozu. Napiš nadpis, text a druh (technické / důležité / informace) a vyhlas. Platí jedno hlášení najednou; zrušíš ho tamtéž.',
@@ -740,12 +566,11 @@ const ODDILY: Oddil[] = [
   },
   {
     klic: 'akce',
-    nazev: 'Akce a exkurze',
+    nazev: 'Akce a výčepy',
     ikona: Sparkles,
-    kCemu: 'Festivaly, akce a návštěvy pivovaru.',
+    kCemu: 'Festivaly, akce a půjčená technika.',
     body: [
       { co: 'Akce', jak: 'Co se odvezlo a co se vrátilo — do skladu se počítá rozdíl, ne celé odvezené množství.' },
-      { co: 'Exkurze', jak: 'Termíny návštěv, počty lidí a kdo je provází. Zapíše se sem i to, co se při exkurzi vytočilo — aby to nechybělo ve skladu.' },
       { co: 'Výčepy (zápůjčky)', jak: 'Komu je půjčená technika a odkdy. Když se výčep zmíní v objednávce, appka ho nabídne rezervovat.' },
     ],
   },
@@ -756,7 +581,7 @@ const ODDILY: Oddil[] = [
     kCemu: 'Seznamy, ze kterých čerpá zbytek aplikace.',
     body: [
       { co: 'Odběratelé', jak: 'Jména, telefony a adresy. Odsud se berou do objednávek.' },
-      { co: 'Víc míst závozu', jak: 'Když se k jednomu odběrateli vozí na víc míst (třeba Radek: Praha a Hradec), v Odběratelích → Upravit přidej „Další místo závozu“ s adresou a GPS (vložit jde i odkaz z mapy.cz nebo Google Map). U objednávky pak v Rozvozu nebo v detailu vybereš „Kam“ — podle toho naviguje Rozvoz a počítá Kniha jízd.' },
+      { co: 'Víc míst závozu', jak: 'Když se k jednomu odběrateli vozí na víc míst (třeba Radek: Praha a Hradec), v Odběratelích → Upravit přidej „Další místo závozu“ s adresou a GPS (vložit jde i odkaz z mapy.cz nebo Google Map). U objednávky pak v Rozvozu nebo v detailu vybereš „Kam“ — podle toho naviguje Rozvoz.' },
       { co: 'Piva', jak: 'Název, stupňovitost a BARVA — ta barva se pak používá na štítcích v celé aplikaci.' },
       { co: 'Obaly', jak: 'Sudy, lahve, PET, podtácky. U sudu je objem, podle kterého se počítají litry.' },
       { co: 'Ceník', jak: 'Ceny za litr piva a za obal. Odsud se počítají částky v objednávkách a v exportu; když se cena změní, změň ji tady a projeví se všude.' },
@@ -899,7 +724,7 @@ export function NavodPouziti() {
       ))}
 
       <p className="text-udaj font-bold text-neutral-400 pt-1">
-        Něco tu chybí nebo nesedí? Napiš to do <strong>Zpětné vazby</strong> — vidí to všichni.
+        Něco tu chybí nebo nesedí? Napiš to <strong>správci aplikace</strong>.
       </p>
     </div>
   );

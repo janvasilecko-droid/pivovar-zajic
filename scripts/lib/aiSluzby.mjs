@@ -68,6 +68,7 @@ export const KDE_JSOU_KLICE = 'https://supabase.com/dashboard/project/sasqexjadv
 
 const CTENI_OBJEDNAVEK = 'supabase/functions/parse-order-text/index.ts';
 const GEMINI_CTENI = 'supabase/functions/_shared/gemini-cteni.ts';
+// Od 15. 12. 2026 funkci nikdo nevolá (Obchod je v úschově, archiv/obchod/); zůstává nasazená, proto je v seznamu.
 const UZAVERKA = 'supabase/functions/parse-uzaverka-image/index.ts';
 const BIBLE_WORKER = 'scripts/bible/zpracuj.py';
 

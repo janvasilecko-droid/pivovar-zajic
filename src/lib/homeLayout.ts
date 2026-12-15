@@ -280,9 +280,9 @@ export const STRANKY_PLOCHY: Array<{ nazev: string; ids: Page[] }> = [
   {
     nazev: 'Plocha',
     ids: [
-      ...DLAZDICE_DENNI_PRACE, 'orders_zavoz', 'cellar', 'notes', 'prodejna', 'bottling_needs', 'timer', 'history', 'obchod',
+      ...DLAZDICE_DENNI_PRACE, 'orders_zavoz', 'cellar', 'notes', 'prodejna', 'bottling_needs', 'timer', 'history',
       'orders', 'male_sudy', 'rozbor', 'kegging', 'bottling', 'dashboard', 'orders_entry', 'akce',
-      'sklo_promo', 'vehicles', 'haccp', 'calendar', 'concentration', 'bible', 'export_excel', 'depozitar',
+      'vehicles', 'concentration', 'export_excel', 'depozitar',
       'navod', 'audit', 'users', 'app_settings', 'zaloha', 'signout',
     ],
   },
@@ -297,7 +297,7 @@ export const STRANKY_PLOCHY: Array<{ nazev: string; ids: Page[] }> = [
  *
  * Poprvé jsem je tam nasypal a bylo to hned vidět: vedle „Lahve (Stáčení)"
  * stály „Lahve — zápis" a „Lahve — přehled", tedy tři dlaždice na jednu věc.
- * Totéž Sanitace (5 dlaždic), Odběratelé (5) a Kalendář (4). Dostat se k nim
+ * Totéž Sanitace (5 dlaždic, dnes v úschově), Odběratelé (5) a Kalendář (4, dnes v úschově). Dostat se k nim
  * jde z jejich nadřazené obrazovky; kdo je chce mít na ploše, přidá si je
  * ručně přes „Přidat dlaždici" — pak tam zůstanou a přeskládání je nesundá.
  *
@@ -316,11 +316,11 @@ export const DLAZDICE_MIMO_TABULKU_ZAMERNE: Page[] = ['notes', 'navod', 'orders_
 
 /**
  * Nové dlaždice, které se uložené ploše přidají rovnou na ÚVODNÍ stránku,
- * ne na „Další". Pivovarská bible: majitel ji na „Další" nenašel a chtěl ji
- * mezi aplikacemi (31. 10. 2026: „přidej dlaždici do aplikací"). Kdo ji pak
- * přesune nebo schová, tomu zůstane, kde ji nechal (plocha se uloží).
+ * ne na „Další". Dřív tu byla Pivovarská bible: majitel ji na „Další" nenašel a chtěl ji
+ * mezi aplikacemi (31. 10. 2026: „přidej dlaždici do aplikací"). Bible je od 15. 12. 2026
+ * v úschově (archiv/), seznam je teď prázdný; mechanismus zůstal pro příští novou dlaždici.
  */
-export const NOVE_NA_UVODNI: readonly Page[] = ['bible'];
+export const NOVE_NA_UVODNI: readonly Page[] = [];
 
 /**
  * Které dlaždice smí rozdělení rozmístit: hlavní moduly, na které má
@@ -478,17 +478,15 @@ export const CATEGORY_SHADES: Record<Category, TileColor[]> = {
 };
 export const PAGE_CATEGORY: Partial<Record<Page, Category>> = {
   // Výroba
-  kegging: 'Výroba', bottling: 'Výroba', orders: 'Výroba', male_sudy: 'Výroba', rozbor: 'Výroba', fasovani: 'Výroba', prodejna: 'Výroba', obchod: 'Výroba',
+  kegging: 'Výroba', bottling: 'Výroba', orders: 'Výroba', male_sudy: 'Výroba', rozbor: 'Výroba', fasovani: 'Výroba', prodejna: 'Výroba',
   writeoffs: 'Výroba', akce: 'Výroba', vycepy: 'Výroba', orders_zavoz: 'Výroba', nakladka: 'Výroba', zavoz: 'Výroba',
-  exkurze: 'Výroba', orders_entry: 'Výroba', orders_detail: 'Výroba', orders_celkem: 'Výroba',
+  orders_entry: 'Výroba', orders_detail: 'Výroba', orders_celkem: 'Výroba',
   // Pivovar
-  dashboard: 'Pivovar', sklo_promo: 'Pivovar', cellar: 'Pivovar', bottling_needs: 'Pivovar', inventory: 'Pivovar', history: 'Pivovar', stock: 'Pivovar', stock_pohyby: 'Pivovar',
+  dashboard: 'Pivovar', cellar: 'Pivovar', bottling_needs: 'Pivovar', inventory: 'Pivovar', history: 'Pivovar', stock: 'Pivovar', stock_pohyby: 'Pivovar',
   export_excel: 'Pivovar', import_excel: 'Pivovar',
   // Nástroje
-  concentration: 'Nástroje', calendar: 'Nástroje', haccp: 'Nástroje', vehicles: 'Nástroje', kniha_jizd: 'Nástroje',
-  sanitace_lahve: 'Nástroje', sanitace_kegy: 'Nástroje', sanitace_vycepy: 'Nástroje',
-  checklists: 'Nástroje', sanitation_log: 'Nástroje', notes: 'Nástroje', feedback: 'Nástroje',
-  stopwatch: 'Nástroje', timer: 'Nástroje', keg_timer: 'Nástroje', bible: 'Nástroje',
+  concentration: 'Nástroje', vehicles: 'Nástroje', notes: 'Nástroje',
+  stopwatch: 'Nástroje', timer: 'Nástroje', keg_timer: 'Nástroje',
   // Číselníky
   depozitar: 'Číselníky', places: 'Číselníky', beers: 'Číselníky', packages: 'Číselníky', pricelist: 'Číselníky',
   // Nastavení
@@ -837,11 +835,16 @@ export function stepTileCell(layout: HomeLayout, id: TileId, direction: 'left' |
  * uživatel ztratil právo nebo které zmizely, se ze stránek vypustí. `extraIds`
  * jsou dlaždice, které jsou taky platné/dostupné, ale NEpřidávají se
  * automaticky — musí je uživatel ručně přidat (viz `addTile`), typicky
- * záložky uvnitř jiných obrazovek (Kniha jízd, Ceník…). Čte i starý formát
+ * záložky uvnitř jiných obrazovek (Ceník…). Čte i starý formát
  * (plochý `order`) pro zpětnou kompatibilitu s dřívějším jednostránkovým
  * layoutem.
  */
-export function getHomeLayout(raw: unknown, visibleIds: Page[], extraIds: Page[] = [], cols: number = GRID_COLS_DESKTOP): HomeLayout {
+export function getHomeLayout(
+  raw: unknown, visibleIds: Page[], extraIds: Page[] = [], cols: number = GRID_COLS_DESKTOP,
+  // Dlaždice, které jdou rovnou na úvodní stránku. Jindy se nemění (výchozí je NOVE_NA_UVODNI) — parametr je
+  // tu, aby šlo mechanismus zkoušet i ve chvíli, kdy je seznam prázdný.
+  novaNaUvodni: readonly Page[] = NOVE_NA_UVODNI,
+): HomeLayout {
   // Kdo si plochu nepřizpůsobil (nový uživatel, prázdná plocha), dostane výchozí
   // plochu správce (lib/vychoziPlocha.ts) — dlaždice se dál filtrují podle práv.
   const zVychozi = !maVlastniPlochu(raw);
@@ -878,8 +881,8 @@ export function getHomeLayout(raw: unknown, visibleIds: Page[], extraIds: Page[]
     // zbytek), ne jako jedna hromada, ve které se hledá očima.
     //
     // Rozšiřující dlaždice (EXTRA_NAV) se sem SCHVÁLNĚ NEBEROU — zůstávají
-    // opt-in, jak byly. Jsou to většinou podzáložky (Lahve — zápis, Sanitace
-    // výčepů, Rozvoz objednávek), ke kterým se dá dostat z hlavních dlaždic;
+    // opt-in, jak byly. Jsou to většinou podzáložky (Lahve — zápis,
+    // Výčepy, Rozvoz objednávek), ke kterým se dá dostat z hlavních dlaždic;
     // nový člověk v pivovaru by jinak dostal 44 dlaždic hned první den.
     // Kdo chce rozmístit doopravdy všechno, má na to tlačítko v úpravě
     // rozložení (viz rozdelVseDoStranek).
@@ -889,11 +892,11 @@ export function getHomeLayout(raw: unknown, visibleIds: Page[], extraIds: Page[]
     // denní práci a nesmí se sama rozrůstat (28. 9. 2026).
     // Na jediné stránce (od verze 18) jde nová dlaždice na ni — ne na
     // prázdnou poslední stránku, kterou by nikdo nenašel.
-    // Výjimka NOVE_NA_UVODNI: ty jdou rovnou na úvodní stránku (majitel).
+    // Výjimka NOVE_NA_UVODNI (novaNaUvodni): ty jdou rovnou na úvodní stránku (majitel).
     const jedina = pages.slice(1).every((p) => p.length === 0);
     const kam = jedina ? 0 : Math.min(1, pages.length - 1);
-    const naUvodni = newIds.filter((id) => NOVE_NA_UVODNI.includes(id));
-    const ostatni = newIds.filter((id) => !NOVE_NA_UVODNI.includes(id));
+    const naUvodni = newIds.filter((id) => novaNaUvodni.includes(id));
+    const ostatni = newIds.filter((id) => !novaNaUvodni.includes(id));
     if (naUvodni.length) pages[0] = [...pages[0], ...naUvodni];
     if (ostatni.length) pages[kam] = [...pages[kam], ...ostatni];
   }
@@ -906,7 +909,7 @@ export function getHomeLayout(raw: unknown, visibleIds: Page[], extraIds: Page[]
   // nic nepřekryje (místo jí najde ensurePositions).
   const uzNaUvodni: unknown[] = Array.isArray(saved.naUvodni) ? saved.naUvodni : [];
   const presunuteNaUvodni = new Set<TileId>();
-  for (const id of NOVE_NA_UVODNI) {
+  for (const id of novaNaUvodni) {
     if (uzNaUvodni.includes(id)) continue;
     const k = pages.findIndex((p, i) => i > 0 && p.includes(id));
     if (k < 1) continue;
@@ -991,7 +994,7 @@ export function getHomeLayout(raw: unknown, visibleIds: Page[], extraIds: Page[]
     // Uložená id zůstávají, i neznámá (z novější verze appky).
     naUvodni: [...new Set<string>([
       ...uzNaUvodni.filter((x): x is string => typeof x === 'string'),
-      ...NOVE_NA_UVODNI.filter((id) => seen.has(id) || pages.some((p) => p.includes(id))),
+      ...novaNaUvodni.filter((id) => seen.has(id) || pages.some((p) => p.includes(id))),
     ])] as Page[],
   };
 

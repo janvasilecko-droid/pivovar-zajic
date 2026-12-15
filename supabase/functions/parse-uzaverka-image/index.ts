@@ -2,6 +2,7 @@
 // ---------------------------------------------------------------------------
 // Zadání 10. 10. 2026: dlaždice Obchod — uzávěrky z pokladny se čtou z fotky
 // a odečítají z vlastního skladu obchodu (src/lib/obchodUzaverka.ts).
+// Od 15. 12. 2026 ji nikdo nevolá: Obchod je v úschově (archiv/obchod/), funkce zůstává nasazená.
 //
 // Na rozdíl od parse-order-image se tu dá výsledek ZKONTROLOVAT: účtenka má
 // u každé položky „množství x cena = částka" a dole Celkem (shared/uzaverka.ts

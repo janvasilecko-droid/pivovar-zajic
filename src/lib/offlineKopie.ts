@@ -43,8 +43,7 @@ export const TABULKY_KOPIE: readonly string[] = [
   'cellar_tanks', 'cellar_transfers', 'cellar_tank_cycles', 'sanitation_logs', 'tank_opravy_objemu',
   // provoz kolem
   'sdilene_poznamky', 'reminders', 'checklisty_hotovo', 'whatsapp_senders',
-  // prodejna (obchod)
-  'obchod_zbozi', 'obchod_prijem', 'obchod_odpis', 'obchod_inventura', 'obchod_uzaverky', 'obchod_zavreno',
+  // Tabulky obchodu (obchod_*) tu byly do 15. 12. 2026: modul Obchod je v úschově (archiv/obchod/), data v databázi zůstala.
 ];
 const V_KOPII = new Set(TABULKY_KOPIE);
 

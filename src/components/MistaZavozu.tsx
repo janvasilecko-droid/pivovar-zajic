@@ -118,7 +118,7 @@ export function MistaZavozuEditor({ radky, onZmena }: { radky: MistoRadek[]; onZ
         <h3 className="text-sm font-black text-neutral-900 flex items-center gap-1.5"><MapPin size={16} className="text-amber-700" /> Další místa závozu</h3>
         <p className="text-xs text-neutral-600">
           Když se k odběrateli vozí na víc míst (třeba Praha a Hradec), přidej další místo s adresou a GPS.
-          U objednávky se pak vybere, kam se veze — podle toho naviguje Rozvoz a počítá Kniha jízd. Bez výběru se jede na hlavní adresu.
+          U objednávky se pak vybere, kam se veze — podle toho naviguje Rozvoz. Bez výběru se jede na hlavní adresu.
         </p>
       </div>
       {radky.map((r, i) => (
@@ -140,7 +140,7 @@ export function MistaZavozuEditor({ radky, onZmena }: { radky: MistoRadek[]; onZ
 /**
  * Přepínač „Kam" u objednávky — jen u odběratele s víc místy. Hlavní adresa
  * je první možnost. Dokud nikdo nevybral, není aktivní nic a vedle stojí
- * „nevybráno" (jede se na hlavní adresu, Kniha jízd na to upozorní).
+ * „nevybráno" (jede se na hlavní adresu).
  * onVyber dostane hodnotu pro orders.misto_zavozu (id místa nebo HLAVNI_MISTO).
  */
 export function VolbaMistaZavozu({ odberatel, mistoId, onVyber, ukladam = false }: {

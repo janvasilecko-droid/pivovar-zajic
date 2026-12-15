@@ -1,5 +1,5 @@
-// Sjednocený vzhled záložkové navigace napříč appkou (Objednávky, Kalendář,
-// Odběratelé, Akce, Sanitační deníky, Auta, Stopky/Časovač…) — bílé/světlé
+// Sjednocený vzhled záložkové navigace napříč appkou (Objednávky,
+// Odběratelé, Auta, Stopky/Časovač…) — bílé/světlé
 // pozadí, žádné vyplněné barevné bloky, jen ikona a popisek aktivní záložky
 // obarvené (stejný jazyk jako spodní mobilní lišta na Domů, viz Layout.tsx
 // dockAccentColor). Dřív měla každá "Tabbed" obrazovka vlastní kopii téhle
@@ -35,7 +35,7 @@ export function TabBar({
   items: TabBarItem[];
   activeId: string;
   onSelect: (id: string) => void;
-  /** px odsazení od vrchu při "sticky" — pro záložky vnořené pod jinou lištu (viz Feedback.tsx pod PlanningTabbed). */
+  /** px odsazení od vrchu při "sticky" — pro záložky vnořené pod jinou lištu. */
   stickyOffset?: number;
 }) {
   const paskaRef = useRef<HTMLDivElement>(null);

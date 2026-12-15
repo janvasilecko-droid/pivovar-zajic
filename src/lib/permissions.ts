@@ -1,4 +1,4 @@
-import { BarChart3, Bell, BookOpen, Car, ClipboardList, Landmark, Package as PackageIcon, PartyPopper, PenLine, Settings, ShieldCheck, ShoppingCart, Tag, Truck, Warehouse, Wine, type LucideIcon } from 'lucide-react';
+import { BarChart3, Bell, BookOpen, ClipboardList, Package as PackageIcon, PartyPopper, PenLine, Settings, ShoppingCart, Tag, Truck, Warehouse, type LucideIcon } from 'lucide-react';
 import { IkonaSud, IkonaVycep } from '../components/ikony';
 import { uloz } from './uloziste';
 
@@ -7,21 +7,21 @@ export type ModuleKey =
   | 'entry'
   | 'orders'
   | 'zavoz'
-  | 'kniha_jizd'
   | 'stock'
   | 'cellar'
   | 'kegging'
   | 'inventory'
-  | 'haccp'
   | 'catalogs'
-  | 'sklo_promo'
   | 'vycepy'
-  | 'exkurze'
   | 'reminders'
   | 'akce'
   | 'pricelist'
-  | 'app_settings'
-  | 'bible';
+  | 'app_settings';
+
+// Moduly Kniha jízd, Sanitační řád (HACCP), Sklo/etikety/podtáčky, Exkurze a Pivovarská bible zmizely
+// z aplikace 15. 12. 2026 (zdrojáky v archiv/, viz archiv/README.md). Práva uložená u uživatelů s těmito
+// klíči zůstávají v databázi beze změny (běžná úprava práv je přenáší dál, přepíše je jen použití předvolby
+// role nebo „vše povolit“), takže po návratu modulu se většinou nemusí nic znovu nastavovat.
 
 export type ModuleAccess = {
   view: boolean;
@@ -52,28 +52,20 @@ export const MODULE_DEFINITIONS: { id: ModuleKey; label: string; icon: LucideIco
   { id: 'entry', label: 'Zápis výroby (Stáčení & Prodejna)', icon: PenLine, desc: 'Moduly pro stáčení piv, převod na prodejnu, vydání řidičům a odpisy.' },
   { id: 'orders', label: 'Objednávky & Kalendář týdnů', icon: ShoppingCart, desc: 'Příjem objednávek hospod, zadávání počtů sudů a lahví.' },
   { id: 'zavoz', label: 'Rozvoz & Trasy', icon: Truck, desc: 'Plánování tras rozvozu piva k zákazníkům a historie tras podle dnů.' },
-  { id: 'kniha_jizd', label: 'Kniha jízd (Daňová evidence)', icon: Car, desc: 'Evidence služebních cest vozidel, stav tachometru a km pro daňové účetnictví.' },
   { id: 'stock', label: 'Skladové zásoby (Detail)', icon: PackageIcon, desc: 'Podrobný přehled počtu sudů a lahví na skladě podle šarží.' },
   { id: 'cellar', label: 'Sklep', icon: Warehouse, desc: 'Kvasné tanky CCT, ležácké tanky 1-8, sanitace a plánovač zrání.' },
   { id: 'kegging', label: 'Stáčení piva & Historie', icon: IkonaSud, desc: 'Evidence stočeného piva z tanků do KEG sudů a lahví.' },
   { id: 'inventory', label: 'Měsíční inventura skladu', icon: ClipboardList, desc: 'Fyzické počítání zásob na začátku a konci měsíce, manka a přebytky.' },
-  { id: 'haccp', label: 'Sanitační řád', icon: ShieldCheck, desc: 'Sanitační příručka pivovaru, normy SVHP, zásady BOZP a první pomoci.' },
   { id: 'catalogs', label: 'Číselníky (Piva, Obaly, Odběratelé)', icon: BookOpen, desc: 'Katalog piv, cen obalů, seznam odběratelů a evidence vozidel.' },
-  { id: 'sklo_promo', label: 'Sklad lahve, sklo, etikety...', icon: Wine, desc: 'Evidence pivního skla, podtácků, etiket a prázdných lahví s varováním.' },
   { id: 'vycepy', label: 'Výčepy & Rezervace zařazení', icon: IkonaVycep, desc: 'Evidence výčepních zařízení, kontrola čistoty, sanitací a kalendář rezervací.' },
-  { id: 'exkurze', label: 'Exkurze & Prohlídky pivovaru', icon: Landmark, desc: 'Rezervační kalendář exkurzí, počet návštěvníků, průvodci a měsíční archiv.' },
   // Klíč 'reminders' zůstává — je uložený v oprávněních uživatelů a přejmenovat
   // ho by znamenalo migrovat data. Obrazovka už ale samostatná není: upozornění
   // se zadávají u poznámky (19. 9. 2026), takže popis mluví o tom, co se tím
   // opravdu povoluje.
-  { id: 'reminders', label: 'Poznámky, kalendář a upozornění', icon: Bell, desc: 'Poznámky s upozorněním (na ploše nebo po přihlášení), kalendář a feedback.' },
+  { id: 'reminders', label: 'Poznámky a upozornění', icon: Bell, desc: 'Poznámky s upozorněním (na ploše nebo po přihlášení).' },
   { id: 'akce', label: 'Akce & Výjezdní prodej', icon: PartyPopper, desc: 'Plánování výjezdních akcí, rozvoz piva a naskladnění neprodaných kusů.' },
   { id: 'pricelist', label: 'Ceník pivovaru', icon: Tag, desc: 'Ceník piva pro odběratele, velkoobchodní i maloobchodní ceny.' },
   { id: 'app_settings', label: 'Aplikace & Nastavení', icon: Settings, desc: 'Instalace aplikace, přizpůsobení menu a nastavení vzhledu.' },
-  // Pivovarská bible (30. 10. 2026) — odborná knihovna a AI sládek. Soukromé
-  // knihy: bez výslovného povolení ji uživatel nevidí (viz VYCHOZI_ULOZENA níž
-  // a lib/bibleOpravneni.ts). Vidět = číst knihovnu, upravovat = nahrávat.
-  { id: 'bible', label: 'Pivovarská bible (odborná knihovna)', icon: BookOpen, desc: 'Odborná knihovna pivovarské literatury a AI sládek s citacemi. Upravovat = nahrávat knihy.' },
 ];
 
 export const DEFAULT_FULL_PERMISSIONS: UserPermissions = {
@@ -81,31 +73,23 @@ export const DEFAULT_FULL_PERMISSIONS: UserPermissions = {
   entry: { view: true, edit: true },
   orders: { view: true, edit: true },
   zavoz: { view: true, edit: true },
-  kniha_jizd: { view: true, edit: true },
   stock: { view: true, edit: true },
   cellar: { view: true, edit: true },
   kegging: { view: true, edit: true },
   inventory: { view: true, edit: true },
-  haccp: { view: true, edit: true },
   catalogs: { view: true, edit: true },
-  sklo_promo: { view: true, edit: true },
   vycepy: { view: true, edit: true },
-  exkurze: { view: true, edit: true },
   reminders: { view: true, edit: true },
   akce: { view: true, edit: true },
   pricelist: { view: true, edit: true },
   app_settings: { view: true, edit: true },
-  bible: { view: true, edit: true },
 };
 
 /**
- * Výchozí práva pro uživatele, u kterého modul v uložených právech CHYBÍ.
- * Ostatní moduly se berou jako povolené (zpětná kompatibilita), Pivovarská
- * bible ne — jsou v ní soukromé knihy chráněné autorským právem (zadání
- * 30. 10. 2026). Stejně to vyhodnocuje databáze (bible_pristup()), takže
- * dlaždici neuvidí nikdo, komu by data stejně nepřišla.
+ * Výchozí práva pro uživatele, u kterého modul v uložených právech CHYBÍ:
+ * zpětná kompatibilita — chybějící modul se bere jako povolený.
  */
-const VYCHOZI_ULOZENA: UserPermissions = { ...DEFAULT_FULL_PERMISSIONS, bible: { view: false, edit: false } };
+const VYCHOZI_ULOZENA: UserPermissions = DEFAULT_FULL_PERMISSIONS;
 
 // Rychlé předvolby rolí
 export const PRESET_ROLES: { name: string; permissions: UserPermissions }[] = [
@@ -128,21 +112,16 @@ export const PRESET_ROLES: { name: string; permissions: UserPermissions }[] = [
       entry: { view: true, edit: true },
       orders: { view: true, edit: false },
       zavoz: { view: false, edit: false },
-      kniha_jizd: { view: false, edit: false },
       stock: { view: true, edit: true },
       cellar: { view: true, edit: true },
       kegging: { view: true, edit: true },
       inventory: { view: true, edit: true },
-      haccp: { view: true, edit: true },
       catalogs: { view: true, edit: false },
-      sklo_promo: { view: true, edit: true }, // Renamed
       vycepy: { view: true, edit: true },
-      exkurze: { view: false, edit: false },
       reminders: { view: true, edit: true },
       akce: { view: false, edit: false },
       pricelist: { view: true, edit: false },
       app_settings: { view: false, edit: false },
-      bible: { view: false, edit: false },
     },
   },
   {
@@ -152,51 +131,41 @@ export const PRESET_ROLES: { name: string; permissions: UserPermissions }[] = [
       entry: { view: true, edit: false },
       orders: { view: true, edit: true },
       zavoz: { view: true, edit: true },
-      kniha_jizd: { view: true, edit: true },
       stock: { view: true, edit: false },
       cellar: { view: false, edit: false },
       kegging: { view: false, edit: false },
       inventory: { view: false, edit: false },
-      haccp: { view: true, edit: false },
       catalogs: { view: true, edit: true },
-      sklo_promo: { view: true, edit: false },
       vycepy: { view: true, edit: true },
-      exkurze: { view: true, edit: true },
       reminders: { view: true, edit: true },
       akce: { view: true, edit: true },
       pricelist: { view: true, edit: true },
       app_settings: { view: false, edit: false },
-      bible: { view: false, edit: false },
     },
   },
   {
     // Řidič vozí a zapisuje závoz — do sklepa, inventury ani do stáčení
     // nesahá. Dřív se mu muselo naklikat devatenáct modulů ručně a snadno
     // mu zůstalo víc, než měl mít.
-    name: 'Řidič (Závoz a kniha jízd)',
+    name: 'Řidič (Závoz)',
     permissions: {
       dashboard: { view: true, edit: false },
       entry: { view: false, edit: false },
       // Objednávky vidí (co veze), ale nezakládá je.
       orders: { view: true, edit: false },
       zavoz: { view: true, edit: true },
-      kniha_jizd: { view: true, edit: true },
       stock: { view: true, edit: false },
       cellar: { view: false, edit: false },
       kegging: { view: false, edit: false },
       inventory: { view: false, edit: false },
-      haccp: { view: false, edit: false },
       // Odběratelé a kontakty — musí vědět, kam veze a komu zavolat.
       catalogs: { view: true, edit: false },
-      sklo_promo: { view: false, edit: false },
       // Výčepy odváží a přiváží zpátky, takže je i zapisuje.
       vycepy: { view: true, edit: true },
-      exkurze: { view: false, edit: false },
       reminders: { view: true, edit: true },
       akce: { view: true, edit: false },
       pricelist: { view: false, edit: false },
       app_settings: { view: false, edit: false },
-      bible: { view: false, edit: false },
     },
   },
   {
@@ -206,21 +175,16 @@ export const PRESET_ROLES: { name: string; permissions: UserPermissions }[] = [
       entry: { view: false, edit: false },
       orders: { view: false, edit: false },
       zavoz: { view: false, edit: false },
-      kniha_jizd: { view: false, edit: false },
       stock: { view: false, edit: false },
       cellar: { view: false, edit: false },
       kegging: { view: false, edit: false },
       inventory: { view: false, edit: false },
-      haccp: { view: false, edit: false },
       catalogs: { view: false, edit: false },
-      sklo_promo: { view: false, edit: false },
       vycepy: { view: false, edit: false },
-      exkurze: { view: false, edit: false },
       reminders: { view: true, edit: true },
       akce: { view: false, edit: false },
       pricelist: { view: false, edit: false },
       app_settings: { view: false, edit: false },
-      bible: { view: false, edit: false },
     },
   },
 ];
@@ -233,7 +197,6 @@ export const PRESET_ROLES: { name: string; permissions: UserPermissions }[] = [
  *   • „concentration" jednou pod „cellar", jinde pod „entry"
  *   • „depozitar" v jedné kopii CHYBĚL úplně — a protože se chybějící klíč
  *     vyhodnocuje jako „povoleno všem", zobrazoval se i lidem bez práv
- *   • „sanitace" chyběla v jiné kopii
  * Uživatel tak viděl modul v jednom seznamu a v druhém ne.
  *
  * Pozn.: klíč, který tu chybí, se považuje za veřejný — proto sem patří
@@ -256,8 +219,6 @@ export const PAGE_TO_MODULE: Record<string, ModuleKey> = {
   orders_entry: 'entry',
   fasovani: 'entry',
   prodejna: 'entry',
-  // Obchod (10. 10. 2026) — stejné právo jako Prodejna: zapisuje se do skladu obchodu.
-  obchod: 'entry',
   writeoffs: 'entry',
   orders: 'orders',
   orders_detail: 'orders',
@@ -267,23 +228,15 @@ export const PAGE_TO_MODULE: Record<string, ModuleKey> = {
   orders_zavoz: 'zavoz',
   nakladka: 'zavoz',
   zavoz: 'zavoz',
-  kniha_jizd: 'kniha_jizd',
   stock: 'stock',
   stock_pohyby: 'stock',
   inventory: 'inventory',
   // Audity kontrolují hlavně sklad a inventuru — kdo nevidí Inventuru,
   // neuvidí ani Audit. Diagnostika a historie změn uvnitř jsou jen pro admina.
   audit: 'inventory',
-  checklists: 'haccp',
   concentration: 'cellar',
   cellar: 'cellar',
   history: 'cellar',
-  haccp: 'haccp',
-  sanitation_log: 'haccp',
-  sanitace: 'haccp',
-  sanitace_lahve: 'haccp',
-  sanitace_kegy: 'haccp',
-  sanitace_vycepy: 'haccp',
   places: 'catalogs',
   beers: 'catalogs',
   packages: 'catalogs',
@@ -291,16 +244,11 @@ export const PAGE_TO_MODULE: Record<string, ModuleKey> = {
   depozitar: 'catalogs',
   bottling_needs: 'catalogs',
   pricelist: 'pricelist',
-  sklo_promo: 'sklo_promo',
   vycepy: 'vycepy',
   app_settings: 'app_settings',
-  bible: 'bible',
-  exkurze: 'exkurze',
   akce: 'akce',
-  calendar: 'reminders',
   reminders: 'reminders',
   notes: 'reminders',
-  feedback: 'catalogs',
 };
 
 export function getUserPermissions(userId: string, rawPermissionsJson?: any): UserPermissions {

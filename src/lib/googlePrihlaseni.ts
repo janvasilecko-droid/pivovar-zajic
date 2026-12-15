@@ -21,7 +21,7 @@ export const GOOGLE_PRIHLASENI_ZAPNUTO = false;
 const ZAKAZANO = 'Přihlášení přes Google zatím není zapnuté. Zapni ho v Supabase (Authentication → Providers → Google).';
 
 function navratovaAdresa(): string {
-  // Druhá aplikace (Zajíc 2, AI sládek) se vrací do sebe, ne do hlavní aplikace.
+  // Druhá aplikace (Zajíc 2) se vrací do sebe, ne do hlavní aplikace.
   return typeof window !== 'undefined' ? `${window.location.origin}${cestaAplikace()}` : '/';
 }
 

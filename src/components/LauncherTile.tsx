@@ -48,7 +48,7 @@ export default function LauncherTile({
   onOpenEditor: () => void;
   /** Otevře rychlé akce (quick actions) pro daný modul. */
   onOpenQuickActions?: () => void;
-  /** Vlastní bohatý obsah pro mini-widget dlaždice (poznámky, checklisty, kalendář). */
+  /** Vlastní bohatý obsah pro mini-widget dlaždice (např. poznámky). */
   customContent?: React.ReactNode;
 }) {
   const color = override.color ?? defaultTileColor(id);

@@ -26,14 +26,6 @@ describe('bible-api: stav vektorů pro správce', () => {
   });
 });
 
-describe('Správa znalostí: stav hledání podle významu', () => {
-  it('vidí ho jen ten, kdo smí spravovat (stejně jako náklady na AI)', () => {
-    const sprava = cti('src/components/bible/BibleSprava.tsx');
-    expect(sprava).toContain('{smiSpravovat(role) && <NakladyPanel />}');
-    expect(sprava).toContain('{smiSpravovat(role) && <BibleVektoryStav />}');
-  });
-});
-
 describe('deploy.yml: klíč OpenAI pro funkce bible', () => {
   const deploy = cti('.github/workflows/deploy.yml');
   const cteni = krok(deploy, 'Klíč OpenAI pro hledání podle významu');
