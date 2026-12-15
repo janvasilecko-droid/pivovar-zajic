@@ -10,7 +10,7 @@
   (přepis ručně psaných poznámek z provozu 24. 9. 2026, kroky od vystírky po chlazení). Vyjmuto ze
   `src/screens/BreweryScreens.tsx` — ta teď obsahuje jen Kalkulačky. Ukazoval ji jen obal „Sanitace"
   (`../sanitacni-denik-haccp/`). Tady **není** původní cesta souboru: vrací se vložením zpět do `BreweryScreens.tsx`
-  (`git apply -R archiv/zapojeni.patch` to udělá sám).
+  (`git apply -R archiv/zapojeni.patch` to udělá sám; soubor `BreweryScreens.checklisty.tsx` pak smaž — je to jen opis).
 
 **Proč v úschově:** nepoužívané a rozdělané (majitel 15. 12. 2026).
 

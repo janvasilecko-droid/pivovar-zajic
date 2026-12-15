@@ -62,6 +62,10 @@ Soubory v archivu mají **původní cesty od kořene repozitáře** (`archiv/<sl
    cd ../..
    ```
 
+   Při vracení celého archivu je jedna výjimka: `archiv/checklisty-plocha/src/screens/BreweryScreens.checklisty.tsx` je jen
+   opis kódu vyjmutého z `BreweryScreens.tsx`, který krok 2 vrací na původní místo — po přesunu ten soubor zase smaž
+   (`git rm src/screens/BreweryScreens.checklisty.tsx`).
+
 2. **Zapojení zpět** (stránka, dlaždice, nabídka, práva, Návod, testy). Změny mimo `archiv/` jsou uložené
    v `archiv/zapojeni.patch`. Vrací **všechno najednou** (všech devět částí), proto se hodí, když se vrací celý archiv:
 
@@ -81,6 +85,10 @@ Soubory v archivu mají **původní cesty od kořene repozitáře** (`archiv/<sl
 
 3. **Ověřit:** `npx tsc --noEmit`, `npx vitest run`, `npm run build` a hlavně `npm run zkontroluj-velikost`
    (strop startu appky je 270 kB; po úklidu 15. 12. 2026 je start 237,3 kB, před ním 246,6 kB).
+
+   Postup (celý archiv zpět = přesun všech složek + patch) se 15. 12. 2026 zkoušel v čisté kopii commitu: strom mimo
+   `archiv/`, `CLAUDE.md`, `docs/` a konfiguraci přeskakující archiv byl pak shodný se stavem před úklidem
+   (`0a991f8c`) a `npx tsc --noEmit` prošel.
 
 4. **Jen u bible:** `vite.config.ts` měl blok, který při sestavení generoval `public/migrace-bible*.json`, a plugin
    `pdfjsWasm` (čtení PDF v prohlížeči). Obojí je v patchi. `public/_redirects` mělo přesměrování `/sladek` na
