@@ -11,13 +11,12 @@ import { requestOpenHomeNotes } from './lib/homeNotes';
 // znovu a v krajním případě stránku jednou obnoví (viz lib/lazyStranka.ts).
 import { lazyStranka, uklidPojistkuReloadu } from './lib/lazyStranka';
 const AppSettingsScreen = lazyStranka(() => import('./screens/AppSettingsScreen'));
-const ClaudePripojeni = lazyStranka(() => import('./components/bible/ClaudePripojeni'));
 const RozborScreen = lazyStranka(() => import('./screens/RozborScreen'));
 const HlaseniScreen = lazyStranka(() => import('./screens/HlaseniScreen'));
 const AppVersionsScreen = lazyStranka(() => import('./screens/AppVersionsScreen'));
 
 import Layout, { Page, NAV, EXTRA_NAV } from './components/Layout';
-import { jeClaudePripojeni, zjistiPodstrankuZUrl, zjistiStrankuZUrl } from './lib/vstupniStranka';
+import { zjistiPodstrankuZUrl, zjistiStrankuZUrl } from './lib/vstupniStranka';
 import { nactiMistoPoAktualizaci, zapamatujMisto } from './lib/mistoPoAktualizaci';
 // Přihlašovací obrazovku vidí jen nepřihlášený — přihlášeným se do startu nestahuje (úklid startu
 // 5. 12. 2026, docs/udrzba.md). Než se stáhne, drží místo stejná značka pivovaru jako při načítání.
@@ -33,7 +32,6 @@ const ZpetNaSpravce = lazy(() => import('./components/ZpetNaSpravce').then((m) =
 const KeggingScreen = lazyStranka(() => import('./screens/Kegging'));
 const BottlingScreen = lazyStranka(() => import('./screens/BottlingScreen'));
 const ProdejnaScreen = lazyStranka(() => import('./screens/ProdejnaScreen'));
-const ObchodScreen = lazyStranka(() => import('./screens/ObchodScreen'));
 const Statistika = lazyStranka(() => import('./screens/Statistika'));
 const ExcelTabbed = lazyStranka(() => import('./screens/ExcelTabbed'));
 const CellarScreen = lazyStranka(() => import('./screens/Cellar'));
@@ -42,13 +40,10 @@ const InventoryScreen = lazyStranka(() => import('./screens/InventoryScreen'));
 const VycepyScreen = lazyStranka(() => import('./screens/VycepyScreen'));
 const VehiclesTabbed = lazyStranka(() => import('./screens/VehiclesTabbed'));
 const DepozitarTabbed = lazyStranka(() => import('./screens/DepozitarTabbed'));
-const SanitaceTabbed = lazyStranka(() => import('./screens/SanitaceTabbed'));
-const PlanningTabbed = lazyStranka(() => import('./screens/PlanningTabbed'));
-const MarketingTabbed = lazyStranka(() => import('./screens/MarketingTabbed'));
+const AkceScreen = lazyStranka(() => import('./screens/Akce'));
 const OrdersTabbed = lazyStranka(() => import('./screens/OrdersTabbed'));
 const TimersScreen = lazyStranka(() => import('./screens/TimersScreen'));
 const AuditScreen = lazyStranka(() => import('./screens/AuditScreen'));
-const BibleScreen = lazyStranka(() => import('./screens/BibleScreen'));
 import { KegTimerNotificationManager } from './components/KegTimerNotificationManager';
 import { TimerDoneAlertModal } from './components/TimerDoneAlertModal';
 import { ReminderNotificationManager } from './components/ReminderNotificationManager';
@@ -57,7 +52,7 @@ import { CriticalMaterialAlertModal } from './components/CriticalMaterialAlertMo
 // Okno měsíčního úklidu se stahuje, až když je potřeba — ve startu je jen jeho brána.
 import { MesicniUklidBrana } from './components/MesicniUklidBrana';
 import { SetPasswordModal } from './components/SetPasswordModal';
-import { JE_DRUHA_APLIKACE, JE_SLADEK } from './lib/profilAplikace';
+import { JE_DRUHA_APLIKACE } from './lib/profilAplikace';
 import { ZnackaDruheAplikace } from './components/ZnackaDruheAplikace';
 import { NahledBanner } from './components/NahledBanner';
 import { jePrepnutyUcet } from './lib/uctyUlozene';
@@ -72,8 +67,14 @@ import { varovani, uspech } from './lib/toast';
 
 const DEFAULT_PAGE: Page = 'home';
 
+// Stránka z historie prohlížeče: odstraněná část appky (obchod, bible, exkurze, kniha jízd, sanitace… —
+// zdrojáky v archiv/) nesmí skončit na prázdné obrazovce, vede na Domů (lib/skryteModuly.ts).
+function platnaStranka(p: unknown): Page {
+  return typeof p === 'string' && p && !jeStrankaSkryta(p) ? (p as Page) : DEFAULT_PAGE;
+}
+
 function readPageFromHistory(): Page {
-  return (window.history.state && window.history.state.page) || DEFAULT_PAGE;
+  return platnaStranka(window.history.state && window.history.state.page);
 }
 
 // Vnitřní záložka uvnitř stránky (např. Kegging: Zápis/Přehled/Potřeba/Přefuk),
@@ -151,8 +152,6 @@ export default function App() {
       window.history.replaceState({ page: 'orders' }, '', '/');
       return;
     }
-    // Schválení připojení Claude potřebuje adresu i s parametry OAuth beze změny.
-    if (jeClaudePripojeni(window.location.pathname)) return;
     // Zkratka na ploše / klik na push upozornění otevřou nové okno s
     // `?page=…` v adrese. Jakmile se podle toho appka rozjela (viz
     // `useState` výš), adresu i history.state se srovná na stejný tvar,
@@ -201,10 +200,10 @@ export default function App() {
   // 📴 Kopie provozních dat pro práci BEZ SIGNÁLU (objednávky, závoz, stáčení, sklad…). Stahuje se sama na
   // pozadí, kdykoliv je signál (lib/offlineKopie.ts) — majitel 27. 11. 2026: „offline si to má držet aspoň
   // objednávky na daný týden, závozy, stáčení, sklad aktuální". Závisí jen na tom, KDO je přihlášený, ne na
-  // každé obnově tokenu. Samostatný AI sládek ji nepotřebuje.
+  // každé obnově tokenu.
   const idPrihlaseneho = session?.user?.id;
   useEffect(() => {
-    if (!idPrihlaseneho || JE_SLADEK) return;
+    if (!idPrihlaseneho) return;
     // Samostatný kus aplikace (lib/offlineUdrzba.ts) — do startu nepatří. Když se nenačte (bez signálu hned po
     // spuštění a kus v telefonu chybí), není co stahovat; zkusí se to při příštím spuštění.
     let zruseno = false;
@@ -221,7 +220,7 @@ export default function App() {
   // ať si nová stránka neponese cizí záložku z předchozí. Kliknutí na vnitřní
   // záložku volá setPage(stejná stránka, undefined, 'nazev-zalozky').
   function setPage(p: Page, targetSection?: string, subTab?: string) {
-    // Zatím skryté části (sanitace, check-listy, Sklo/Etikety/Podtáčky) — viz lib/skryteModuly.ts.
+    // Odstraněné části (obchod, bible, exkurze, kniha jízd, sanitace…) — viz lib/skryteModuly.ts.
     if (jeStrankaSkryta(p)) p = 'home';
     // ⚠️ POZNÁMKY JSOU JEDNY. Bývaly tři: samostatná stránka (tabulka `notes`),
     // dlaždice na Domů (lib/homeNotes.ts) a vzkazy směně (sdilene_poznamky).
@@ -249,7 +248,7 @@ export default function App() {
       window.history.replaceState({ page, subTab: pageSubTab }, '', '');
     }
     const onPopState = (e: PopStateEvent) => {
-      const p: Page = (e.state && e.state.page) || DEFAULT_PAGE;
+      const p: Page = platnaStranka(e.state && e.state.page);
       setPageState(p);
       setPageSubTabState((e.state && e.state.subTab) || '');
     };
@@ -288,13 +287,6 @@ export default function App() {
       </Suspense>
     );
   }
-  if (jeClaudePripojeni(window.location.pathname)) {
-    return (
-      <Suspense fallback={<div className="p-6 text-sm">Načítám…</div>}>
-        <ClaudePripojeni />
-      </Suspense>
-    );
-  }
 
   return (
     <Layout page={page} setPage={setPage}>
@@ -317,24 +309,8 @@ export default function App() {
           nechavalo stranku prazdnou a obsah pak poskocil. */}
       <Suspense fallback={<Kostra className="px-3" />}>
       {page === 'home' && <HomeScreen setPage={setPage} />}
-      {(page === 'dashboard' || page === 'sklo_promo') && (
-        <Dashboard setPage={setPage} initialTab={page === 'sklo_promo' ? 'sklo_promo' : 'sklad'} />
-      )}
+      {page === 'dashboard' && <Dashboard setPage={setPage} />}
       {page === 'concentration' && <ConcentrationScreen setPage={setPage} initialSubTab={pageSubTab} />}
-      {(page === 'checklists' || page === 'haccp' || page === 'sanitation_log' || page === 'sanitace_lahve' || page === 'sanitace_kegy' || page === 'sanitace_vycepy') && (
-        <SanitaceTabbed
-          initialTab={
-            page === 'haccp' ? 'haccp'
-            : page === 'checklists' ? 'checklists'
-            : page === 'sanitace_lahve' ? 'lahve'
-            : page === 'sanitace_kegy' ? 'kegy'
-            : page === 'sanitace_vycepy' ? 'vycepy'
-            : 'sanitation_log'
-          }
-          setPage={setPage}
-          pageSubTab={pageSubTab}
-        />
-      )}
       {(page === 'orders' || page === 'orders_entry' || page === 'orders_detail' || page === 'orders_celkem' || page === 'orders_vraceni' || page === 'male_sudy') && (
         <OrdersTabbed
           initialTab={
@@ -390,15 +366,7 @@ export default function App() {
             : {})}
         />
       )}
-      {page === 'obchod' && <ObchodScreen setPage={setPage} pageSubTab={pageSubTab} />}
-      {(page === 'akce' || page === 'exkurze') && (
-        <MarketingTabbed
-          initialTab={
-            page === 'exkurze' ? 'exkurze' : 'akce'
-          }
-          setPage={setPage}
-        />
-      )}
+      {page === 'akce' && <AkceScreen />}
       {page === 'inventory' && (
         <div>
           <SkladZalozky aktivni="inventory" setPage={setPage} />
@@ -406,13 +374,6 @@ export default function App() {
         </div>
       )}
       {page === 'audit' && <AuditScreen setPage={setPage} />}
-      {(page === 'calendar' || page === 'feedback') && (
-        <PlanningTabbed
-          initialTab={page === 'feedback' ? 'feedback' : 'calendar'}
-          setPage={setPage}
-          pageSubTab={pageSubTab}
-        />
-      )}
       {page === 'history' && <Statistika setPage={setPage} initialSubTab={pageSubTab} />}
       {(page === 'export_excel' || page === 'import_excel') && (
         <ExcelTabbed initialTab={page === 'import_excel' ? 'import_excel' : 'export_excel'} setPage={setPage} />
@@ -427,16 +388,14 @@ export default function App() {
       )}
       {page === 'bottling_needs' && <BottlingTasksSettings setPage={setPage} />}
       {page === 'cellar' && <CellarScreen setPage={setPage} initialSubTab={pageSubTab} />}
-      {(page === 'vehicles' || page === 'kniha_jizd' || page === 'historie_tras') && (
+      {(page === 'vehicles' || page === 'historie_tras') && (
         <VehiclesTabbed
-          initialTab={page === 'kniha_jizd' ? 'kniha_jizd' : page === 'historie_tras' ? 'historie_tras' : 'vehicles'}
+          initialTab={page === 'historie_tras' ? 'historie_tras' : 'vehicles'}
           setPage={setPage}
-          uvodniAkce={pageSubTab}
         />
       )}
       {page === 'users' && <Users setPage={setPage} initialSubTab={pageSubTab} />}
       {page === 'zaloha' && <ZalohaScreen />}
-      {page === 'bible' && <BibleScreen setPage={setPage} pageSubTab={pageSubTab} />}
       {(page === 'stopwatch' || page === 'timer' || page === 'keg_timer') && (
         <TimersScreen
           initialTab={page === 'timer' ? 'timer' : page === 'keg_timer' ? 'keg' : 'stopwatch'}

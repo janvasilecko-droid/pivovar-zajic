@@ -41,15 +41,13 @@ export const VYCHOZI_PLOCHA = {
       "users",
       "zaloha",
       "inventory",
-      "exkurze",
       "vycepy",
       "app_settings",
       "signout",
       "male_sudy",
       "rozbor",
       "concentration",
-      "depozitar",
-      "obchod"
+      "depozitar"
     ]
   ],
   "overrides": {
@@ -102,13 +100,6 @@ export const VYCHOZI_PLOCHA = {
       "y": 2,
       "color": "navy"
     },
-    "obchod": {
-      "h": 1,
-      "w": 1,
-      "x": 3,
-      "y": 6,
-      "color": "amber2"
-    },
     "orders": {
       "h": 1,
       "w": 1,
@@ -136,13 +127,6 @@ export const VYCHOZI_PLOCHA = {
       "x": 3,
       "y": 9,
       "color": "slate"
-    },
-    "exkurze": {
-      "h": 1,
-      "w": 1,
-      "x": 0,
-      "y": 11,
-      "color": "amber2"
     },
     "history": {
       "h": 1,

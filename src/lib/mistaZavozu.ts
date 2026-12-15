@@ -7,13 +7,14 @@
 // ostatní. Další místa jsou v places.mista_zavozu (pole {id, nazev, adresa,
 // lat, lng}) a objednávka si v orders.misto_zavozu pamatuje, kam jede: id
 // dalšího místa, nebo HLAVNI_MISTO. Prázdné = nikdo nevybral → jede se na
-// hlavní adresu, ale u odběratele s víc místy to Kniha jízd ukáže jako
-// nevybrané (počítala by jinak třeba Prahu místo Hradce). Podle zvoleného
-// místa naviguje Rozvoz a počítá Kniha jízd (km z GPS, +30 km za Prahu…).
+// hlavní adresu, ale u odběratele s víc místy to Rozvoz ukáže jako nevybrané
+// (jelo by se jinak třeba do Prahy místo do Hradce). Podle zvoleného místa
+// naviguje Rozvoz. (Kniha jízd, která podle něj počítala i km z GPS a +30 km
+// za Prahu, je od 15. 12. 2026 v úschově — archiv/kniha-jizd/.)
 //
 // Sloupce přidává migrace 20261231450000_odberatel_vic_mist_zavozu.sql. Než ji
 // někdo spustí, sloupce v datech chybí a všechno se chová jako dřív.
-import { velkeMestoZastavky } from './knihaJizdPravidla';
+import { velkeMestoZastavky } from './velkaMesta';
 
 export type MistoZavozu = {
   id: string;
@@ -116,9 +117,10 @@ export function mistoObjednavky(o: { misto_zavozu?: string | null } | null | und
 export const hodnotaVolby = (id: string | null): string => id ?? HLAVNI_MISTO;
 
 /**
- * Zastávka objednávky pro Knihu jízd: název s místem (když nejde o hlavní
- * adresu), GPS a adresa zvoleného místa. `bezVolby` = odběratel má víc míst,
- * ale u objednávky nikdo nevybral kam — počítá se s hlavní adresou.
+ * Zastávka objednávky: název s místem (když nejde o hlavní adresu), GPS a adresa
+ * zvoleného místa. `bezVolby` = odběratel má víc míst, ale u objednávky nikdo
+ * nevybral kam — počítá se s hlavní adresou. Dřív ji čerpala Kniha jízd (od
+ * 15. 12. 2026 v úschově, archiv/kniha-jizd/); živá appka ji zatím nepoužívá, jen test.
  */
 export function zastavkaObjednavky(
   o: { place_id?: string | null; place_name?: string | null; misto_zavozu?: string | null },

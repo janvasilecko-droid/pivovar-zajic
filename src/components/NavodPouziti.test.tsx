@@ -7,7 +7,6 @@
  * nějaká přibude, test spadne a připomene, že se má popsat.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { NavodPouziti, NAVOD_ODDILY } from './NavodPouziti';
 import { NAV, EXTRA_NAV } from './Layout';
@@ -28,7 +27,6 @@ describe('návod k použití', () => {
     navod: 'dlazdice info',
     dashboard: 'sklad',
     history: 'statistika',
-    haccp: 'sanitacni denik',
     orders_zavoz: 'rozvoz',
     depozitar: 'odberatel',
     app_settings: 'nastaveni',
@@ -36,26 +34,16 @@ describe('návod k použití', () => {
     signout: 'nastaveni',
     keg_timer: 'stoceni sudu',
     stopwatch: 'stopky',
-    sanitace_lahve: 'lahvovou linku',
-    sanitace_kegy: 'kegy',
-    sanitace_vycepy: 'vycep',
-    checklists: 'check-listy',
-    sanitation_log: 'sanitacni denik',
     reminders: 'pripominky',
-    feedback: 'zpetna vazba',
-    exkurze: 'exkurze',
-    kniha_jizd: 'kniha jizd',
     vycepy: 'vycepy',
     places: 'odberatele',
     beers: 'piva',
     packages: 'obaly',
     pricelist: 'cenik',
     users: 'uzivatele',
-    sklo_promo: 'etikety',
     export_excel: 'excelu',
     writeoffs: 'odpis',
     akce: 'akce',
-    calendar: 'kalendar',
     timer: 'casovac',
     vehicles: 'vozovy park',
     inventory: 'inventura',
@@ -130,7 +118,7 @@ describe('návod k použití', () => {
     it('řekne, kam hlásit chybu, a kde jsou data', () => {
       // To jsou dvě otázky, na které se u appky ptá každý nový člověk.
       const text = oAplikaci!.body.map((b) => `${b.co} ${b.jak}`).join(' ');
-      expect(text).toContain('Zpětné vazby');
+      expect(text).toContain('správci');
       expect(text.toLowerCase()).toContain('databáz');
       expect(text.toLowerCase()).toContain('zálo');
     });
@@ -181,72 +169,31 @@ describe('návod k použití', () => {
     });
   });
 
-  describe('oddíl „Auta a kniha jízd"', () => {
+  describe('oddíl „Auta“', () => {
     const auta = NAVOD_ODDILY.find((o) => o.klic === 'auta')!;
-    const text = bezDiakritiky(auta.body.map((b) => `${b.co} ${b.jak} ${(b.klepni ?? []).map((k) => `${k.co} ${k.kde}`).join(' ')}`).join(' '));
 
-    it('popisuje jízdu mimo objednávky, tankování, opravu jízdy a uzávěrku měsíce (29. 10. 2026)', () => {
-      for (const slovo of ['mimo objednavky', 'tankovani', 'tuzku', 'posune tachometr', 'uzavrit mesic', 'otevrit mesic', 'spravce', 'kacen', 'zamek']) {
-        expect(text, slovo).toContain(slovo);
+    it('popisuje vozový park a historii tras — záložky, které na obrazovce opravdu jsou', () => {
+      const nazvy = auta.body.map((b) => b.co);
+      expect(nazvy).toContain('Vozový park');
+      expect(nazvy).toContain('Historie tras');
+    });
+  });
+
+  describe('věci v úschově (složka archiv/) už v návodu nejsou', () => {
+    // Obchod, Pivovarská bible s AI sládkem, Exkurze, Kniha jízd, sanitační deníky
+    // a další nepoužívané funkce šly 15. 12. 2026 z appky do archiv/. Návod, který by
+    // je dál popisoval, posílá lidi hledat dlaždice, které tam nejsou.
+    it('žádný oddíl o odstraněné části appky', () => {
+      const klice = NAVOD_ODDILY.map((o) => o.klic);
+      for (const klic of ['obchod', 'bible', 'sanitace', 'exkurze', 'kniha_jizd']) {
+        expect(klice, klic).not.toContain(klic);
       }
     });
 
-    it('tlačítka, která návod jmenuje, na obrazovce Knihy jízd opravdu jsou', () => {
-      // Návod, který posílá hledat „Uzavřít měsíc" tam, kde je „Zavřít", je horší než žádný.
-      const zdroj = readFileSync('src/screens/KnihaJizdScreen.tsx', 'utf8').replace(/\r\n/g, '\n');
-      for (const napis of ['Generovat z objednávek', 'Uzavřít měsíc', 'Otevřít měsíc', 'Zapsat tankování', 'Uzávěrka měsíce', 'Upravit', 'Smazat']) {
-        expect(zdroj, napis).toContain(napis);
+    it('v textu nejsou odkazy na odstraněné obrazovky', () => {
+      for (const vyraz of ['kniha jizd', 'knihy jizd', 'pivovarska bible', 'ai sladek', 'sanitacni denik', 'exkurz', 'zpetne vazby', 'zpetna vazba', 'check-list']) {
+        expect(CELY_TEXT, vyraz).not.toContain(vyraz);
       }
     });
-
-    it('nové funkce jsou po krocích s ikonou', () => {
-      const kroky = auta.body.flatMap((b) => b.klepni ?? []);
-      expect(kroky.length).toBeGreaterThanOrEqual(5);
-      for (const k of kroky) {
-        expect(k.co.length, k.co).toBeGreaterThan(5);
-        expect(k.kde.length, k.co).toBeGreaterThan(10);
-      }
-    });
-  });
-});
-
-describe('návod: AI sládek je chatbot na všechno kolem pivovaru (R36)', () => {
-  it('popisuje návody, varnu a plísně, knihy jako hlavní zdroj a obecnou praxi, když v knihách téma není', () => {
-    expect(CELY_TEXT).toContain(bezDiakritiky('chatbot na všechno, co se řeší v pivovaru (návody, varna, hygiena a plísně, vady, výpočty)'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('Ptej se na cokoli, co se řeší v pivovaru'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('odpoví z obecné odborné praxe — neodmítne a nevydává ji za knihu'));
-    expect(CELY_TEXT).not.toContain(bezDiakritiky('odpovídá jen z nahraných a zpracovaných knih'));
-  });
-});
-
-describe('návod: režim odpovědí „Jen z knih a dat“ (R37)', () => {
-  it('popisuje přepínač, přísný režim bez obecné znalosti a internetu a že se volba pamatuje', () => {
-    expect(CELY_TEXT).toContain(bezDiakritiky('Přepínač „Režim odpovědí“ pod otázkou: „Sládek“ (výchozí)'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('„Jen z knih a dat“ odpovídá přísně jen z knih, zkušeností, várek, profilu pivovaru, stavu sklepa a výpočtů — bez obecné znalosti a bez internetu'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('a když to v datech není, řekne to; volba se pamatuje na zařízení'));
-  });
-});
-
-describe('návod: hledání podle významu (R38)', () => {
-  it('říká, že AI sládek hledá i podle významu, po které migraci a kde je vidět stav', () => {
-    expect(CELY_TEXT).toContain(bezDiakritiky('V knihách hledá podle slov i podle významu — najde pasáž, i když v ní nejsou slova z otázky'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('česká otázka tak najde německý nebo anglický text'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('migrace bible 20261124000000_bible_vektory'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('Správa znalostí → AI a náklady → „Hledání podle významu“'));
-  });
-
-  it('u ručního hledání v knihách říká, že jde jen podle slov', () => {
-    expect(CELY_TEXT).toContain(bezDiakritiky('Tohle ruční hledání jde jen podle slov; podle významu hledá AI sládek a konektor Claude.'));
-  });
-});
-
-describe('návod: AI sládek jako samostatná aplikace (R39)', () => {
-  it('říká adresu, kde najít odkaz, jak ji dát na plochu, že se přihlašuje zvlášť a kdo ji smí', () => {
-    expect(CELY_TEXT).toContain(bezDiakritiky('AI sládek jako samostatná aplikace'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('https://zajic-pivovar.pages.dev/sladek/'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('Nastavení („AI sládek — samostatná aplikace“) i nad chatem v Pivovarské bibli'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('„Přidat na plochu“ / „Nainstalovat aplikaci“'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('Přihlašuje se zvlášť'));
-    expect(CELY_TEXT).toContain(bezDiakritiky('Přístup má jen ten, komu admin povolil Pivovarskou bibli.'));
   });
 });

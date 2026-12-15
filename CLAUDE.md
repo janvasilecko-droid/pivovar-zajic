@@ -41,7 +41,10 @@
   „Na data ze října nesahej, to je uzavřený". Objednávky, pohyby skladu ani jiné
   záznamy s datem v uzavřeném měsíci neopravuj, nepřepisuj a nedorovnávej — ani
   migrací, ani přímo v databázi, ani když v nich najdeš chybu. Chybu jen oznam
-  majiteli a nech to na něm. Který další měsíc je uzavřený, řekne majitel.
+  majiteli a nech to na něm. Který další měsíc je uzavřený, řekne majitel. Databáze si zavřené měsíce eviduje v tabulce
+  `closed_months` (k 15. 12. 2026: 2026-09, 2026-10, 2026-11) — to je nejspolehlivější seznam; září se tím počítá taky.
+  **Listopad 2026 je taky uzavřený** — majitel 15. 12. 2026: „na listopadový nekoukej, to už je uzavřený": neměň ho
+  a v dotazech do něj ani nekoukej (filtruj `entry_date` / `delivery_date` od 1. 12. 2026).
 - **Data neopravuj.** Majitel 19. 11. 2026: „Neopravuj žádný data". Chyby
   v objednávkách, skladu, pohybech ani jinde (zdvojené zápisy, rozdíl proti
   fyzickému stavu …) neopravuj, nepřepisuj, nemaž ani nedorovnávej — ani
@@ -50,11 +53,34 @@
   požádá.
 - Migrace se NEspouští samy (`AUTO_MIGRACE` není „ano"). Majitel je pouští
   v appce: Audit → Databázové migrace. Migrace projektu bible
-  (`bible/supabase/migrations`, nikdy do `supabase/migrations`) tamtéž v bloku
-  „Databáze bible".
+  (`bible/supabase/migrations`, nikdy do `supabase/migrations`) se z appky od 15. 12. 2026 pouštět nedají — blok
+  „Databáze bible" je v úschově (`archiv/pivovarska-bible/`); dokud se bible nevrátí, nové migrace nepřidávat.
 - Supabase má pg_safeupdate: každý UPDATE/DELETE v migraci musí mít WHERE.
 - Přístup Claude do databáze: proměnné prostředí `VITE_SUPABASE_URL`
   a `SUPABASE_SERVICE_ROLE_KEY` v nastavení prostředí (projeví se v nové relaci).
+
+## Úschova nepoužívaných částí (archiv/, 15. 12. 2026)
+- Majitel 15. 12. 2026: „z aplikace odstraň někam do úschovy přebytečné věci: obchod, pivovarská bible, exkurze, knihu jízd,
+  sanitační deníky… funkce, který jsou rozdělaný a nepoužívají se, hlavně musí fungovat čtení z WhatsAppu, objednávky,
+  fasování celkově, tanky, závoz… kalkulačky, rozbor, aplikace stále musí být funkční — jen ulož a odstraň z aplikace
+  nepotřebné věci, případně rozdělané; teď se na nich dělat nebude, ať tam zbytečně nepřekážejí a zjednoduší to tu appku."
+- Zdrojáky jsou ve složce `archiv/` (Obchod, Pivovarská bible + AI sládek, Exkurze, Kniha jízd, Sanitační deníky + HACCP,
+  Sklo/Etikety/Podtácky, Kalendář, Zpětná vazba, okno check-listů na ploše) s původními cestami. **Co tam je, proč a jak
+  to vrátit: `archiv/README.md`** a `NAVRAT.md` v každé složce. V appce po nich nezbyla dlaždice, stránka ani odkaz;
+  starý odkaz vede na Domů (`ODSTRANENE_STRANKY` v `src/lib/skryteModuly.ts`, přehled `docs/skryte-moduly.md`).
+- **Do `archiv/` nesahej a nic z něj nevracej, dokud o to majitel nepožádá.** Archiv se nekontroluje (tsc, vitest, eslint ho
+  přeskakují, nasazení ho ignoruje) a nová funkce z něj nesmí nic importovat. Smazat složku z archivu smí jen se souhlasem majitele.
+- **Databáze se nemění:** tabulky těch částí (`obchod_*`, `logbook_*`, `exkurze`, `sklo_promo_entries`, `calendar_events`,
+  `feedback_notes`, …) zůstaly i s daty, dál se zálohují, žádná migrace se kvůli úklidu nespouštěla. Sdílené tabulky
+  (`sanitation_logs`, `keg_/bottle_sanitation_logs`, `label_purchases`, `obal_nakupy`, `checklisty_hotovo`, `vehicles`)
+  čte živá appka.
+- **Serverová část bible běží dál** (edge funkce `bible-*`, zpracování knih v Actions každé 3 hodiny, zálohy, náklady na AI;
+  `/claude-pripojeni` v appce už není, takže se Claude konektor nově připojit nedá). Jestli ji taky uložit do úschovy,
+  rozhodne majitel — 15. 12. 2026 jsem mu to jen oznámil, rozhodnutí zatím není. Edge funkce `parse-uzaverka-image`
+  a `analyze-reviews` nikdo nevolá.
+- Zapletené do živých toků, proto jen vypnuté příznakem (ne v úschově): check-listy před/po stáčení, CO2, Měsíční úklid,
+  sanitace tanků, Časovač, Výčepy, Auta (Vozový park + Historie tras), Akce, prodejní statistiky.
+- Start appky po úklidu: 237,3 kB (předtím 246,6; strop 270 kB se nezvedá).
 
 ## Dlouhodobá údržba (prověrka 4. 12. 2026)
 - Majitel 4. 12. 2026: „projdi aplikaci a zjisti jak ji udržet dlouhodobě stabilní a udržitelná", pak „ten whatsup zadarmo
@@ -74,8 +100,8 @@
   vlastní přístup k Supabase, takže „co vidí nepřihlášený" přes ni vyjde nesmyslně (4. 12. to vypadalo, že je vidět všechno).
   Pojistka: dotaz úplně bez klíče musí vrátit 401.
 - **Strop startu appky (270 kB) se nezvedá**, soubory přes 1 500 řádků se při větší úpravě nerozšiřují (nová logika do
-  vlastního modulu s testem) a **nasazení se sdružují** — změna jen v `whatsapp-bridge/`, `docs/`, `CLAUDE.md` nebo
-  `zalohy/` appku nenasazuje (`paths-ignore` v `deploy.yml`).
+  vlastního modulu s testem) a **nasazení se sdružují** — změna jen v `whatsapp-bridge/`, `docs/`, `CLAUDE.md`,
+  `zalohy/` nebo `archiv/` appku nenasazuje (`paths-ignore` v `deploy.yml`).
 - **Start appky** (úklid 5. 12. 2026: 268,0 → 246,4 kB): okno otevírané klepnutím se načítá přes `lazyStranka` +
   `OknoAzPriOtevreni` (poznámky, hledání), přihlašovací obrazovku stahuje jen nepřihlášený a okno měsíčního úklidu má ve
   startu jen bránu (`MesicniUklidBrana.tsx`; pravidlo „kdy se ukáže" je v `lib/mesicniUklidOkno.ts` a ptá se ho brána
@@ -310,6 +336,13 @@
   **Když majitel hlásí špatného odběratele z tabulek:** podívej se do `archiv_odberatele` (rozhodnutí, `nastavil_jmeno`,
   `updated_at`) a do `place_aliases` (naučená zkratka, ta se přiřadí sama) — nehádat; opraví to majitel v okně
   („Přiřazeno" → Změnit / Zrušit), zkratku v Odběratelé, piva, obaly → Odběratelé → „Naučení odběratelé".
+  **Přiřazení dělal Claude jen jednou, na výslovnou žádost (15. 12. 2026):** majitel „skontroluj to a když tak uprav, ať to
+  ve statistice sedí" (Radek) a po otázce odsouhlasil přiřazení zápisů „radek …" pod Radka — pět pivních jmen (winter,
+  II, radeke, hsd, vratka; 1 222,5 l). Tři limonádová („radek citron", „… limo", „radek visen") se nepřiřazují: limonády
+  se do odběratelů nepočítají a okno je nenabízí (skrytý zápis by majitel nenašel). Zápisy mají `nastavil_jmeno` „Claude (na
+  žádost majitele 15. 12. 2026)"; zrušení = Zrušit v okně. **Květen 2026 v tabulce objednávek chybí úplně** (řádky skočí
+  z 28. 4. na 1. 6., červen má skoro dvojnásobek litrů) — přiřazením jmen se to nespraví, opravit musí majitel datum
+  v Excelu a nahrát znovu. Dvě nejasná jména („Radek Patejdovka", „Radek + žižkov") a Žižkov zůstaly na majiteli.
 - **Tabulka × appka po 30. 6.** (majitel 3. 12. 2026: „Sou ve fasování obchodu v Excelu lahve červenec a srpen shodné s
   aplikací?", vybral „Porovnání v okně nahrání"): řádky po 30. 6. čtení vrací zvlášť (`poMeziRadky`, bez sporných míst,
   neukládají se) a okno nahrání je porovná se zápisy appky (`src/components/ArchivProtiAppce.tsx`, výpočet
@@ -468,7 +501,7 @@
 
 ## Počítání v poli inventury
 - Majitel 2. 12. 2026: „u 12 sv 1 l 58 a na druhým místě 17x12 plus 2… ať nemusím na kalkulačku". Pole „Napočítáno"
-  / „Inventura" (Úprava skladu, měsíční Inventura, inventura obchodu) je `src/components/PoleSVypoctem.tsx`: číslo jako
+  / „Inventura" (Úprava skladu, měsíční Inventura; třetí místo, inventura obchodu, je od 15. 12. 2026 v úschově) je `src/components/PoleSVypoctem.tsx`: číslo jako
   dřív, nebo výpočet `58+17×12+2`, `12x7`, `100/3` (setiny); nad polem lišta + − × ÷ =, do inventury jde vždy jen číslo.
 - Výpočet je `src/lib/vypocetPole.ts` — vlastní rozklad, **nikdy `eval` ani `Function`**. Co spočítat nejde, se neuloží.
 
@@ -524,6 +557,11 @@
   den nezapočítá — stáčení KEG a lahví, fasování, prodejnu, odpis a přefuk — a tlačítko na místo, kde se den opraví
   (Stáčení KEG / lahví → Přehled, Prodejna, Přefuk). Závoz, akce, dorovnání inventury, inventura a „sud na lahve" se
   nepočítají (budoucí den mají právem). Jen ukazuje, nic neopravuje (pravidlo „Data neopravuj").
+- **Zdvojené uložení stáčení** (majitel 15. 12. 2026: Sklad ukazoval malé sudy 12sv navíc): 2. 12. 2026 se stejná trojice
+  řádků (12° Světlá 30 l ×9, 20 l ×2, 15 l ×2) uložila dvakrát během 3 sekund — do `kegging` i do tanku se zapsala 2×. Na
+  jeho výslovnou žádost jsem druhou sadu smazal stejnou cestou jako appka (delete + vrácení 340 l do tanku; `audit_log`
+  „Claude (smazání zdvojeného zápisu na žádost majitele 15. 12. 2026)"). **Když se Sklad nesedí o celé sady,** hledej v
+  `kegging` / `bottling` stejný zápis (den, pivo, obal, počet, poznámka) uložený podruhé do 60 s — jinak neopravovat.
 
 ## Odběratel ze zprávy a naučené zkratky
 - Majitel 2. 12. 2026 ke zprávě od Petra „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva
@@ -568,6 +606,10 @@
   API secrets blokuje) — vkládá je majitel: https://github.com/janvasilecko-droid/pivovar-zajic/settings/secrets/actions/new
 
 ## Pivovarská bible (odborná knihovna + AI sládek)
+- **Od 15. 12. 2026 je uživatelské rozhraní bible (knihovna, AI sládek, aplikace `/sladek/`, Claude konektor) v úschově**
+  (`archiv/pivovarska-bible/`, viz sekce „Úschova nepoužívaných částí"). Serverová část níže (edge funkce, zpracování knih,
+  zálohy) běží dál; adresa `/sladek/` vede do hlavní appky. Obrazovky, záložky a okna popsané v téhle sekci v appce teď
+  nejsou — platí jako popis pro případný návrat.
 - AI je **Claude (Anthropic API), ne Gemini** — rozhodnutí majitele 30. 10. 2026
   („chci aby to bylo napojené na Claude", „ne gemini"). Klíč ANTHROPIC_API_KEY
   je v app_secrets hlavního projektu. Návrh, etapy a rozhodnutí: docs/pivovarska-bible/.

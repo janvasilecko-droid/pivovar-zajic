@@ -6,7 +6,8 @@ import { nacti, uloz } from './uloziste';
  * datum: do localStorage ukládáme všechna konkrétní data (YYYY-MM-DD), na která
  * se objednávky označeného závozu vážou (delivery_date ?? order_date). Auto-generátor
  * Knihy jízd (KnihaJizdScreen) pak každý den, jehož datum je v tomto seznamu,
- * zapíše na druhé vozidlo.
+ * zapíše na druhé vozidlo. Kniha jízd je od 15. 12. 2026 v úschově (archiv/kniha-jizd/):
+ * označení zůstává uložené a Závoz ho dál ukazuje, ale zatím ho nikdo nečte.
  */
 
 const STORAGE_KEY = 'zavoz_second_car_dates';
@@ -97,8 +98,8 @@ export function toggleSecondCarDates(dates: string[]): string[] {
  * Zaškrtávátko „Druhé auto (Kačena)" PO JEDNOTLIVÝCH OBJEDNÁVKÁCH.
  *
  * Na rozdíl od výše (celý den najednou) tohle umožní, aby stejný den jela
- * část objednávek Kačenou a část velkým autem — generátor Knihy jízd pak
- * takový smíšený den rozdělí na dvě jízdy.
+ * část objednávek Kačenou a část velkým autem (generátor Knihy jízd pak
+ * takový smíšený den rozděloval na dvě jízdy; Kniha jízd je v úschově, viz výše).
  */
 const ORDER_STORAGE_KEY = 'zavoz_second_car_order_ids';
 
@@ -187,7 +188,7 @@ export function migrateSecondCarDatesToOrders(
 // Kačena v DATABÁZI (orders.second_car, migrace 20261231390000)
 // ---------------------------------------------------------------------------
 // Dřív se označení držela jen v localStorage jednoho prohlížeče: jiný telefon
-// ani Kniha jízd na druhém zařízení o něm nevěděly a generátor zapsal jízdu na
+// ani Kniha jízd (dnes v úschově) na druhém zařízení o něm nevěděly a generátor zapsal jízdu na
 // špatné auto. Teď je zdrojem pravdy sloupec orders.second_car. Dokud se
 // migrace nepustí, sloupec v načtených objednávkách chybí (undefined) a všechno
 // se chová jako dřív — podle prohlížeče.

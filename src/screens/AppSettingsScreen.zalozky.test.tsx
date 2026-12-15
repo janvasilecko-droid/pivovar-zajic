@@ -78,25 +78,13 @@ describe('Aplikace & Nastavení — oddíly', () => {
     vi.spyOn(window.HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
   });
 
-  it('AI sládek jako samostatná aplikace (R39): karta s odkazem je v Ostatních jen pro toho, kdo má přístup do bible', async () => {
+  it('AI sládek jako samostatná aplikace je v úschově (archiv/pivovarska-bible): v Ostatních žádná karta, ani pro správce', async () => {
     stavAuth = SPRAVCE;
-    const spravce = await otevri();
-    fireEvent.click(zalozka('Ostatní'));
-    expect(nadpis(/AI sládek — samostatná aplikace/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Otevřít AI sládka' }).getAttribute('href')).toMatch(/\/sladek\/$/);
-    spravce.unmount();
-
-    stavAuth = { ...SPRAVCE, profile: { ...SPRAVCE.profile, id: 'u2', role: 'user', permissions: { dashboard: { view: true, edit: false } } }, user: { id: 'u2', email: 'eva@example.cz' } };
-    const bezPristupu = await otevri();
+    await otevri();
     fireEvent.click(zalozka('Ostatní'));
     expect(nadpis(/Instalace aplikace/)).toBeTruthy();
     expect(nadpis(/AI sládek — samostatná aplikace/)).toBeNull();
-    bezPristupu.unmount();
-
-    stavAuth = { ...stavAuth, profile: { ...stavAuth.profile, permissions: { bible: { view: true, edit: false } } } };
-    await otevri();
-    fireEvent.click(zalozka('Ostatní'));
-    expect(nadpis(/AI sládek — samostatná aplikace/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Otevřít AI sládka' })).toBeNull();
   });
 
   it('otevře se Vzhled: barevný režim, hustota, plynulost, poloha lišty a menu pohromadě', async () => {

@@ -1,7 +1,7 @@
 # Pivovar Zajíc
 
 Výrobní a provozní systém pro minipivovar v Kynšperku nad Ohří. Objednávky,
-stáčení do sudů i lahví, sklad, sklep, sanitační deníky, inventura a rozvoz.
+stáčení do sudů i lahví, sklad, sklep, inventura a rozvoz.
 
 Běží jako PWA (funguje offline, jde nainstalovat na plochu) a jako Android
 aplikace přes Capacitor. Používá ho ~6 lidí, kteří sdílejí stejná provozní data.
@@ -235,7 +235,7 @@ Test, který nemůže selhat, je horší než žádný — vypadá jako pojistka
 
 - **Datum se bere přes `businessDateISO()`**, ne `new Date()`. Pivovar jede v
   Praze bez ohledu na to, jak má kdo nastavený telefon.
-- **Sanitační deníky jsou HACCP záznamy.** Nezakládej je „na zkoušku" —
+- **Sanitační záznamy (např. sanitace tanků ve Sklepě) jsou HACCP záznamy.** Nezakládej je „na zkoušku" —
   dokládají, že sanitace proběhla.
 - **Checklist „Začátek stáčení" odemyká zápis stáčení.** Brána se kontroluje i
   při ukládání, ne jen v UI.

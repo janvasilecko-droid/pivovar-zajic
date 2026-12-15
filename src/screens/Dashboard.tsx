@@ -3,7 +3,6 @@ import { supabase, Beer, Package, useRealtime, beerBorder } from '../lib/supabas
 import { Kostra, EmptyState } from '../components/ui';
 import { Beer as BeerIcon, Calculator, Megaphone } from 'lucide-react';
 import { AnnouncementManagerModal } from '../components/AnnouncementManagerModal';
-import SkloPromoScreen from './SkloPromoScreen';
 import { buildMovements, stockAsOf, stockKey } from '../lib/stockLedger';
 import { QuickCountModal } from '../components/QuickCountModal';
 import { isoWeekKey, weekRange } from '../components/WeeklyOrderSummaryCard';
@@ -41,13 +40,7 @@ const LIMIT_NACTENI_MS = 45_000;
 type RadekSkladu = { package_id: string; label: string; kind: string; volume_l: number; stav: number; odejde: number };
 type PivoSkladu = { beer: Beer; radky: RadekSkladu[] };
 
-export default function Dashboard({ setPage, initialTab = 'sklad' }: { setPage?: (p: any) => void; initialTab?: 'sklad' | 'sklo_promo' }) {
-  const [activeTab, setActiveTab] = useState<'sklad' | 'sklo_promo'>(initialTab);
-
-  useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
-
+export default function Dashboard({ setPage }: { setPage?: (p: any) => void }) {
   const [beers, setBeers] = useState<Beer[]>([]);
   const [packages, setPackages] = useState<Package[]>([]);
   const [stats, setStats] = useState<PivoSkladu[]>([]);
@@ -224,7 +217,7 @@ export default function Dashboard({ setPage, initialTab = 'sklad' }: { setPage?:
   useEffect(() => { load(); }, []);
   useRealtime(['bottling', 'kegging', 'fasovani', 'fasovani_private', 'writeoffs', 'inventory', 'orders', 'order_items', 'akce', 'akce_items', 'zavoz_deductions', 'inventory_adjustments', 'keg_prefuk'], () => load(true));
 
-  if (loading && activeTab === 'sklad') return <Kostra />;
+  if (loading) return <Kostra />;
 
   const tabulka = (nadpis: React.ReactNode, radky: RadekSkladu[]) => (
     <div className="bg-white/70 rounded-xl p-3 border border-neutral-200/50">
@@ -254,84 +247,78 @@ export default function Dashboard({ setPage, initialTab = 'sklad' }: { setPage?:
 
   return (
     <div>
-      {/* Záložky Skladu (Stav · Pohyby · Inventura · Sklo) — jedna lišta pro
-          všechny čtyři obrazovky, viz components/SkladZalozky.tsx. */}
-      <SkladZalozky aktivni={activeTab === 'sklad' ? 'dashboard' : 'sklo_promo'} setPage={setPage} />
+      {/* Záložky Skladu (Stav · Pohyby · Inventura) — jedna lišta pro
+          všechny tři obrazovky, viz components/SkladZalozky.tsx. */}
+      <SkladZalozky aktivni="dashboard" setPage={setPage} />
 
-      {activeTab === 'sklad' ? (
-        <>
-          {showAnnouncementManager && <AnnouncementManagerModal onClose={() => setShowAnnouncementManager(false)} />}
-          {showQuickCount && (
-            <QuickCountModal
-              isOpen={showQuickCount}
-              onClose={() => setShowQuickCount(false)}
-              beers={beers.filter((b) => !jeLimonada(b.name))}
-              packages={packages}
-              onConfirmCount={handleConfirmQuickCount}
-              popisUlozeni="Uloží se jako inventura k dnešnímu dni — od něj se skladový stav počítá od těchto čísel."
-            />
-          )}
+      {showAnnouncementManager && <AnnouncementManagerModal onClose={() => setShowAnnouncementManager(false)} />}
+      {showQuickCount && (
+        <QuickCountModal
+          isOpen={showQuickCount}
+          onClose={() => setShowQuickCount(false)}
+          beers={beers.filter((b) => !jeLimonada(b.name))}
+          packages={packages}
+          onConfirmCount={handleConfirmQuickCount}
+          popisUlozeni="Uloží se jako inventura k dnešnímu dni — od něj se skladový stav počítá od těchto čísel."
+        />
+      )}
 
-          <div className="flex items-end justify-between gap-2 flex-wrap mb-4">
-            <div>
-              <div className="font-display font-black text-neutral-900 text-xl">Sklad k {Number(todayISO().slice(8, 10))}. {Number(todayISO().slice(5, 7))}.</div>
-              <div className="text-xs font-bold text-neutral-600 mt-0.5">
-                <b>Stav</b> = kolik je teď na skladě · <b>Odejde</b> = kolik ještě odjede do {doKdyText} (objednávky, co ještě neodjely)
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <button onClick={() => setShowQuickCount(true)} className="btn-primary !rounded !py-2 !px-3.5 text-xs font-black">
-                <Calculator size={16} /> Rychlé sčítadlo skladu
-              </button>
-              <button onClick={() => setShowAnnouncementManager(true)} className="btn-ghost !rounded !py-2 !px-3.5 text-xs font-black">
-                <Megaphone size={16} /> Hlášení
-              </button>
-            </div>
+      <div className="flex items-end justify-between gap-2 flex-wrap mb-4">
+        <div>
+          <div className="font-display font-black text-neutral-900 text-xl">Sklad k {Number(todayISO().slice(8, 10))}. {Number(todayISO().slice(5, 7))}.</div>
+          <div className="text-xs font-bold text-neutral-600 mt-0.5">
+            <b>Stav</b> = kolik je teď na skladě · <b>Odejde</b> = kolik ještě odjede do {doKdyText} (objednávky, co ještě neodjely)
           </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setShowQuickCount(true)} className="btn-primary !rounded !py-2 !px-3.5 text-xs font-black">
+            <Calculator size={16} /> Rychlé sčítadlo skladu
+          </button>
+          <button onClick={() => setShowAnnouncementManager(true)} className="btn-ghost !rounded !py-2 !px-3.5 text-xs font-black">
+            <Megaphone size={16} /> Hlášení
+          </button>
+        </div>
+      </div>
 
-          {/* Závoz do dneška, který ještě není odečtený — Stav by jinak tiše
-              ukazoval víc, než je na skladě (5. 10. 2026). */}
-          <CekaNaOdpocet
-            className="mb-4"
-            jmenoPiva={(id) => beers.find((b) => b.id === id)?.name ?? '?'}
-            jmenoObalu={(id) => String(packages.find((p) => p.id === id)?.label ?? '').trim() || '?'}
+      {/* Závoz do dneška, který ještě není odečtený — Stav by jinak tiše
+          ukazoval víc, než je na skladě (5. 10. 2026). */}
+      <CekaNaOdpocet
+        className="mb-4"
+        jmenoPiva={(id) => beers.find((b) => b.id === id)?.name ?? '?'}
+        jmenoObalu={(id) => String(packages.find((p) => p.id === id)?.label ?? '').trim() || '?'}
+      />
+
+      {/* Čísla z paměti telefonu / neúspěšné přenačtení: bez varování by
+          vypadala stejně jako čerstvá (15. 10. 2026). */}
+      <StaraDataPruh
+        className="mb-4"
+        zPameti={stats.length > 0 && zPameti}
+        chyba={stats.length > 0 ? chybaNacteni : null}
+        onZnovu={() => load(true)}
+      />
+
+      {stats.length === 0 ? (
+        chybaNacteni ? (
+          <EmptyState
+            varianta="chyba"
+            text={`Sklad se nepodařilo načíst: ${chybaNacteni}`}
+            akce={{ popis: 'Zkusit znovu', onClick: () => { void load(); } }}
           />
-
-          {/* Čísla z paměti telefonu / neúspěšné přenačtení: bez varování by
-              vypadala stejně jako čerstvá (15. 10. 2026). */}
-          <StaraDataPruh
-            className="mb-4"
-            zPameti={stats.length > 0 && zPameti}
-            chyba={stats.length > 0 ? chybaNacteni : null}
-            onZnovu={() => load(true)}
-          />
-
-          {stats.length === 0 ? (
-            chybaNacteni ? (
-              <EmptyState
-                varianta="chyba"
-                text={`Sklad se nepodařilo načíst: ${chybaNacteni}`}
-                akce={{ popis: 'Zkusit znovu', onClick: () => { void load(); } }}
-              />
-            ) : <EmptyState text="Žádná piva v evidenci." icon={BeerIcon} />
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-8">
-              {stats.filter((s) => s.radky.length > 0).map((s) => {
-                const sudy = s.radky.filter((r) => r.kind === 'keg');
-                const lahve = s.radky.filter((r) => r.kind !== 'keg');
-                return (
-                  <div key={s.beer.id} className="card !rounded p-4 border-2 space-y-2" style={{ borderColor: beerBorder(s.beer) }}>
-                    <div className="font-display font-extrabold text-lg text-neutral-900">{s.beer.name}</div>
-                    {sudy.length > 0 && tabulka(<><IkonaSud className="ikona-text" /> Sudy</>, sudy)}
-                    {lahve.length > 0 && tabulka(<><IkonaLahev className="ikona-text" /> Lahve</>, lahve)}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </>
+        ) : <EmptyState text="Žádná piva v evidenci." icon={BeerIcon} />
       ) : (
-        <SkloPromoScreen setPage={setPage} />
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-8">
+          {stats.filter((s) => s.radky.length > 0).map((s) => {
+            const sudy = s.radky.filter((r) => r.kind === 'keg');
+            const lahve = s.radky.filter((r) => r.kind !== 'keg');
+            return (
+              <div key={s.beer.id} className="card !rounded p-4 border-2 space-y-2" style={{ borderColor: beerBorder(s.beer) }}>
+                <div className="font-display font-extrabold text-lg text-neutral-900">{s.beer.name}</div>
+                {sudy.length > 0 && tabulka(<><IkonaSud className="ikona-text" /> Sudy</>, sudy)}
+                {lahve.length > 0 && tabulka(<><IkonaLahev className="ikona-text" /> Lahve</>, lahve)}
+              </div>
+            );
+          })}
+        </div>
       )}
     </div>
   );

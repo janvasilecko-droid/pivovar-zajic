@@ -7,8 +7,9 @@ kde se spravují. Repozitář je veřejný.
 ## Co to je
 
 Provozní aplikace minipivovaru: objednávky (i automaticky z WhatsAppu a fotek), sklad, stáčení, fasování,
-rozvoz, sklep a tanky, kniha jízd, statistiky, odborná knihovna s AI sládkem („bible“). Používá ji asi šest lidí
-naživo, hlavně z telefonu. Majitel: Jan Vasilečko (Vasil).
+rozvoz, sklep a tanky, statistiky. Od 15. 12. 2026 jsou nepoužívané části (obchod, kniha jízd, sanitační deníky,
+exkurze, odborná knihovna s AI sládkem „bible“…) v úschově ve složce `archiv/` (`archiv/README.md`); serverová část
+bible běží dál. Používá ji asi šest lidí naživo, hlavně z telefonu. Majitel: Jan Vasilečko (Vasil).
 
 ## Pravidla provozu (nejdřív přečíst)
 
@@ -30,10 +31,10 @@ Pokyny pro práci na projektu jsou v [`CLAUDE.md`](../CLAUDE.md). Nejdůležitě
 | Serverové funkce | Supabase Edge Functions (Deno) | `supabase/functions` |
 | Aplikace pro Android | Capacitor 8 (APK obaluje web) | `android`, `capacitor.config.json` |
 | WhatsApp most | Node.js na Renderu | `whatsapp-bridge` |
-| Bible (knihovna + AI sládek) | samostatný projekt Supabase | `bible` |
+| Bible (zpracování knih a AI na serveru; rozhraní je od 15. 12. 2026 v úschově) | samostatný projekt Supabase | `bible` |
 | Testy | Vitest + Testing Library | `*.test.ts(x)` vedle souborů |
 
-Knihovny aplikace: 11 (React, Supabase, Capacitor, ikony lucide, grafy recharts, PDF.js, Excel, dvě písma).
+Knihovny aplikace: 11 (React, Supabase, Capacitor, ikony lucide, grafy recharts, PDF.js — jen pro archivovanou bibli, Excel, dvě písma).
 
 ## Služby a kde se spravují
 

@@ -107,7 +107,7 @@ describe('rozdelDoStranek — jedna stránka pod sebou (28. 9. 2026, na zkoušku
     // Od 18. 10. 2026 je základ plochy snímek správce (lib/vychoziPlocha.ts): hlavní
     // moduly + dlaždice, které si správce na plochu dal (Nakládka, Rozvoz…).
     for (const n of NAV) expect(layout.pages.flat()).toContain(n.id);
-    expect(layout.pages.flat()).not.toContain('sanitace_vycepy');
+    expect(layout.pages.flat()).not.toContain('orders_detail');
     expect(layout.pages.flat()).not.toContain('bottling_entry');
   });
 
@@ -117,10 +117,10 @@ describe('rozdelDoStranek — jedna stránka pod sebou (28. 9. 2026, na zkoušku
     const zaklad = getHomeLayout(null, NAV.map((n) => n.id), [], GRID_COLS_MOBILE);
     const sPodzalozkou = {
       ...zaklad,
-      pages: [[...zaklad.pages[0], 'sanitace_vycepy' as TileId], ...zaklad.pages.slice(1)],
+      pages: [[...zaklad.pages[0], 'orders_detail' as TileId], ...zaklad.pages.slice(1)],
     };
     const po = rozdelVseDoStranek(sPodzalozkou, idsKRozmisteni(NAV.map((n) => n.id), []) as TileId[]);
-    expect(po.pages.flat()).toContain('sanitace_vycepy');
+    expect(po.pages.flat()).toContain('orders_detail');
   });
 
   it('rozdelVseDoStranek nechá schované dlaždice schované', () => {
@@ -245,7 +245,7 @@ describe('jedna věc = jedna dlaždice', () => {
       expect(ids).toContain(vyjimka);
     }
     expect(ids).not.toContain('bottling_entry');
-    expect(ids).not.toContain('sanitace_vycepy');
+    expect(ids).not.toContain('orders_detail');
     expect(ids).toHaveLength(1 + DLAZDICE_MIMO_TABULKU_ZAMERNE.length);
   });
 });

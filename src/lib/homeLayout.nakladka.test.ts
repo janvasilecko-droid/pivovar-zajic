@@ -33,11 +33,11 @@ const plocha = (pages: string[][], overrides: Record<string, unknown> = { cellar
  * NESEDÍ s tím, jak leží na obrazovce.
  */
 const rucneSrovnana = (): HomeLayout => plocha(
-  [['orders_zavoz', 'cellar', 'notes', 'prodejna', 'history', 'bible'], ['bottling_needs'], []],
+  [['orders_zavoz', 'cellar', 'notes', 'prodejna', 'history', 'timer'], ['bottling_needs'], []],
   {
     history: { w: 1, h: 1, x: 0, y: 2 },
     cellar: { w: 1, h: 1, x: 3, y: 2 },
-    bible: { w: 1, h: 1, x: 6, y: 2 },
+    timer: { w: 1, h: 1, x: 6, y: 2 },
     notes: { w: 1, h: 2, x: 0, y: 3 },
     prodejna: { w: 1, h: 1, x: 3, y: 3 },
     orders_zavoz: { w: 1, h: 1, x: 3, y: 5 },
@@ -50,7 +50,7 @@ const pozice = (l: HomeLayout, ids: string[]) => Object.fromEntries(ids.map((id)
   const o = (l.overrides as Record<string, { x?: number; y?: number }>)[id];
   return [id, `${o?.x},${o?.y}`];
 }));
-const OSTATNI = ['history', 'cellar', 'bible', 'notes', 'prodejna', 'orders_zavoz'];
+const OSTATNI = ['history', 'cellar', 'timer', 'notes', 'prodejna', 'orders_zavoz'];
 
 /** Jak plochu kreslí HomeScreen mimo úpravu: nakládka je okno, její stránka se srovná. */
 function kreslena(l: HomeLayout): HomeLayout {
@@ -89,21 +89,21 @@ describe('přehled nakládky na ploše', () => {
   });
 
   it('přidat: když nahoře místo není, jde pod ostatní a nic neodsune', () => {
-    const pred = plocha([['cellar', 'history', 'bible']], {
-      cellar: { w: 1, h: 1, x: 0, y: 0 }, history: { w: 1, h: 1, x: 3, y: 0 }, bible: { w: 1, h: 1, x: 6, y: 1 },
+    const pred = plocha([['cellar', 'history', 'timer']], {
+      cellar: { w: 1, h: 1, x: 0, y: 0 }, history: { w: 1, h: 1, x: 3, y: 0 }, timer: { w: 1, h: 1, x: 6, y: 1 },
     }, []);
     const po = ensurePositions(pouzijPozadavekNakladky(pred, 'pridat'), COLS);
-    expect(pozice(po, ['cellar', 'history', 'bible'])).toEqual(pozice(pred, ['cellar', 'history', 'bible']));
+    expect(pozice(po, ['cellar', 'history', 'timer'])).toEqual(pozice(pred, ['cellar', 'history', 'timer']));
     expect(po.overrides.nakladka).toMatchObject({ x: 0, y: 2 });
   });
 
   it('po přidání se plocha kreslí stejně jako před ním (okno je nad dlaždicemi, ne mezi nimi)', () => {
     // Ruční rozmístění bez děr: co člověk viděl před zaškrtnutím, vidí i po něm.
-    const pred = plocha([['bible', 'cellar', 'history']], {
-      history: { w: 1, h: 1, x: 0, y: 0 }, cellar: { w: 1, h: 1, x: 3, y: 0 }, bible: { w: 1, h: 1, x: 6, y: 0 },
+    const pred = plocha([['timer', 'cellar', 'history']], {
+      history: { w: 1, h: 1, x: 0, y: 0 }, cellar: { w: 1, h: 1, x: 3, y: 0 }, timer: { w: 1, h: 1, x: 6, y: 0 },
     }, []);
     const po = kreslena(ensurePositions(pouzijPozadavekNakladky(pred, 'pridat'), COLS));
-    expect(pozice(po, ['history', 'cellar', 'bible'])).toEqual({ history: '0,0', cellar: '3,0', bible: '6,0' });
+    expect(pozice(po, ['history', 'cellar', 'timer'])).toEqual({ history: '0,0', cellar: '3,0', timer: '6,0' });
   });
 
   it('přidat podruhé ji nezdvojí a s ničím nehne', () => {
@@ -144,7 +144,7 @@ describe('přehled nakládky na ploše', () => {
     // Všechno o dva řádky výš; sloupce a ručně udělané mezery zůstávají
     // (1. 12. 2026 po odškrtnutí zůstaly nad dlaždicemi dva prázdné řádky).
     expect(pozice(po, OSTATNI)).toEqual({
-      history: '0,0', cellar: '3,0', bible: '6,0', notes: '0,1', prodejna: '3,1', orders_zavoz: '3,3',
+      history: '0,0', cellar: '3,0', timer: '6,0', notes: '0,1', prodejna: '3,1', orders_zavoz: '3,3',
     });
     // Pořadí ve stránce se nemění, druhá stránka taky ne.
     expect(po.pages[0]).toEqual(rucneSrovnana().pages[0]);
@@ -160,29 +160,29 @@ describe('přehled nakládky na ploše', () => {
     // Zpátky na telefonu: dlaždice jsou tam, kam je člověk dal — jen o dva řádky výš.
     const zpet = ensurePositions(naPocitaci, GRID_COLS_MOBILE);
     expect(pozice(zpet, OSTATNI)).toEqual({
-      history: '0,0', cellar: '3,0', bible: '6,0', notes: '0,1', prodejna: '3,1', orders_zavoz: '3,3',
+      history: '0,0', cellar: '3,0', timer: '6,0', notes: '0,1', prodejna: '3,1', orders_zavoz: '3,3',
     });
   });
 
   it('odebrat: stojí-li vedle nakládky v řádku jiná dlaždice, nehýbe se nic', () => {
     // Počítač: nakládka zabírá levou půlku, vedle ní jsou dlaždice.
-    const pred = plocha([['nakladka', 'cellar', 'history', 'bible']], {
+    const pred = plocha([['nakladka', 'cellar', 'history', 'timer']], {
       nakladka: { w: 3, h: 2, x: 0, y: 0 }, cellar: { w: 1, h: 1, x: 9, y: 0 },
-      history: { w: 1, h: 1, x: 12, y: 1 }, bible: { w: 1, h: 1, x: 0, y: 2 },
+      history: { w: 1, h: 1, x: 12, y: 1 }, timer: { w: 1, h: 1, x: 0, y: 2 },
     }, []);
     const po = pouzijPozadavekNakladky(pred, 'odebrat');
-    expect(po.pages[0]).toEqual(['cellar', 'history', 'bible']);
-    expect(pozice(po, ['cellar', 'history', 'bible'])).toEqual({ cellar: '9,0', history: '12,1', bible: '0,2' });
+    expect(po.pages[0]).toEqual(['cellar', 'history', 'timer']);
+    expect(pozice(po, ['cellar', 'history', 'timer'])).toEqual({ cellar: '9,0', history: '12,1', timer: '0,2' });
   });
 
   it('odebrat: zavře jen ten řádek, který zůstal úplně prázdný', () => {
     // Nakládka na řádcích 0–1; v řádku 1 vedle ní stojí Sklep → zavře se jen řádek 0.
-    const pred = plocha([['nakladka', 'cellar', 'history', 'bible']], {
+    const pred = plocha([['nakladka', 'cellar', 'history', 'timer']], {
       nakladka: { w: 3, h: 2, x: 0, y: 0 }, cellar: { w: 1, h: 1, x: 9, y: 1 },
-      history: { w: 1, h: 1, x: 0, y: 2 }, bible: { w: 1, h: 1, x: 3, y: 4 },
+      history: { w: 1, h: 1, x: 0, y: 2 }, timer: { w: 1, h: 1, x: 3, y: 4 },
     }, []);
     const po = pouzijPozadavekNakladky(pred, 'odebrat');
-    expect(pozice(po, ['cellar', 'history', 'bible'])).toEqual({ cellar: '9,0', history: '0,1', bible: '3,3' });
+    expect(pozice(po, ['cellar', 'history', 'timer'])).toEqual({ cellar: '9,0', history: '0,1', timer: '3,3' });
   });
 
   it('odebrat: vyšší dlaždice, která do řádku nakládky zasahuje shora, ho drží obsazený', () => {
@@ -196,12 +196,12 @@ describe('přehled nakládky na ploše', () => {
 
   it('odebrat: dlaždice nad nakládkou se nehýbou a mezery jinde na stránce zůstávají', () => {
     // Řádek 5 je prázdný schválně (mezera mezi skupinami dlaždic) — ten se nezavírá.
-    const pred = plocha([['history', 'nakladka', 'cellar', 'bible']], {
+    const pred = plocha([['history', 'nakladka', 'cellar', 'timer']], {
       history: { w: 1, h: 1, x: 0, y: 0 }, nakladka: { w: 3, h: 2, x: 0, y: 1 },
-      cellar: { w: 1, h: 1, x: 3, y: 3 }, bible: { w: 1, h: 1, x: 6, y: 6 },
+      cellar: { w: 1, h: 1, x: 3, y: 3 }, timer: { w: 1, h: 1, x: 6, y: 6 },
     }, []);
     const po = pouzijPozadavekNakladky(pred, 'odebrat');
-    expect(pozice(po, ['history', 'cellar', 'bible'])).toEqual({ history: '0,0', cellar: '3,1', bible: '6,4' });
+    expect(pozice(po, ['history', 'cellar', 'timer'])).toEqual({ history: '0,0', cellar: '3,1', timer: '6,4' });
   });
 
   it('odebrat: nakládka zmenšená na jeden řádek zavře jen ten jeden', () => {
@@ -270,15 +270,15 @@ describe('přehled nakládky na ploše', () => {
   it('tam a zpátky: zaškrtnout → odškrtnout vrátí plochu přesně, jak byla', () => {
     // Plocha bez volného místa nahoře: nakládka si sedne pod dlaždice a po
     // odškrtnutí po ní nezůstane nic.
-    const pred = plocha([['bible', 'cellar', 'history'], ['bottling_needs']], {
-      history: { w: 1, h: 1, x: 0, y: 0 }, cellar: { w: 1, h: 1, x: 3, y: 0 }, bible: { w: 1, h: 2, x: 6, y: 0 },
+    const pred = plocha([['timer', 'cellar', 'history'], ['bottling_needs']], {
+      history: { w: 1, h: 1, x: 0, y: 0 }, cellar: { w: 1, h: 1, x: 3, y: 0 }, timer: { w: 1, h: 2, x: 6, y: 0 },
       bottling_needs: { w: 1, h: 1, x: 3, y: 4 },
     }, []);
     const sOknem = ensurePositions(pouzijPozadavekNakladky(pred, 'pridat'), COLS);
     expect(sOknem.overrides.nakladka).toMatchObject({ x: 0, y: 2 });
     const po = pouzijPozadavekNakladky(sOknem, 'odebrat');
     expect(po.pages).toEqual(pred.pages);
-    const vsechny = ['history', 'cellar', 'bible', 'bottling_needs'];
+    const vsechny = ['history', 'cellar', 'timer', 'bottling_needs'];
     expect(pozice(po, vsechny)).toEqual(pozice(pred, vsechny));
   });
 

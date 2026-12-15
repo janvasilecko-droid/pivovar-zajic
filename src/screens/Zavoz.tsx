@@ -158,7 +158,7 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
   // objednáno a kolik doopravdy stočeno, ale nikde to před závozem nesrovnala.
   const [stockRows, setStockRows] = useState<StockSources>({});
   const [moveBusy, setMoveBusy] = useState(false);
-  // 🦆 Kačena: podle databáze (orders.second_car — vidí ji všechna zařízení i Kniha jízd);
+  // 🦆 Kačena: podle databáze (orders.second_car — vidí ji všechna zařízení; čte ji jen Kniha jízd, která je v úschově);
   // dokud se migrace nepustí, podle prohlížeče jako dřív. Verze přepočítá seznam, když
   // se označení v prohlížeči změní.
   const [kachnaMistniVerze, setKachnaMistniVerze] = useState(0);
@@ -303,7 +303,7 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
   // appka doplňuje sama, jakmile je znám den závozu (viz migrace
   // 20261215000000, ucinny_den_zavozu) — chybí jen u objednávek bez
   // uvedeného dne, tam se použije den zadání jako dřív. Stejný klíč jako
-  // generátor Knihy jízd níž (`delivery_date ?? order_date`).
+  // dřív generátor Knihy jízd (`delivery_date ?? order_date`).
   const activeOrders = useMemo(() => {
     return orders.filter((o) => isoWeekKey(o.delivery_date || o.order_date) === weekKey);
   }, [orders, weekKey]);
@@ -555,7 +555,7 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
   }
 
 
-  // Konkrétní data CELÉHO závozu — pro každou objednávku dne stejný klíč, jaký používá
+  // Konkrétní data CELÉHO závozu — pro každou objednávku dne stejný klíč, jaký používal
   // generátor Knihy jízd (delivery_date ?? order_date). Závoz může obsahovat objednávky
   // s více daty, proto vracíme VŠECHNA, aby se „Druhé auto (Kačena)“ vztáhlo na celý závoz.
 
@@ -567,8 +567,8 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
   }
 
   // Zaškrtnutí „Druhé auto (Kačena)“ pro JEDNU konkrétní objednávku — umožní smíšený
-  // den (část objednávek Kačenou, část velkým autem). Kniha jízd pak takový den
-  // rozdělí na dvě jízdy.
+  // den (část objednávek Kačenou, část velkým autem). Kniha jízd (v úschově) pak takový den
+  // rozdělovala na dvě jízdy.
   function toggleOrderKachnaFor(orderId: string) {
     void prepniKachnu([orderId]);
   }
@@ -1435,7 +1435,7 @@ export default function Zavoz({ setPage, nakladka = false, denNakladky }: {
                                   <button
                                     type="button"
                                     onClick={() => toggleOrderKachnaFor(o.id)}
-                                    title="Tato objednávka pojede druhým autem (Kačena) — Kniha jízd ji zapíše zvlášť"
+                                    title="Tato objednávka pojede druhým autem (Kačena)"
                                     className={`btn-ghost !rounded !py-1.5 !px-2.5 text-xs font-black flex items-center gap-1 border ${
                                       secondCarOrderIds.includes(o.id)
                                         ? 'bg-emerald-700 text-white border-emerald-600 hover:bg-emerald-800'

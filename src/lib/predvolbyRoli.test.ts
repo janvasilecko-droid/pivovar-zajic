@@ -70,7 +70,6 @@ describe('předvolby rolí', () => {
     expect(ridic, 'předvolba Řidič musí existovat').toBeTruthy();
     const perms = ridic!.permissions;
     expect(perms.zavoz).toEqual({ view: true, edit: true });
-    expect(perms.kniha_jizd).toEqual({ view: true, edit: true });
     expect(perms.cellar.view).toBe(false);
     expect(perms.kegging.view).toBe(false);
     expect(perms.inventory.view).toBe(false);

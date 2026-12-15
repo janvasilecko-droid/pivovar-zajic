@@ -5,7 +5,7 @@ import {
   mistaKUlozeni, noveMisto, chybiSloupecMist, gpsText, HLAVNI_MISTO, hodnotaVolby, zastavkaObjednavky,
   gpsZFormulare, mistaZRadku, radekZMista,
 } from './mistaZavozu';
-import { priplatekDne } from './knihaJizdPravidla';
+import { velkeMestoZastavky } from './velkaMesta';
 
 const RADEK = {
   name: 'Radek',
@@ -77,16 +77,16 @@ describe('kam jede objednávka', () => {
   });
 });
 
-describe('Kniha jízd: zastávka podle místa', () => {
+describe('zastávka podle místa závozu', () => {
   const objednavka = (misto_zavozu: string | null) => ({ place_id: 'radek', place_name: 'Radek', misto_zavozu });
 
-  it('Hradec a Praha jsou dvě různé zastávky s vlastním GPS a příplatkem za město', () => {
+  it('Hradec a Praha jsou dvě různé zastávky s vlastním GPS a městem podle adresy', () => {
     const hk = zastavkaObjednavky(objednavka('hk'), RADEK);
     const praha = zastavkaObjednavky(objednavka(HLAVNI_MISTO), RADEK);
     expect(hk).toEqual({ klic: 'radek|hk', name: 'Radek (Hradec)', lat: 50.2092, lng: 15.8328, address: 'Gočárova třída 1, Hradec Králové', bezVolby: false });
     expect(praha).toEqual({ klic: 'radek|', name: 'Radek', lat: 50.0755, lng: 14.4378, address: 'Korunní 10, Praha 2, 120 00', bezVolby: false });
-    expect(priplatekDne([hk]).mesta).toEqual(['Hradec Králové']);
-    expect(priplatekDne([praha]).mesta).toEqual(['Praha']);
+    expect(velkeMestoZastavky(hk.name, hk.address)).toBe('Hradec Králové');
+    expect(velkeMestoZastavky(praha.name, praha.address)).toBe('Praha');
   });
 
   it('nevybrané místo: hlavní adresa a upozornění; běžný odběratel upozornění nemá', () => {

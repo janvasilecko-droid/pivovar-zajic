@@ -99,11 +99,11 @@ describe('kdy se appka nenasazuje', () => {
   const deploy = readFileSync('.github/workflows/deploy.yml', 'utf8').replace(/\r\n/g, '\n');
   const blok = /\n {4}paths-ignore:\n((?: {6}- '[^']+'\n)+)/.exec(deploy);
 
-  it('změna jen v mostu, dokumentaci, CLAUDE.md nebo zálohách appku nenasadí — nic dalšího na seznamu není', () => {
+  it('změna jen v mostu, dokumentaci, CLAUDE.md, zálohách nebo úschově (archiv/) appku nenasadí — nic dalšího na seznamu není', () => {
     expect(blok).not.toBeNull();
     const cesty = [...blok![1].matchAll(/- '([^']+)'/g)].map((m) => m[1]);
     // Kód appky, testy, skripty, migrace, edge funkce ani README (čte ho test instalace) tu být nesmí.
-    expect(cesty).toEqual(['whatsapp-bridge/**', 'docs/**', 'CLAUDE.md', 'zalohy/**']);
+    expect(cesty).toEqual(['whatsapp-bridge/**', 'docs/**', 'CLAUDE.md', 'zalohy/**', 'archiv/**']);
   });
 
   it('nasazuje se dál jen z větve main a jde spustit ručně', () => {

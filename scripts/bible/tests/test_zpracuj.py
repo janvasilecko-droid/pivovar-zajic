@@ -593,7 +593,7 @@ def test_beh_bez_hlavni_appky_zpracuje_knihy_bez_ai(monkeypatch, capsys):
 
 
 @pytest.mark.parametrize('chyba, kod, hlaska', [
-    ('rest bible_nastaveni: HTTP 404 PGRST205', 0, 'spusť migraci 20261101000000_bible_zaklad'),
+    ('rest bible_nastaveni: HTTP 404 PGRST205', 0, 'chybí migrace 20261101000000_bible_zaklad'),
     ('rest bible_nastaveni: HTTP 404', 1, 'zkontroluj BIBLE_URL'),
     ('rest bible_nastaveni: HTTP 401', 1, 'zkontroluj BIBLE_URL'),
 ])

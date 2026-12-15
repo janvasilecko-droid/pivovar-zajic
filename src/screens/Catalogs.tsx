@@ -941,8 +941,8 @@ function DuplicatePlacesModal({ places, onClose, onChanged }: { places: Place[];
   );
 }
 
-// Hromadné dohledání GPS pro odběratele bez souřadnic (potřeba pro výpočet
-// reálné jízdní vzdálenosti v Knize jízd). Kdo adresu už má vyplněnou, tomu
+// Hromadné dohledání GPS pro odběratele bez souřadnic (potřeba pro navigaci
+// v Rozvozu; dřív i pro vzdálenost v Knize jízd, která je v úschově). Kdo adresu už má vyplněnou, tomu
 // se nabídne rovnou k vyhledání; kdo ji nemá (jen jméno typu "Radek" nebo
 // "Sklad"), ten dostane editovatelné políčko — vyhledá se JEN to, co má
 // v době spuštění vyplněnou adresu, ať geokodér nedostává holá jména, u
@@ -1011,7 +1011,7 @@ function GpsBackfillModal({ places, onClose, onSaved }: { places: Place[]; onClo
         {!running && !done && (
           <>
             <p className="text-neutral-700 font-bold leading-snug">
-              Najde souřadnice pro odběratele bez GPS (potřeba pro výpočet km v Knize jízd) — pomocí veřejného
+              Najde souřadnice pro odběratele bez GPS (potřeba pro navigaci v Rozvozu) — pomocí veřejného
               geokodéru Nominatim (OpenStreetMap). Komu chybí adresa, tomu ji doplň níž (vyhledají se jen řádky
               s vyplněnou adresou). Výsledky se před uložením musí potvrdit — u méně přesných adres může vrátit
               jen střed obce.

@@ -252,10 +252,11 @@ describe('pozvánka: zalomení řádků a čitelná kopie', () => {
     expect(h.split('\n').some((r) => r === '<strong>━━ KROK 2 — NASTAV SI SVOJE HESLO ━━</strong>')).toBe(true);
   });
 
-  it('čitelná stránka escapuje HTML z textu (např. názvy oddílů s „&")', () => {
-    const h = htmlCitelnePozvanky('https://x.cz/');
+  it('čitelná stránka escapuje HTML z textu (např. „&" v adrese)', () => {
+    const h = htmlCitelnePozvanky('https://x.cz/?a=1&b=2');
     expect(h).not.toMatch(/<(?!\/?(?:a|strong|pre|main|h1|html|head|body|meta|title|style|!doctype)\b)[a-z]/i);
-    expect(h).toContain('&amp;');
+    expect(h).toContain('?a=1&amp;b=2');
+    expect(h).not.toContain('?a=1&b=2');
   });
 
   it('public/pozvanka.html odpovídá tomu, co se z textu pozvánky vygeneruje (po změně textu: npm run pozvanka)', () => {

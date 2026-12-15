@@ -4,7 +4,7 @@ import {
   mergeTiles, addToGroup, removeFromGroup, deleteGroup, ensurePositions, moveTileToCell, stepTileCell,
   addDockSlot, removeDockSlot, moveDockSlot, ensureTrailingEmptyPage, unifyColorsByCategory,
   MIN_OPACITY, MAX_OPACITY, MIN_TILE_GAP, MAX_TILE_GAP, DEFAULT_DOCK, MIN_DOCK, MAX_DOCK, GRID_COLS_DESKTOP,
-  ROZLOZENI_VERZE, type GroupId,
+  ROZLOZENI_VERZE, NOVE_NA_UVODNI, type GroupId,
 } from './homeLayout';
 import type { Page } from '../components/Layout';
 
@@ -212,56 +212,68 @@ describe('nová dlaždice u uložené plochy', () => {
     const layout = getHomeLayout({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B]] }, [A, B, C]);
     expect(layout.pages).toEqual([[A], [B, C], []]);
   });
-  it('Pivovarská bible jde rovnou na úvodní stránku (majitel ji na „Další" nenašel); ostatní nové dál na „Další"', () => {
-    const layout = getHomeLayout({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B], []] }, [A, B, 'bible', C]);
-    expect(layout.pages).toEqual([[A, 'bible'], [B, C], []]);
-    expect(layout.overrides.bible).toMatchObject({ w: expect.any(Number), h: expect.any(Number) });
+  // Mechanismus „nová dlaždice rovnou na úvodní stránku“ (NOVE_NA_UVODNI). Seznam je teď prázdný —
+  // dřív v něm byla Pivovarská bible (od 15. 12. 2026 v úschově). Test mu seznam dodá parametrem
+  // a dlaždici D, takže hlídá pravidlo, ne konkrétní dlaždici.
+  const D: Page = 'bottling';
+  const sUvodni = (raw: unknown, viditelne: Page[]) => getHomeLayout(raw, viditelne, [], GRID_COLS_DESKTOP, [D]);
+
+  it('výchozí seznam NOVE_NA_UVODNI je prázdný: nová dlaždice jde na „Další“', () => {
+    expect(NOVE_NA_UVODNI).toEqual([]);
+    const layout = getHomeLayout({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B], []] }, [A, B, D, C]);
+    expect(layout.pages).toEqual([[A], [B, D, C], []]);
+    expect(layout.naUvodni).toEqual([]);
   });
-  it('bibli, kterou si někdo schoval nebo přesunul, plocha nechá, kde je', () => {
-    const schovana = getHomeLayout({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B]], hidden: ['bible'] }, [A, B, 'bible']);
-    expect(schovana.pages.flat()).not.toContain('bible');
-    expect(schovana.naUvodni).toEqual(['bible']);
-    const presunuta = getHomeLayout({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B, 'bible']], naUvodni: ['bible'] }, [A, B, 'bible']);
-    expect(presunuta.pages).toEqual([[A], [B, 'bible'], []]);
+  it('dlaždice ze seznamu jde rovnou na úvodní stránku (majitel ji na „Další" nenašel); ostatní nové dál na „Další"', () => {
+    const layout = sUvodni({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B], []] }, [A, B, D, C]);
+    expect(layout.pages).toEqual([[A, D], [B, C], []]);
+    expect(layout.overrides[D]).toMatchObject({ w: expect.any(Number), h: expect.any(Number) });
   });
-  it('bibli, kterou starší verze appky stihla uložit na „Další", přesune jednou na úvodní stránku (bez staré pozice)', () => {
+  it('dlaždici, kterou si někdo schoval nebo přesunul, plocha nechá, kde je', () => {
+    const schovana = sUvodni({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B]], hidden: [D] }, [A, B, D]);
+    expect(schovana.pages.flat()).not.toContain(D);
+    expect(schovana.naUvodni).toEqual([D]);
+    const presunuta = sUvodni({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B, D]], naUvodni: [D] }, [A, B, D]);
+    expect(presunuta.pages).toEqual([[A], [B, D], []]);
+  });
+  it('dlaždici, kterou starší verze appky stihla uložit na „Další", přesune jednou na úvodní stránku (bez staré pozice)', () => {
     const ulozena = {
-      rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B, 'bible']],
+      rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B, D]],
       // Na „Další" stála dole uprostřed — na úvodní stránce by visela pod prázdnými řádky.
-      overrides: { bible: { color: 'plum', w: 2, h: 1, x: 9, y: 5 }, [A]: { w: 1, h: 1, x: 0, y: 0 } },
+      overrides: { [D]: { color: 'plum', w: 2, h: 1, x: 9, y: 5 }, [A]: { w: 1, h: 1, x: 0, y: 0 } },
     };
-    const layout = getHomeLayout(ulozena, [A, B, 'bible']);
-    expect(layout.pages).toEqual([[A, 'bible'], [B], []]);
+    const layout = sUvodni(ulozena, [A, B, D]);
+    expect(layout.pages).toEqual([[A, D], [B], []]);
     // Stará pozice se zahodí — volné místo vedle A (A má šířku 1 = 3 sloupce), žádný překryv.
-    expect(layout.overrides.bible).toEqual({ color: 'plum', w: 2, h: 1, x: 3, y: 0 });
+    expect(layout.overrides[D]).toEqual({ color: 'plum', w: 2, h: 1, x: 3, y: 0 });
     expect(layout.overrides[A]).toMatchObject({ x: 0, y: 0 });
-    expect(layout.naUvodni).toEqual(['bible']);   // uloží se s plochou → příště zůstane, kam ji kdo dá
+    expect(layout.naUvodni).toEqual([D]);   // uloží se s plochou → příště zůstane, kam ji kdo dá
     // Po uložení (značka v ploše) už se nic nepřesouvá.
-    const poUlozeni = getHomeLayout({ ...ulozena, pages: [[A], [B, 'bible']], naUvodni: layout.naUvodni }, [A, B, 'bible']);
-    expect(poUlozeni.pages).toEqual([[A], [B, 'bible'], []]);
-    expect(poUlozeni.overrides.bible).toMatchObject({ x: 9, y: 5 });
+    const poUlozeni = sUvodni({ ...ulozena, pages: [[A], [B, D]], naUvodni: layout.naUvodni }, [A, B, D]);
+    expect(poUlozeni.pages).toEqual([[A], [B, D], []]);
+    expect(poUlozeni.overrides[D]).toMatchObject({ x: 9, y: 5 });
   });
-  it('bibli ve skupině, kterou si někdo udělal na „Další", nechá ve skupině', () => {
+  it('dlaždici ve skupině, kterou si někdo udělal na „Další", nechá ve skupině', () => {
     const ulozena = {
       rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], ['grp_knihy']],
-      groups: { grp_knihy: { memberIds: ['bible', B] } },
+      groups: { grp_knihy: { memberIds: [D, B] } },
     };
-    const layout = getHomeLayout(ulozena, [A, B, 'bible']);
+    const layout = sUvodni(ulozena, [A, B, D]);
     expect(layout.pages).toEqual([[A], ['grp_knihy'], []]);
-    expect(layout.groups.grp_knihy.memberIds).toEqual(['bible', B]);
+    expect(layout.groups.grp_knihy.memberIds).toEqual([D, B]);
   });
-  it('bez práva na bibli se nepřidá vůbec — a neuloží se ani značka, ať ji po povolení přesune', () => {
-    const layout = getHomeLayout({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B]] }, [A, B]);
-    expect(layout.pages.flat()).not.toContain('bible');
+  it('bez práva na dlaždici se nepřidá vůbec — a neuloží se ani značka, ať ji po povolení přesune', () => {
+    const layout = sUvodni({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A], [B]] }, [A, B]);
+    expect(layout.pages.flat()).not.toContain(D);
     expect(layout.naUvodni).toEqual([]);
-    // Stará verze mezitím bibli uložila na „Další" a správce ji pak povolil: přesune se jednou na úvodní stránku.
-    const povolena = getHomeLayout({ ...layout, pages: [[A], [B, 'bible']] }, [A, B, 'bible']);
-    expect(povolena.pages).toEqual([[A, 'bible'], [B], []]);
-    expect(povolena.naUvodni).toEqual(['bible']);
+    // Stará verze mezitím dlaždici uložila na „Další“ a správce ji pak povolil: přesune se jednou na úvodní stránku.
+    const povolena = sUvodni({ ...layout, pages: [[A], [B, D]] }, [A, B, D]);
+    expect(povolena.pages).toEqual([[A, D], [B], []]);
+    expect(povolena.naUvodni).toEqual([D]);
   });
   it('uložená značka zůstane i s id, které tahle verze nezná (z novější appky)', () => {
-    const layout = getHomeLayout({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A, 'bible'], [B]], naUvodni: ['bible', 'budouci'] }, [A, B, 'bible']);
-    expect(layout.naUvodni).toEqual(['bible', 'budouci']);
+    const layout = sUvodni({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[A, D], [B]], naUvodni: [D, 'budouci'] }, [A, B, D]);
+    expect(layout.naUvodni).toEqual([D, 'budouci']);
   });
 });
 
@@ -334,7 +346,7 @@ describe('ensurePositions / moveTileToCell / stepTileCell (volné pozicování)'
   // zbytečně komplikovalo).
   const P: Page = 'stock';
   const Q: Page = 'writeoffs';
-  const R: Page = 'sklo_promo';
+  const R: Page = 'history';
 
   it('doplní x/y dlaždicím bez pozice, řádkově podle pořadí na stránce', () => {
     const layout = getHomeLayout({ rozlozeniVerze: ROZLOZENI_VERZE, pages: [[P, Q, R]] }, [P, Q, R], [], COLS);

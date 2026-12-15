@@ -165,7 +165,7 @@ def dopln_vektory(
             stav = supa.rpc('bible_vektory_stav', {'p_model': MODEL})
         except ChybaSupabase as e:
             if 'PGRST202' in str(e) or 'HTTP 404' in str(e):
-                log('Vektory: databáze bible ještě nemá migraci 20261124000000_bible_vektory (appka → Systém → Databázové migrace → Databáze bible). Přeskočeno.')
+                log('Vektory: databáze bible ještě nemá migraci 20261124000000_bible_vektory (z appky ji od 15. 12. 2026 pustit nejde — blok je v úschově, viz archiv/pivovarska-bible/NAVRAT.md). Přeskočeno.')
                 return {'zpracovano': 0, 'preskoceno': 0, 'duvod': 'bez_migrace'}
             raise
         radek = stav[0] if isinstance(stav, list) and stav else {}

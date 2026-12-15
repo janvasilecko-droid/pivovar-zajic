@@ -1,28 +1,22 @@
-// 🙈 Dočasně skryté části aplikace (zatím se nenasazují, později se vrátí).
+// 🙈 Skryté a odstraněné části aplikace.
 // ---------------------------------------------------------------------------
-// Zadání 13. 10. 2026: „pojďme tu aplikaci ostrouhat — sanitační deníky, check
-// listy a Sklo, Etikety, Podtáčky zatím odstraň, ale ulož je, budeme je
-// později nasazovat." Kód zůstal celý; tady je jediné místo, kde se to
-// vypíná. Pro návrat stačí přepnout příslušný příznak na `true`.
+// ODSTRANĚNÉ (15. 12. 2026, majitel: „z aplikace odstraň někam do úschovy přebytečné věci: obchod, pivovarská
+// bible, exkurze, knihu jízd, sanitační deníky… funkce, který jsou rozdělaný a nepoužívají se, hlavně musí
+// fungovat čtení z WhatsAppu, objednávky, fasování celkově, tanky, závoz, kalkulačky, rozbor"): zdrojáky leží
+// v `archiv/` (postup návratu: archiv/README.md), v appce po nich nezbyla dlaždice, stránka ani odkaz.
+// Dřívější příznaky SANITACE_ZAPNUTA, SKLO_PROMO_ZAPNUTO a KALENDAR_ZAPNUT (od 13. 10. 2026 vypnuté) zanikly
+// s nimi — kód, který vypínaly, už v appce není. Data v databázi se nemazala.
 //
-//   SANITACE_ZAPNUTA   dlaždice Sanitace, Sanitační deníky (lahve, kegy,
-//                      výčepy, tanky), HACCP
-//   CHECKLISTY_ZAPNUTE Check-listy a úkoly před/po stáčením (KEG i Lahve,
-//                      plocha) — včetně brány „před uložením stáčení vyplň
-//                      checklist"
-//   SKLO_PROMO_ZAPNUTO Sklo, Etikety, Podtáčky
+// STÁLE SKRYTÉ (kód zůstává v živých tocích, proto se jen vypíná příznakem):
+//   CHECKLISTY_ZAPNUTE Check-listy a úkoly před/po stáčením (KEG i Lahve, plocha) — včetně brány „před
+//                      uložením stáčení vyplň checklist"
 //   CO2_ZAPNUTO        Foukání CO2 (dlaždice i kulaté tlačítko nahoře)
-//   KALENDAR_ZAPNUT    Kalendář & Upozornění
 //
 // Dlaždice „Nová obj." je jen záložka uvnitř Objednávek (+ spodní lišta),
 // ne dlaždice na ploše — viz DLAZDICE_JEN_V_OBJEDNAVKACH.
-export const SANITACE_ZAPNUTA = false;
 export const CHECKLISTY_ZAPNUTE = false;
-export const SKLO_PROMO_ZAPNUTO = false;
 /** Foukání CO2: dlaždice na ploše i kulaté tlačítko nahoře (13. 10. 2026). */
 export const CO2_ZAPNUTO = false;
-/** Kalendář & Upozornění (dlaždice, stránka). */
-export const KALENDAR_ZAPNUT = false;
 /**
  * Úprava skladu (týdenní počítání od 20. 10. 2026) jako reset skladu.
  * 14. 10. se vypnulo kvůli zrušeným pondělním inventurám; 20. 10. se počítání
@@ -32,19 +26,33 @@ export const KALENDAR_ZAPNUT = false;
  */
 export const TYDENNI_INVENTURA_DO_SKLADU = true;
 
-const SANITACE = ['haccp', 'sanitation_log', 'sanitace_lahve', 'sanitace_kegy', 'sanitace_vycepy'];
+/**
+ * Stránky, které v aplikaci od 15. 12. 2026 nejsou (zdrojáky v `archiv/`). Starý záznam v historii
+ * prohlížeče, uložené místo po aktualizaci nebo odkaz na ně nesmí skončit na prázdné obrazovce — vedou
+ * na Domů (App.tsx). Jména jsou textem, protože typ `Page` je už neobsahuje.
+ */
+export const ODSTRANENE_STRANKY: readonly string[] = [
+  'obchod',
+  'bible',
+  'exkurze',
+  'kniha_jizd',
+  'haccp',
+  'sanitation_log',
+  'sanitace_lahve',
+  'sanitace_kegy',
+  'sanitace_vycepy',
+  'checklists',
+  'sklo_promo',
+  'calendar',
+  'feedback',
+];
 
-/** Stránky, které se zatím nikde nenabízejí (plocha, hledání) a nejdou otevřít. */
+/** Stránky, které se nikde nenabízejí (plocha, hledání) a nejdou otevřít. */
 export function skryteStranky(): string[] {
-  return [
-    ...(SANITACE_ZAPNUTA ? [] : SANITACE),
-    ...(CHECKLISTY_ZAPNUTE ? [] : ['checklists']),
-    ...(SKLO_PROMO_ZAPNUTO ? [] : ['sklo_promo']),
-    ...(KALENDAR_ZAPNUT ? [] : ['calendar']),
-  ];
+  return [...ODSTRANENE_STRANKY];
 }
 
-export const jeStrankaSkryta = (id: string): boolean => skryteStranky().includes(id);
+export const jeStrankaSkryta = (id: string): boolean => ODSTRANENE_STRANKY.includes(id);
 
 /** Dlaždice, které na ploše nejsou, ale zůstávají jako záložka jiné obrazovky. */
 export const DLAZDICE_JEN_V_OBJEDNAVKACH: string[] = ['orders_entry'];

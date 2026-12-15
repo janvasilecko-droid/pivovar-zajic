@@ -51,7 +51,6 @@ vi.mock('../lib/sdilenaData', () => ({
 }));
 vi.mock('../components/CekaNaOdpocet', () => ({ default: () => null }));
 vi.mock('../components/SkladZalozky', () => ({ SkladZalozky: () => null }));
-vi.mock('./SkloPromoScreen', () => ({ default: () => null }));
 vi.mock('../components/AnnouncementManagerModal', () => ({ AnnouncementManagerModal: () => null }));
 vi.mock('../components/QuickCountModal', () => ({ QuickCountModal: () => null }));
 

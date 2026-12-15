@@ -965,7 +965,7 @@ def doplnit_dodatky(supa: Supa, konec: float, max_dokumentu: int = DODATKU_ZA_BE
         cekaji = supa.rpc('bible_bez_dodatku', {'p_verze': dodatek_mod.VERZE, 'p_limit': max_dokumentu}) or []
     except ChybaSupabase as e:
         if any(k in str(e) for k in ('PGRST202', 'PGRST205', '42883', '42P01')):
-            log(f'Dodatky stran: chybí migrace bible {DODATKY_MIGRACE} (appka → Systém → Databázové migrace → Databáze bible).')
+            log(f'Dodatky stran: chybí migrace bible {DODATKY_MIGRACE} (z appky ji od 15. 12. 2026 pustit nejde — blok je v úschově, viz archiv/pivovarska-bible/NAVRAT.md).')
         else:
             log(f'Dodatky stran: seznam knih se nepodařilo načíst ({e}).')
         return 0
@@ -1042,8 +1042,8 @@ def _beh() -> int:
         nastaveni = nacti_nastaveni(supa)
     except ChybaSupabase as e:
         if any(k in str(e) for k in ('PGRST205', '42P01')):
-            log(f'Databáze bible ještě nemá tabulky: spusť migraci {MIGRACE} '
-                '(appka → Systém → Databázové migrace → Databáze bible). Konec bez chyby.')
+            log(f'Databáze bible ještě nemá tabulky: chybí migrace {MIGRACE} '
+                '(z appky ji od 15. 12. 2026 pustit nejde — blok je v úschově, viz archiv/pivovarska-bible/NAVRAT.md). Konec bez chyby.')
             return 0
         # Holé 404 bez kódu PostgRESTu = špatná adresa projektu, ne chybějící migrace.
         log(f'Databáze bible neodpovídá ({e}) — zkontroluj BIBLE_URL a BIBLE_KLIC.')
@@ -1220,7 +1220,7 @@ def prekladej(supa: Supa, prepisovac: Prepisovac, nastaveni: dict, konec: float)
                 'select': 'pdf_index,text', 'dokument_id': f'eq.{id_}', 'preklad_platny': 'is.false'}, razeni='pdf_index')
         except ChybaSupabase as e:
             if '42703' in str(e):
-                log(f'Překlad čeká na migraci {PREKLAD_MIGRACE}: appka → Systém → Databázové migrace → Databáze bible.')
+                log(f'Překlad čeká na migraci {PREKLAD_MIGRACE} (z appky ji od 15. 12. 2026 pustit nejde — blok je v úschově, viz archiv/pivovarska-bible/NAVRAT.md).')
                 return souhrn
             log(f'Překlad dokumentu {id_}: strany nejde načíst ({e}).')
             continue
@@ -1325,7 +1325,7 @@ def prekladej_kapitoly(supa: Supa, prepisovac: Prepisovac, nastaveni: dict, kone
                     'select': 'id,nazev', 'dokument_id': f'eq.{id_}', 'nazev_cs': 'is.null'}, razeni='poradi')
             except ChybaSupabase as e:
                 if '42703' in str(e):
-                    log(f'Překlad kapitol čeká na migraci {KAPITOLY_MIGRACE}: appka → Systém → Databázové migrace → Databáze bible.')
+                    log(f'Překlad kapitol čeká na migraci {KAPITOLY_MIGRACE} (z appky ji od 15. 12. 2026 pustit nejde — blok je v úschově, viz archiv/pivovarska-bible/NAVRAT.md).')
                     return souhrn
                 log(f'Kapitoly knihy {id_}: nejde načíst ({e}).')
                 continue
@@ -1482,7 +1482,7 @@ def pis_prehledy(supa: Supa, prepisovac: Prepisovac, nastaveni: dict, konec: flo
                       for r in supa.vyber_vse('bible_prehledy', {'select': 'klic,otisk'}, razeni='klic')}
     except ChybaSupabase as e:
         if any(k in str(e) for k in ('PGRST205', '42P01')):
-            log(f'Přehledy čekají na migraci {PREHLEDY_MIGRACE}: appka → Systém → Databázové migrace → Databáze bible.')
+            log(f'Přehledy čekají na migraci {PREHLEDY_MIGRACE} (z appky ji od 15. 12. 2026 pustit nejde — blok je v úschově, viz archiv/pivovarska-bible/NAVRAT.md).')
         else:
             log(f'Přehledy: nejde načíst ({e}).')
         return souhrn
@@ -1591,8 +1591,8 @@ def dopln_vektory_beh(supa: Supa, ucet: naklady.Ucet, konec: float, limit_db_baj
     try:
         naklady.cena_usd(vektory_mod.MODEL, {}, ucet.cenik)
     except naklady.ChybiCenik:
-        log(f'Vektory: model {vektory_mod.MODEL} nemá v bible_nastaveni ceník — pusť migraci 20261124000000_bible_vektory '
-            '(appka → Systém → Databázové migrace → Databáze bible). Přeskočeno.')
+        log(f'Vektory: model {vektory_mod.MODEL} nemá v bible_nastaveni ceník — chybí migrace 20261124000000_bible_vektory '
+            '(z appky ji od 15. 12. 2026 pustit nejde — blok je v úschově, viz archiv/pivovarska-bible/NAVRAT.md). Přeskočeno.')
         return None
     return vektory_mod.dopln_vektory(
         supa, klic, ucet, lambda: zapis_naklady(supa, ucet, None, ucel='vektory'), konec,

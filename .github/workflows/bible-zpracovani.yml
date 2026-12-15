@@ -240,7 +240,7 @@ jobs:
             rm -f preklad.json
           elif jq -e '.code == "PGRST205" or .code == "42P01"' odpoved.json > /dev/null 2>&1; then
             echo "prace=ne" >> "$GITHUB_OUTPUT"
-            echo "Databáze bible ještě nemá tabulky — spusť migraci v appce: Systém → Databázové migrace → Databáze bible." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "Databáze bible ještě nemá tabulky. Migrace bible se z appky od 15. 12. 2026 pouštět nedají (blok „Databáze bible“ je v úschově, viz archiv/pivovarska-bible/NAVRAT.md) — jak dál, rozhodne majitel." | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "Projekt bible odpověděl HTTP $kod — zkontroluj secret BIBLE_SUPABASE_SERVICE_ROLE_KEY." | tee -a "$GITHUB_STEP_SUMMARY"
             exit 1
@@ -271,7 +271,7 @@ jobs:
               echo "### ⚠️ Čekající migrace databáze bible"
               for n in $cekaji; do echo "- \`$n\`"; done
               echo ""
-              echo "Spusť je v appce: https://zajic-pivovar.pages.dev/?page=audit → Databázové migrace → blok **Databáze bible** → „Spustit všech … po řadě“."
+              echo "Z appky je pustit nejde: blok **Databáze bible** je od 15. 12. 2026 v úschově (viz archiv/pivovarska-bible/NAVRAT.md). Soubory migrací leží v bible/supabase/migrations; jak je pustit, rozhodne majitel."
             } | tee -a "$GITHUB_STEP_SUMMARY"
           else
             echo "Všechny migrace bible běží."

@@ -182,7 +182,7 @@ export function OrderCard({ o, items, stockRemainingForOrder, nadPocetMalychSudu
             </span>
           )}
           {/* 📍 Kam se veze — jen u odběratele s víc místy závozu (Radek: Praha / Hradec).
-              Nevybrané místo je vidět, ať se dá doplnit dřív, než ho počítá Kniha jízd. */}
+              Nevybrané místo je vidět, ať se dá doplnit dřív, než se podle něj naviguje Rozvoz. */}
           {(() => {
             const odberatel = places.find((p) => p.id === o.place_id);
             if (!maViceMist(odberatel)) return null;

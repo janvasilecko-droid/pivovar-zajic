@@ -22,6 +22,9 @@ export default defineConfig({
       '**/cypress/**',
       '**/.{idea,git,cache,output,temp}/**',
       '**/whatsapp-bridge/**',
+      // Úschova nepoužívaných částí appky (15. 12. 2026) — zdrojáky a jejich testy
+      // jsou jen uložené, nejsou zapojené do appky, takže se nespouštějí.
+      '**/archiv/**',
       '**/.claude/**',
       '**/{karma,rollup,webpack,vite,vitest,jest,ava,babel,nyc,cypress,tsup,build}.config.*'
     ],
