@@ -67,10 +67,26 @@ function NahledOdberatelu({ rezim = 'jeden' }: { rezim?: 'jeden' | 'podil' }) {
     }
   }
   // 📊 Celek pro „Podíl z celku" (14. 12. 2026): navíc jedno jméno ze starých tabulek, které ještě není přiřazené, a stáčení po měsících.
-  orders.push({ id: 'no-x', place_name: 'Neznámé jméno', delivery_date: `${dnes.slice(0, 7)}-01`, order_date: `${dnes.slice(0, 7)}-01`, status: 'archiv' });
-  orderItems.push({ order_id: 'no-x', beer_id: 'b-12sv', package_id: 'p-keg30', quantity: 3 });
+  const nepriraz = { id: 'no-x', place_name: 'Neznámé jméno', delivery_date: `${dnes.slice(0, 7)}-01`, order_date: `${dnes.slice(0, 7)}-01`, status: 'archiv' };
+  const neprirazPolozky = [{ order_id: 'no-x', beer_id: 'b-12sv', package_id: 'p-keg30', quantity: 3 }];
   orderItems.push({ order_id: 'no-0', beer_id: 'b-11sv', package_id: 'p-lah05', quantity: 60 });
   orderItems.push({ order_id: 'no-1', beer_id: 'b-11sv', package_id: 'p-lah05', quantity: 120 });
+  // Skutečný seznam má kolem šedesáti odběratelů — v pohledu „Podíl z celku" jich je tolik i tady, ať je vidět, jak se vybírá.
+  if (rezim === 'podil') {
+    // Dlouhá jména (revize 14. 12. 2026): u osy grafu se mají zalomit podle šířky písma, ne uříznout po osmnácti znacích.
+    ['Restaurace a penzion U Zlatého Lva', 'HOSPODA NA VÝHLEDECH SPOLEK PŘÁTEL PIVA', 'WWWWWWWWWWWWWWWWWWWWWWWW'].forEach((jmeno, k) => {
+      const id = `no-d${k}`;
+      const den = `${dnes.slice(0, 4)}-${String(8 + k).padStart(2, '0')}-12`; // srpen, září, říjen (dvouciferný měsíc)
+      orders.push({ id, place_name: jmeno, delivery_date: den, order_date: den, status: 'nova' });
+      orderItems.push({ order_id: id, beer_id: 'b-12sv', package_id: 'p-keg30', quantity: 20 - k * 5 });
+    });
+    for (let i = 1; i <= 55; i++) {
+      const id = `no-m${i}`;
+      const den = `${dnes.slice(0, 4)}-${String((i % 6) + 7).padStart(2, '0')}-10`;
+      orders.push({ id, place_name: `Hospoda ${String(i).padStart(2, '0')}`, delivery_date: den, order_date: den, status: 'nova' });
+      orderItems.push({ order_id: id, beer_id: 'b-12sv', package_id: 'p-keg30', quantity: 1 + (i % 4) });
+    }
+  }
   const sudy: any[] = [];
   const lahve: any[] = [];
   for (let m = 0; m < 6; m++) {
@@ -78,7 +94,7 @@ function NahledOdberatelu({ rezim = 'jeden' }: { rezim?: 'jeden' | 'podil' }) {
     sudy.push({ entry_date: den, beer_id: 'b-12sv', package_id: 'p-keg50', quantity: 24 }, { entry_date: den, beer_id: 'b-11sv', package_id: 'p-keg30', quantity: 20 }, { entry_date: den, beer_id: 'b-12tm', package_id: 'p-keg20', quantity: 8 });
     lahve.push({ entry_date: den, beer_id: 'b-11sv', package_id: 'p-lah05', quantity: 400 });
   }
-  const celek = { objednavky: orders, polozky: orderItems, sudy, lahve, neprirazenych: 1 };
+  const celek = { objednavky: [...orders, nepriraz], polozky: [...orderItems, ...neprirazPolozky], sudy, lahve, neprirazenych: 1 };
   const sloucena = new Map([['Lokálka Říčany', ['Dadali', 'Jona']]]);
   // Pohled a výběr se pamatují v telefonu — scénář je nastaví napevno, ať vypadá pokaždé stejně.
   ulozJson('statistika_odberatele_rezim', rezim);

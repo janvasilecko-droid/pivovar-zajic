@@ -373,6 +373,80 @@
 - Jména ze starých tabulek, která jsou jen varianta názvu odběratele (a nejsou přiřazená), přiřazuje správce tlačítkem
   „Přiřadit odběratele" nahoře ve Statistika → Odběratelé — Claude je nepřiřazuje (pravidlo „Data neopravuj").
 
+## Statistika → Odběratelé: grafy podílu a výběr odběratelů na telefonu (14. 12. 2026)
+- Majitel 14. 12. 2026: „udělej u odběratelů i grafy, ve kterých bude znázorněno, jaký odběratel má kolik % odběru celkem,
+  atd." Pod kartou „Podíl z celku" jsou dvě karty (`GrafyPodilu.tsx`, data `lib/podilGrafy.ts`): **Kdo kolik odebírá**
+  (žebříček: 10 největších + **všichni** vybraní, zbytek jako „Ostatní (N)" — celý název „Ostatní odběratelé (N)" je v bublině
+  a v tabulce, nepřiřazená jména ze starých tabulek zvlášť; pohled Podíl | Sudy × lahve, volba v `statistika_podil_graf`)
+  a **Podíl vybraných po měsících** (jen když je někdo vybraný a má v období odběr; čárkovaně průměr za období, běžící měsíc
+  světleji, měsíc bez odběru sloupec nemá). Pod každým grafem je rozbalovací tabulka s týmiž čísly. Co se do odběru počítá,
+  je na jednom místě (`radkyOdberu` v `lib/podilOdberatele.ts`) — žebříček, měsíce i tabulka podílu čtou z něj; pravidlo se
+  mění tam, ne v grafu. **Grafy počítají vždy z odběru všech objednávek** (ne z výstavu) a přepínač „Podíl z" nad nimi je
+  neovlivní — věta pod nadpisem to říká. Pod tabulkou podílu je ještě graf **Letos a loni** (`PodilLetosLoni.tsx`,
+  `lib/podilLetosLoni.ts`; majitel 14. 12. 2026 v jiné relaci: „dej tam ať si můžu taky kouknout na graf letos a loni na podíl
+  z výstavu"), ten se přepínačem „Podíl z" řídí. Je-li přepnuto na Výstav, má jiný základ než můj „Podíl vybraných po měsících" a
+  čísla po měsících se liší — poznámka pod mým grafem to říká (`grafLetosLoniZVystavu`). Dva grafy po měsících vedle sebe vznikly
+  ze dvou různých relací, ne z rozhodnutí majitele; jestli jeden schovat nebo sloučit, rozhodne majitel (zatím se neptalo).
+- **Procenta se v grafu nezaokrouhlují předem** (`pct = podil * 100`): zaokrouhluje je jedině `formatPodilu`, takže popisek,
+  bublina i tabulka ukážou totéž číslo (dvojí zaokrouhlení z 10,48 % udělalo „11 %"). V Sudy × lahve nese popisek ta řada,
+  která u řádku není nulová („jen sudy" na řadě Sudy, „1,6 % lahve" / „jen lahve" na řadě Lahve) — recharts nulový sloupec
+  nekreslí. Obrys popisků měsíců (`paintOrder="stroke"` v barvě karty) brání tomu, aby je čárkovaný průměr přeškrtl.
+- **Jména odběratelů u osy se zalamují podle skutečné šířky písma** (`lib/sirkaTextu.ts`: tabulka šířek znaků v em, naměřená
+  prohlížečem na Plus Jakarta Sans řez 800; odhad celých řetězců sedí na ±0,6 %): nejvýš dva řádky, co se nevejde, končí „…",
+  celé jméno je v bublině a v tabulce. Dřív se krátilo na 18 znaků — „Restaurace a penzion U Zlatého Lva" vlevo vyjelo z plátna,
+  u velkých písmen o 30 px. Osa má `tickSize={0}` a šířku řádku `MAX_SIRKA_JMENA`; změníš-li šířku osy nebo písmo, změř to
+  znovu (`GrafyPodilu.kresleni.test.tsx` kontroluje, že žádný řádek není širší než osa). **Náhledový server složku `public/`
+  nevydává, takže se v něm písmo aplikace nenačte** a měření pixelů je s náhradním písmem — v Playwrightu vydej
+  `/fonts/*.woff2` z `public/fonts` přes `page.route`. Tabulka pod žebříčkem má tři sloupce (odběratel s podřádkem „sudy X % ·
+  lahve Y %", odběr, podíl); pět sloupců bylo na telefonu 360 px širších než karta a mělo vlastní vodorovný posuvník.
+  Shrnutí „Čísla ke grafu" je `min-h-[44px]` (v px, ne v rem — hustota S ji jinak zmenší na 33 px).
+- **Popisky nad sloupci podle měsíce, ne podle pořadí.** Recharts nekreslí sloupec s nulovou nebo chybějící hodnotou, takže se
+  pořadí popisků posune, a do kreslící funkce (`LabelList content`) se řádek dat vůbec nepředává (jen `value` a `index`). Text
+  se proto předpočítá ve `valueAccessor` (ten řádek dat dostane — `textPopisku`). Běžné testy popisky neuvidí (v jsdom nemá
+  graf rozměr), proto je `GrafyPodilu.kresleni.test.tsx`: graf dostane pevnou velikost, nakreslí se a čte se text v SVG.
+  Stejnou vadu má starší `popisekSloupcu` v `StatistikaVystav.tsx`: u odběratele s prázdnými úvodními měsíci chybí v grafu
+  „Odběr po měsících" popisky hodnot — sjednotit jen na přání majitele.
+- **Popisky sousedních měsíců se nesmí překrývat** (`lib/popiskyMesicu.ts`, revize 14. 12. 2026: na telefonu 360 px se „62 %" posledního
+  ukončeného a „57 %" běžícího měsíce dotýkaly, u dvou let měsíců ležely přes sebe). Popisek má nejvyšší ukončený měsíc, poslední
+  ukončený a běžící (pravidlo jako ve Výstavu); zkouší se v tomto pořadí a ten, který by se s už přijatým dotýkal, vypadne — na
+  telefonu s dvanácti měsíci tedy popisek běžícího měsíce chybí, jeho hodnota je v bublině a v tabulce „Čísla po měsících".
+  Odstup sloupců = (šířka plátna − 8 − 50) / počet měsíců; šířku hlásí `ResponsiveContainer` přes `onResize`, a dokud ji nezná,
+  nic se nevynechává (`indexyPopiskuBezPrekryvu` s neznámým odstupem dá totéž co `indexyPopisku`, hlídá test). Šířka popisku
+  se odhaduje z tabulky písma (`sirkaTextu`, zná i pevnou mezeru „47 %" — jinak by byla neznámým znakem 0,9 em). Pokud změníš
+  okraj, šířku osy nebo písmo popisků, změň konstanty nahoře v `GrafyPodilu.tsx` (jedno místo) a změř to v prohlížeči.
+  `GrafyPodilu.kresleni.test.tsx` šířku plátna „měří" (`plato.sirka`), ostatní testy ji nemají.
+- **Čitelnost grafů** (revize 14. 12. 2026): legenda ukazuje jen to, co v grafu je („Vybraní", „Další odběratelé" jen když je
+  nějaký nevybraný jmenovaný odběratel, „Ostatní (součet) a nepřiřazená jména"). Šedé sloupce žebříčku mají tenký tmavší obrys
+  (`OBRYS_SEDE`): výplň sama má proti kartě jen 1,5–2,6 : 1, obrys přes 4,5 : 1 (hranice sloupce musí mít aspoň 3 : 1).
+  Běžící měsíc je světlejší s čárkovaným obrysem plné barvy (jen světlost by v tmavém režimu splynula). Každý `BarChart` má
+  `title` a `desc` (čtečka ohlásí graf a odkáže na tabulku s čísly), bublina `separator=": "` a v Sudy × lahve `itemSorter`
+  (Sudy před Lahve). Hodnotu každého měsíce, i bez popisku, ukáže klepnutí prstem na sloupec (bublina; ověřeno emulací dotyku
+  360 px, i při více klepnutích po sobě) a najdeš ji v tabulce pod grafem.
+- **Výběr odběratelů bez vnitřního posuvníku a bez posouvání seznamu pod prstem** (majitel 14. 12. 2026 se snímkem telefonu
+  nejdřív „ten sroller se blbě na telefonu posouvá", po nasazení v2.1092 znovu: „ten posuvník nefunguje, ať se dostanu ke všem
+  odběratelům, vymysli to nějak líp na telefon"): `VyberOdberatelu.tsx`. Shora: hledání (bez háčků; lupa VEDLE pole) → „Největších
+  5 / Zrušit výběr" → řádek „Vybráno N z M" s přepínačem „Ukázat všechny (N)" / „Ukázat méně" (drží výšku 44 px i při
+  hledání, kdy přepínač zmizí) → chipy od největšího odběru (12 hned, „Ukázat všechny" rozbalí všechny do stránky, při hledání se
+  ukážou všichni nalezení) → pod seznamem „Vybraní mimo zobrazený seznam" (jen když takoví jsou, klepnutím na × se odeberou).
+  **Nic nad seznamem se při klepnutí nesmí hýbat** — první verze měla blok „Vybraní" NAD chipy a každý nový řádek vybraných
+  posunul seznam o 31–50 px pod prstem; při rychlém klepání po souřadnicích čtvrté klepnutí vypnulo jiného odběratele. Vybraný
+  chip je stejně velký jako nevybraný (`btn-amber border border-transparent` proti `btn-ghost` s rámečkem) — jinak se po
+  klepnutí o 2 px přeskládal zbytek řádku. Změřeno na emulovaném telefonu (360 / 411 px, hustota S i M, světlý i tmavý):
+  osm klepnutí podle souřadnic z jednoho měření trefilo osm zamýšlených odběratelů, žádný chip se neposunul. Okno s vlastním
+  posuvníkem (`max-h-*` + `overflow-y-auto`) uvnitř posuvné stránky na dotykovém displeji zachytává tah a stránka se nehýbe —
+  nevracet, test to hlídá (třídy i `style`, a to na výběru i na všech jeho předcích: `PodilOdberatelu.test.tsx`). Ovládání
+  z klávesnice a čtečkou: po odebrání chipu dole přejde fokus na dalšího vybraného v řádku, po odebrání posledního (i po „Zrušit
+  výběr") na „Největších 5"; tlačítka odebrání mají text „Odebrat" jen pro čtečku (`sr-only`, ne `aria-label`, ať se hlas
+  nerozchází s viditelným názvem) a „Vybráno N z M" je `role="status"`.
+- **Hustota zobrazení S / XS rušila levý odstup polí s ikonou** (`index.css`): pravidlo hustoty nastavovalo všem polím
+  `padding-left/right` s `!important`, takže `!pl-9` u hledání s lupou se smrštilo na ~5 px a lupa seděla přes text (majitel má
+  hustotu S). Teď hustota odsazuje jen pole, která si vodorovný odstup nezadala (`:not([class*="px-"])…`, stejně jako mobilní
+  pravidlo výš v témže souboru). Týká se všech polí s ikonou (hledání v Odběratelích, Archivu, Haccp, Inventuře, Vrácení piva…);
+  pole s vlastním `px-*` (kolem 50 míst, `!px-1.5` až `!px-3`) si při hustotě S/XS ponechají svůj odstup místo vynuceného
+  5,2 px (S, 0,4 rem při písmu 13 px) / 3,6 px (XS, 0,3 rem při 12 px). `hustotaPoli.test.ts` čte CSS a kontroluje každý ze tří
+  výběrů (`.input`, `select`, holý `input`) zvlášť a přesnou hodnotu — kdyby výjimka zmizela jen z jednoho, lupa by zase přejela
+  přes text.
+
 ## Procenta tanku
 - Majitel 3. 12. 2026: „U stavu tanku vždycky ukazuj procenta z 75 hl, což je kapacita tanku." Stav náplně (Plocha —
   `PrehledTankuPlocha.tsx`, Sklep — `Cellar.tsx`, `UkazatelPlnosti`) je vždy z kapacity nádoby (`kapacitaTanku` v

@@ -97,7 +97,7 @@ export function vycet(slova: string[]): string {
 }
 
 /** „lis 26" — popisek osy. */
-function zkratkaMesice(klic: string): string {
+export function zkratkaMesice(klic: string): string {
   return `${MESICE_ZKR[Number(klic.slice(5, 7)) - 1] ?? klic} ${klic.slice(2, 4)}`;
 }
 
