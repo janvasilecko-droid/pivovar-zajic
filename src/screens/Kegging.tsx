@@ -65,6 +65,7 @@ import VyberObalu from '../components/VyberObalu';
 import { nactiSdilenouTabulku } from '../lib/sdilenaData';
 import { UpravyStaceniZInventury } from '../components/UpravyStaceniZInventury';
 import { PruhUlozeni } from '../components/PruhUlozeni';
+import { vytvorUlozeni } from '../lib/ulozeniFormulare';
 
 // Stahuje se až při otevření — viz komentář u lazy() v Orders.tsx.
 const ImportKeggingFromImage = lazy(() => import('../components/ImportKeggingFromImage').then((m) => ({ default: m.ImportKeggingFromImage })));
@@ -207,6 +208,8 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
   const [expandedKegBeerId, setExpandedKegBeerId] = useState<string | null>(null);
   const expandedKegBeer = beers.find((b) => b.id === expandedKegBeerId) ?? null;
   const [saving, setSaving] = useState(false);
+  // 🔒 Uložení stáčení běží vždy jen jedno a každý řádek formuláře se uloží jednou (lib/ulozeniFormulare.ts).
+  const [ulozeni] = useState(vytvorUlozeni);
 
   // 📅 Který den v panelu zápisu prohlížíme — „tyden" je souhrn přes celý
   // týden (výchozí), jinak 'po'…'ne' nebo BEZ_TERMINU. Stejný přepínač jako
@@ -1124,8 +1127,23 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
   // v krokovém panelu) může ověřit, jestli se
   // zápis opravdu zapsal, nebo ho něco zablokovalo (checklist, zrušená
   // otázka „opravdu?"), a podle toho dlaždici zavřít, nebo ji necháte otevřenou.
+  //
+  // 🔒 Uložení běží vždy jen jedno: 2. 12. 2026 se jedno stočení zapsalo dvakrát za tři vteřiny, protože „Hotovo"
+  // u dalšího piva za chodu předchozího uložení (zámek `saving` se nastavuje až po dialozích a „Hotovo" ho
+  // nehlídá) poslalo znovu i jeho řádky. Teď „Hotovo" za chodu počká na konec a pustí se po něm, s nejnovějším
+  // stavem obrazovky (proto přes ref). Viz lib/ulozeniFormulare.ts.
+  const ulozRef = useRef(ulozStaceni);
+  ulozRef.current = ulozStaceni;
+  // Řádky formuláře z posledního vykreslení — odložené uložení čte přesně ty (viz `oznac` níž).
+  const vykreslenoRef = useRef({ radky: entryRows, foto: fotoDny });
+  vykreslenoRef.current = { radky: entryRows, foto: fotoDny };
   async function add(e?: React.FormEvent): Promise<boolean> {
     e?.preventDefault();
+    return ulozeni.spust(async (cekalo) => {
+      try { return await ulozRef.current(cekalo); } finally { setSaving(false); }
+    });
+  }
+  async function ulozStaceni(cekalo: boolean): Promise<boolean> {
     setErr(null);
     // Checklist se váže na SKUTEČNÉ dnešní datum (businessDateISO), ne na
     // editovatelné pole "Datum stáčení" (`date`) — jinak by šlo bránu obejít
@@ -1143,19 +1161,26 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
     // v seznamu, ale všechny skladové výpočty ho přeskočí (filtrují
     // `if (!beer_id || !package_id) return`), takže stočená šarže nikde
     // nepřibude a sklad zůstane trvale podhodnocený.
-    const bezPiva = entryRows.filter((r) => !r.beerId && (r.pkgId || Number(r.qty) > 0));
+    // Co se už uložilo, se podruhé nenabídne — ani ze starého stavu obrazovky, který se po zápisu ještě nestihl překreslit.
+    const radky = ulozeni.neulozene(entryRows);
+    const bezPiva = radky.filter((r) => !r.beerId && (r.pkgId || Number(r.qty) > 0));
     if (bezPiva.length > 0) {
       setErr('U každého vyplněného řádku vyberte pivo — bez něj by se stočení nepromítlo do skladu.');
       return false;
     }
     // Zapisuje se formulář (na jeho datum) a řádky z fotky po dnech (každý na svůj den).
     const radekKZapisu = (r: RowInput) => !!r.beerId && !!r.pkgId && Number(r.qty) > 0;
-    const zFotky = fotoDny.filter((r) => radekKZapisu(r) && platnyDen(r.datum) !== null);
+    const zFormulare = radky.filter(radekKZapisu);
+    const zFotky = ulozeni.neulozene(fotoDny).filter((r) => radekKZapisu(r) && platnyDen(r.datum) !== null);
     const filled: RadekFoto[] = [
-      ...entryRows.filter(radekKZapisu).map((r) => ({ ...r, datum: date })),
+      ...zFormulare.map((r) => ({ ...r, datum: date })),
       ...zFotky,
     ];
-    if (filled.length === 0) { setErr('Vyplň alespoň jeden řádek (pivo, obal a množství).'); return false; }
+    if (filled.length === 0) {
+      // Odložené „Hotovo": člověk mezitím mohl formulář vyprázdnit — to není chyba, jen není co ukládat.
+      if (!cekalo) setErr('Vyplň alespoň jeden řádek (pivo, obal a množství).');
+      return false;
+    }
 
     // 📅 Den, který teprve bude: stáčení se zapisuje, až když proběhlo, takže datum dopředu
     // je skoro vždy přehmat v kalendáři — a Sklad ho do toho dne nepočítá (14. 12. 2026: šest
@@ -1300,6 +1325,20 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
     const { data: vlozene, error } = await supabase.from('kegging').insert(payloads).select('id, beer_id, quantity, package_id, cellar_tank_id, entry_date');
     if (error) { setSaving(false); setErr(error.message); return false; }
 
+    // 🧹 Uložené řádky pryč z formuláře HNED, ne až po odečtech z tanku (na slabém signálu pár vteřin, ve kterých
+    // šly uložit podruhé). Co člověk mezitím napsal nebo přepsal, zůstane (u přepsaného počtu jen rozdíl).
+    // Poznamenat se musí tady a hned: odložené „Hotovo" začne v témže okamžiku, kdy tohle uložení skončí, a bere
+    // řádky z posledního vykreslení — v tom jsou uložené řádky ještě vidět. Překreslení po `setEntryRows` přijde
+    // až potom (a když se obrazovka zavřela, nepřijde vůbec).
+    ulozeni.oznac(vykreslenoRef.current.radky, entryRows, zFormulare);
+    ulozeni.oznac(vykreslenoRef.current.foto, fotoDny, zFotky, { rozdil: false });
+    // Rozepsaný zápis v telefonu se maže tady, ne až na konci: obrazovka může být mezitím zavřená a po návratu
+    // by nabídla už uložené řádky. Zbyde-li ve formuláři něco nového, zapíše ho zpátky samo zrcadlení rozepsaného.
+    smazKoncept(KLIC_ROZEPSANE);
+    setEntryRows((rs) => ulozeni.zbytek(rs, entryRows, zFormulare).map((r) => r ?? emptyItem()));
+    setFotoDny((rs) => ulozeni.zbytek(rs, fotoDny, zFotky, { rozdil: false }).filter((r): r is RadekFoto => r !== null));
+    setNote((n) => (n === note ? '' : n));
+
     // 🍺 Jantar: tmavá složka (20 %) z tanku tmavého — jen u řádků, které se
     // opravdu odečetly ze Světlé (bez tanku zůstávají celé „bez tanku").
     const { tmava } = pivaJantaru(beers);
@@ -1342,8 +1381,7 @@ export default function KeggingScreen({ setPage, mode = 'all', initialSubTab }: 
     // Odemknout tlačítko až TEĎ — dřív se odemklo hned po vložení stáčení,
     // takže dvojklik stihl uložit zápis dvakrát.
     setSaving(false);
-    setEntryRows(emptyRows()); setFotoDny([]); setNote(''); setErr(null);
-    smazKoncept(KLIC_ROZEPSANE);
+    setErr(null);
     // Bez potvrzovacího „Uloženo… Vrátit zpět" — stáčí se průběžně a po
     // každém zápisu (klidně desetkrát za směnu) by to okno jen zdržovalo.
     // Zpětná vazba, že se to uložilo, je tichá: karta se orámuje (`flash`

@@ -525,6 +525,37 @@
   (Stáčení KEG / lahví → Přehled, Prodejna, Přefuk). Závoz, akce, dorovnání inventury, inventura a „sud na lahve" se
   nepočítají (budoucí den mají právem). Jen ukazuje, nic neopravuje (pravidlo „Data neopravuj").
 
+## Zdvojené uložení stáčení — jedno uložení naráz (15. 12. 2026)
+- Majitel 15. 12. 2026 (zjištěno čtením databáze): 2. 12. se do `kegging` zapsalo totéž pivo dvakrát za sebou během tří vteřin,
+  podruhé s řádkem jiného piva navíc. Sklad ukazoval sudy navíc, z tanku se odečetl objem dvakrát a výstav vyšel vyšší. Data se
+  neopravovala (pravidlo „Data neopravuj"): zdvojené řádky opraví majitel v appce (Stáčení KEG → Přehled).
+- **Příčina (zreprodukovaná testem):** „Hotovo — uložit" v okně s kusy volá `add()` mimo tlačítko „Uložit stáčení" (to se při
+  ukládání zamyká přes `saving`, „Hotovo" ne), `setSaving(true)` se nastavovalo až po dialozích a formulář se vyprázdnil až na
+  konci, po zápisu a odečtech z tanku. Kdo za chodu ukládání dodělal další pivo a dal „Hotovo", uložil podruhé i to první. Totéž
+  platilo pro Stáčení lahví (`BottlingScreen`: „Hotovo" v dlaždici → `ulozZDlazdice` → `add(undefined, radky)`). Fasování,
+  Prodejna a Odpis „Hotovo → uložit" nemají (jen tlačítko, které se zamkne dřív, než se na cokoli čeká).
+- **Oprava** (`src/lib/ulozeniFormulare.ts`, nezná React ani databázi): `spust` — uložení běží vždy jen jedno, „Hotovo" za chodu
+  počká a pustí se po něm (jen jednou, a jen když první uspělo); `oznac` + `neulozene` — řádek, který databáze přijala, se poznamená
+  HNED (synchronně), takže ho odložené uložení nenabídne podruhé, ani když dostane funkci z dřívějšího vykreslení nebo když se
+  obrazovka mezitím zavřela; `zbytek` — po zápisu odejdou z formuláře jen uložené řádky (co člověk mezitím napsal, zůstane;
+  přepsaný počet uloženého řádku zanechá jen rozdíl). Poznamenání nesmí čekat na překreslení: v prohlížeči se změna stavu po
+  `await` vykreslí až v další úloze, a odložené uložení začíná ve stejném okamžiku, kdy předchozí končí.
+- **Testy:** `Kegging.dvojiUlozeni.test.tsx`, `BottlingScreen.dvojiUlozeni.test.tsx` (odpověď serveru se zdržuje schválně)
+  a `ulozeniFormulare.test.ts`. jsdom nechává `window.event` na posledním klepnutí, takže React vykresluje i změny po `await`
+  hned; testy to přepisují na `undefined` jako v prohlížeči — bez toho okno „odložené uložení vidí ještě starý formulář" nejde
+  vyvolat. Každá ochrana má test, který bez ní spadne (ověřeno rozbitím: zámek, `neulozene`, `oznac`, selektivní vyprázdnění).
+  Na původním kódu padalo 10 z 12 testů ve Stáčení KEG a 5 z 6 ve Stáčení lahví.
+- **Neřešeno (rozhodne majitel):** (1) zápis, který telefon po 10 s přeruší a zařadí do fronty bez signálu (`handleWrite`
+  v `src/lib/supabase.ts`), se po připojení pošle znovu — pokud ho server mezitím přece jen přijal, vznikne tichý duplikát
+  (původní požadavek nemá klientské `id`; `synthesizeWrite` ho přidá až do fronty). Příčinou 2. 12. to nebylo (zápisy se lišily
+  obsahem), ale otevřené to zůstává. (2) Hláška „Stáčení uloženo, ale objem tanku … se nepodařilo snížit" v `ulozStaceni` se na
+  konci hned přepíše `setErr(null)`, takže ji nikdo neuvidí. (3) U lahví se počet přepsaný za chodu uložení neřeší jako rozdíl
+  (jako u KEGů): přepsaný řádek je pro formulář nový řádek a uložil by se celý (podle kódu, netestováno).
+- **Když majitel hlásí zdvojený zápis:** nejdřív `kegging` / `bottling` — dva zápisy stejného obsahu s blízkými časy `created_at`.
+  V `kegging` mají řádky jednoho uložení společný `created_at` (jeden `insert`), takže dva různé časy = dvě uložení; v `bottling`
+  má při víc řádcích v jednom zápisu každý řádek jiný čas (`casyRadku`), tam se řádky téhož uložení poznají podle obsahu. Nehádat,
+  neopravovat.
+
 ## Odběratel ze zprávy a naučené zkratky
 - Majitel 2. 12. 2026 ke zprávě od Petra „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva
   takhle, tak je odběratel Míla, Lokálka" (v katalogu „Lokálka Říčany"), ne Petr, který objednávky jen předává. „mi/mně"

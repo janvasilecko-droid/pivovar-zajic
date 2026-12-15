@@ -65,6 +65,7 @@ import {
   type RadekStaceniLahvi,
 } from '../lib/zapisStaceniLahvi';
 import { platneDatum, radkyZKonceptu, smazKoncept, useRozepsanyZapis } from '../lib/rozepsanyZapis';
+import { vytvorUlozeni } from '../lib/ulozeniFormulare';
 import RozepsanyZapisPruh from '../components/RozepsanyZapisPruh';
 
 // Stahuje se až při otevření — viz komentář u lazy() v Orders.tsx.
@@ -130,6 +131,8 @@ export default function BottlingScreen({
   const [note, setNote] = useState('');
   const [entryRows, setEntryRows] = useState<RowInput[]>(emptyRows());
   const [saving, setSaving] = useState(false);
+  // Uložení běží vždy jen jedno a každý řádek se uloží jednou (lib/ulozeniFormulare.ts).
+  const [ulozeni] = useState(vytvorUlozeni);
   const [err, setErr] = useState<string | null>(null);
   /** Nepodařilo se načíst data (na rozdíl od „data jsou, ale žádná"). */
   const [chybaNacteni, setChybaNacteni] = useState<string | null>(null);
@@ -1101,10 +1104,24 @@ export default function BottlingScreen({
   // otázka „opravdu?"). `overrideRows` umožní zavolat add() se sadou řádků,
   // která ještě NENÍ v `entryRows` state (setState se promítne do state až
   // po překreslení).
+  //
+  // 🔒 Uložení běží vždy jen jedno: „Hotovo" v dlaždici piva za chodu předchozího uložení (zámek `saving` se
+  // nastavuje až po dialozích a „Hotovo" ho nehlídá) poslalo znovu i jeho řádky — stejná příčina jako u KEGů,
+  // kde se tak 2. 12. 2026 zapsalo totéž pivo dvakrát za tři vteřiny. „Hotovo" za chodu teď počká na konec
+  // a pustí se po něm, s nejnovějším stavem obrazovky (proto přes ref). Viz lib/ulozeniFormulare.ts.
+  const ulozRef = useRef(ulozLahve);
+  ulozRef.current = ulozLahve;
   async function add(e?: React.FormEvent, overrideRows?: RowInput[]): Promise<boolean> {
     e?.preventDefault();
+    return ulozeni.spust(async (cekalo) => {
+      try { return await ulozRef.current(overrideRows, cekalo); } finally { setSaving(false); }
+    });
+  }
+  async function ulozLahve(overrideRows: RowInput[] | undefined, cekalo: boolean): Promise<boolean> {
     setErr(null);
-    const zdrojRadku = overrideRows ?? entryRows;
+    const zdroj = overrideRows ?? entryRows;
+    // Co se už uložilo, se podruhé nenabídne — ani ze stavu obrazovky, který se po zápisu ještě nestihl překreslit.
+    const zdrojRadku = ulozeni.neulozene(zdroj);
     // Stejná brána jako u KEGů (Kegging.tsx) — checklist se váže na SKUTEČNÉ
     // dnešní datum (businessDateISO), ne na editovatelné pole "Datum" (`date`),
     // aby ho nešlo obejít přepnutím data na den, kde už dřív (na tomhle
@@ -1128,7 +1145,11 @@ export default function BottlingScreen({
       return false;
     }
     const filled = zdrojRadku.filter(jeVyplneny);
-    if (filled.length === 0) { setErr('Vyplň alespoň jeden řádek (obal a množství).'); return false; }
+    if (filled.length === 0) {
+      // Odložené „Hotovo": člověk mezitím mohl formulář vyprázdnit — to není chyba, jen není co ukládat.
+      if (!cekalo) setErr('Vyplň alespoň jeden řádek (obal a množství).');
+      return false;
+    }
 
     // 📅 Den, který teprve bude: stáčení se zapisuje, až když proběhlo, takže datum dopředu je
     // skoro vždy přehmat v kalendáři — a Sklad ho do toho dne nepočítá (stejná otázka jako
@@ -1240,6 +1261,9 @@ export default function BottlingScreen({
     const { error } = await supabase.from('bottling').insert(payloads);
     setSaving(false);
     if (error) { setErr(error.message); return false; }
+    // Uložené řádky se poznamenají HNED: odložené „Hotovo" začne v témže okamžiku, kdy tohle uložení skončí,
+    // a bere řádky z posledního vykreslení, v němž jsou uložené řádky ještě vidět (viz lib/ulozeniFormulare.ts).
+    ulozeni.oznac(zdroj, zdroj, filled, { rozdil: false });
 
     // Auto-označení naplněného úkolu za hotový (pokud se stočilo skutečně vše, co bylo naplánované)
     const fp = filledPlanRef.current;
@@ -1267,7 +1291,10 @@ export default function BottlingScreen({
     // každém zápisu by to okno jen zdržovalo. Karta se orámuje (`flash`
     // níž) a řádek přibude v seznamu pod formulářem; omyl se opraví přímo
     // tam (úprava množství nebo smazání řádku).
-    setEntryRows(emptyRows()); setNote(''); setErr(null);
+    // Pryč jen uložené řádky — co člověk mezitím napsal (další pivo, na které už dal „Hotovo", nebo jen rozepsané),
+    // zůstává a uloží se příště.
+    setEntryRows((rs) => ulozeni.zbytek(rs, zdroj, filled, { rozdil: false }).map((r) => r ?? emptyItem()));
+    setNote((n) => (n === note ? '' : n)); setErr(null);
     smazKoncept(KLIC_ROZEPSANE);
     setFlash(true);
     if (flashCasovac.current) clearTimeout(flashCasovac.current);
