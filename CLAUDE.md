@@ -41,7 +41,8 @@
   „Na data ze října nesahej, to je uzavřený". Objednávky, pohyby skladu ani jiné
   záznamy s datem v uzavřeném měsíci neopravuj, nepřepisuj a nedorovnávej — ani
   migrací, ani přímo v databázi, ani když v nich najdeš chybu. Chybu jen oznam
-  majiteli a nech to na něm. Který další měsíc je uzavřený, řekne majitel.
+  majiteli a nech to na něm. Který další měsíc je uzavřený, řekne majitel. Databáze si zavřené měsíce eviduje v tabulce
+  `closed_months` (k 15. 12. 2026: 2026-09, 2026-10, 2026-11) — to je nejspolehlivější seznam; září se tím počítá taky.
   **Listopad 2026 je taky uzavřený** — majitel 15. 12. 2026: „na listopadový nekoukej, to už je uzavřený": neměň ho
   a v dotazech do něj ani nekoukej (filtruj `entry_date` / `delivery_date` od 1. 12. 2026).
 - **Data neopravuj.** Majitel 19. 11. 2026: „Neopravuj žádný data". Chyby
@@ -335,6 +336,13 @@
   **Když majitel hlásí špatného odběratele z tabulek:** podívej se do `archiv_odberatele` (rozhodnutí, `nastavil_jmeno`,
   `updated_at`) a do `place_aliases` (naučená zkratka, ta se přiřadí sama) — nehádat; opraví to majitel v okně
   („Přiřazeno" → Změnit / Zrušit), zkratku v Odběratelé, piva, obaly → Odběratelé → „Naučení odběratelé".
+  **Přiřazení dělal Claude jen jednou, na výslovnou žádost (15. 12. 2026):** majitel „skontroluj to a když tak uprav, ať to
+  ve statistice sedí" (Radek) a po otázce odsouhlasil přiřazení zápisů „radek …" pod Radka — pět pivních jmen (winter,
+  II, radeke, hsd, vratka; 1 222,5 l). Tři limonádová („radek citron", „… limo", „radek visen") se nepřiřazují: limonády
+  se do odběratelů nepočítají a okno je nenabízí (skrytý zápis by majitel nenašel). Zápisy mají `nastavil_jmeno` „Claude (na
+  žádost majitele 15. 12. 2026)"; zrušení = Zrušit v okně. **Květen 2026 v tabulce objednávek chybí úplně** (řádky skočí
+  z 28. 4. na 1. 6., červen má skoro dvojnásobek litrů) — přiřazením jmen se to nespraví, opravit musí majitel datum
+  v Excelu a nahrát znovu. Dvě nejasná jména („Radek Patejdovka", „Radek + žižkov") a Žižkov zůstaly na majiteli.
 - **Tabulka × appka po 30. 6.** (majitel 3. 12. 2026: „Sou ve fasování obchodu v Excelu lahve červenec a srpen shodné s
   aplikací?", vybral „Porovnání v okně nahrání"): řádky po 30. 6. čtení vrací zvlášť (`poMeziRadky`, bez sporných míst,
   neukládají se) a okno nahrání je porovná se zápisy appky (`src/components/ArchivProtiAppce.tsx`, výpočet
@@ -549,6 +557,11 @@
   den nezapočítá — stáčení KEG a lahví, fasování, prodejnu, odpis a přefuk — a tlačítko na místo, kde se den opraví
   (Stáčení KEG / lahví → Přehled, Prodejna, Přefuk). Závoz, akce, dorovnání inventury, inventura a „sud na lahve" se
   nepočítají (budoucí den mají právem). Jen ukazuje, nic neopravuje (pravidlo „Data neopravuj").
+- **Zdvojené uložení stáčení** (majitel 15. 12. 2026: Sklad ukazoval malé sudy 12sv navíc): 2. 12. 2026 se stejná trojice
+  řádků (12° Světlá 30 l ×9, 20 l ×2, 15 l ×2) uložila dvakrát během 3 sekund — do `kegging` i do tanku se zapsala 2×. Na
+  jeho výslovnou žádost jsem druhou sadu smazal stejnou cestou jako appka (delete + vrácení 340 l do tanku; `audit_log`
+  „Claude (smazání zdvojeného zápisu na žádost majitele 15. 12. 2026)"). **Když se Sklad nesedí o celé sady,** hledej v
+  `kegging` / `bottling` stejný zápis (den, pivo, obal, počet, poznámka) uložený podruhé do 60 s — jinak neopravovat.
 
 ## Odběratel ze zprávy a naučené zkratky
 - Majitel 2. 12. 2026 ke zprávě od Petra „Ted mi pisa Mila z Lokalky, ze vy chtel 7x50l 12sv": „Když je ta zpráva
