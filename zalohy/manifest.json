@@ -2,7 +2,7 @@
  "format": "pivovar-zaloha-manifest",
  "v": 1,
  "sada": "hlavni",
- "datum": "2026-12-16T13:36:12.070Z",
+ "datum": "2026-12-17T08:38:31.188Z",
  "tabulky": {
   "beers": {
    "radku": 13,
@@ -290,15 +290,15 @@
   },
   "orders": {
    "radku": 419,
-   "sha256": "21c0ba5d1e16ff8ee0ffbb809f6a0d8454a824ca075fef0f15197f45ede6ab6e"
+   "sha256": "c87623b0890bd4147a789e78b8537966e82c8d30d9686226bc0559b3144ac217"
   },
   "whatsapp_incoming": {
-   "radku": 581,
-   "sha256": "29346c0d8ced27e609901788693084c4b67a2e9b4f29906cb18b84e60f09b056"
+   "radku": 583,
+   "sha256": "25023450f49e0a0a1d34c00fab94cbe61c059e7bce5cf28785213450f2536fe7"
   },
   "whatsapp_prijem_log": {
-   "radku": 485,
-   "sha256": "fa672da87d7d204cda114ccbe7038a417987a68c69d39ac563c8c78fbc59e862"
+   "radku": 487,
+   "sha256": "9805f37a28242542ea98bcd06aeef12e67d3585ceb9e2f21a198ed0c45a54b1b"
   },
   "order_items": {
    "radku": 1213,
@@ -309,8 +309,8 @@
    "sha256": "9e69d39de811d0fc5b197c50d2d8b8002209ae7c8a7f7b9276531e5e7251ef6e"
   },
   "zavoz_deductions": {
-   "radku": 1192,
-   "sha256": "84e94f8f234822f6855b4dbf604e8294daa056daeb4cd5631b6b59d9768ff42b"
+   "radku": 1202,
+   "sha256": "e6c1a37451f89e2e24d6b434909028e26a6214584e3506ab06eb80765e1a1c95"
   },
   "keg_returns": {
    "radku": 0,
