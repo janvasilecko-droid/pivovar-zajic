@@ -12,6 +12,7 @@ import StatistikaTanku from '../components/StatistikaTanku';
 import StatistikaMalychSudu from '../components/StatistikaMalychSudu';
 import type { StoceniStat, VyskrtnutyZaznam } from '../lib/poptavkaMalychSudu';
 import StatistikaTrendy from '../components/StatistikaTrendy';
+import StatistikaPohyb from '../components/StatistikaPohyb';
 import type { CenaPolozky } from '../lib/hodnotaObjednavky';
 import { TabBar, type TabBarItem } from '../components/TabBar';
 import { IkonaSud } from '../components/ikony';
@@ -726,6 +727,11 @@ export default function History({ setPage, initialSubTab }: { setPage?: (p: any,
           piva={pivaStat as any}
           orders={objednavkyStat}
           dnes={todayISO()}
+        />
+        {/* Pohyb odběratelů za 12 měsíců a sezónnost výstavu (14. 12. 2026). */}
+        <StatistikaPohyb
+          orders={objednavkyStat} orderItems={polozkyStat} sudy={sudySArchivem}
+          obaly={obalyStat as any} dnes={todayISO()}
         />
         </div>
       )}

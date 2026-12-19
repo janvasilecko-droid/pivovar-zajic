@@ -8,6 +8,7 @@ import { AlertTriangle, Store } from 'lucide-react';
 import { EmptyState } from './ui';
 import { MESICE_ZKR, Nadpis, Prepinac, Trend, barvyGrafu } from './StatistikaVystav';
 import { trzbyPoMesicich, trzbyPodleOdberatelu } from '../lib/statistikaObchod';
+import { koncentraceTrzby } from '../lib/statistikaVyvoj';
 import { denObdobi, popisRozsahu, rozsahObdobi, zmenaProcent } from '../lib/statistika';
 import type { CenaPolozky } from '../lib/hodnotaObjednavky';
 
@@ -50,6 +51,7 @@ export default function StatistikaTrzby({ orders, orderItems, cenik, dnes }: Pro
     () => trzbyPodleOdberatelu(orders, orderItems, cenik, rozsah.od, rozsah.do),
     [orders, orderItems, cenik, rozsah.od, rozsah.do],
   );
+  const koncentrace = useMemo(() => koncentraceTrzby(odberatele), [odberatele]);
   const bezCenyVObdobi = odberatele.reduce((s, o) => s + o.bezCeny, 0);
   const soucetObdobi = odberatele.reduce((s, o) => s + o.castka, 0);
 
@@ -172,6 +174,7 @@ export default function StatistikaTrzby({ orders, orderItems, cenik, dnes }: Pro
                       <div className="h-full rounded-full" style={{ width: `${Math.max(2, podil * 100)}%`, backgroundColor: barvy.HLAVNI }} />
                     </div>
                     <div className="text-udaj font-semibold text-neutral-500 mt-0.5">
+                      {koncentrace && soucetObdobi > 0 && <span className="text-neutral-700">{Math.round((o.castka / soucetObdobi) * 100)} % tržby · </span>}
                       {o.objednavek} {o.objednavek === 1 ? 'objednávka' : o.objednavek < 5 ? 'objednávky' : 'objednávek'}
                       {o.bezCeny > 0 && <span className="text-amber-700"> · {o.bezCeny} pol. bez ceny</span>}
                     </div>
@@ -180,6 +183,12 @@ export default function StatistikaTrzby({ orders, orderItems, cenik, dnes }: Pro
               );
             })}
           </div>
+        )}
+        {koncentrace && odberatele.length > 1 && (
+          <p className="mt-3 text-sm font-semibold text-neutral-700" data-testid="koncentrace-trzby">
+            Největší odběratel dělá {Math.round(koncentrace.podilTop1)} % tržby, tři největší {Math.round(koncentrace.podilTop3)} %.
+            {' '}80 % tržby dělá {koncentrace.naOsmdesat} {koncentrace.naOsmdesat === 1 ? 'odběratel' : koncentrace.naOsmdesat < 5 ? 'odběratelé' : 'odběratelů'} z {odberatele.length}.
+          </p>
         )}
         {bezCenyVObdobi > 0 && (
           <p className="mt-3 text-udaj font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2">
