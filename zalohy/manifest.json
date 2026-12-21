@@ -2,7 +2,7 @@
  "format": "pivovar-zaloha-manifest",
  "v": 1,
  "sada": "hlavni",
- "datum": "2026-12-20T08:28:19.932Z",
+ "datum": "2026-12-21T09:15:43.511Z",
  "tabulky": {
   "beers": {
    "radku": 13,
@@ -53,12 +53,12 @@
    "sha256": "37517e5f3dc66819f61f5a7bb8ace1921282415f10551d2defa5c3eb0985b570"
   },
   "reminders": {
-   "radku": 5,
-   "sha256": "0bae7320d457424c0a4bb3b74fe5c0d8089ae984e849b5aba0331e53780c68c9"
+   "radku": 6,
+   "sha256": "2ded9bd28e601e7485d668adae33c3d74bf7ef7169c766bb1382311a8c62c1eb"
   },
   "calendar_events": {
-   "radku": 417,
-   "sha256": "6034efa67d2dd99d63e4b91c8c8234487acdf980a33b788dec958d1ad5906ec4"
+   "radku": 418,
+   "sha256": "b4d4f3b0f80915c767612deb14ccbef809a7bfe6b8dd675fd7a30e15dd5d5339"
   },
   "checklisty_hotovo": {
    "radku": 332,
@@ -289,28 +289,28 @@
    "sha256": "d5b7cdfc0602f4d96779b2ed325e187bc30fdfaa428c9583a96954609d07b1d0"
   },
   "orders": {
-   "radku": 423,
-   "sha256": "74f5116eed710512fbe2cc862906c9e54e0ec789f777a8652cf5bd1107fd5898"
+   "radku": 424,
+   "sha256": "8ebcfccba0e42c6daa59cd3315661ba07413e8133b7670b912018abdd5d46bc8"
   },
   "whatsapp_incoming": {
-   "radku": 599,
-   "sha256": "052cea68aa1dc30c8d39b47a07e6773215cad5647e561695f41b1e2c468dba92"
+   "radku": 601,
+   "sha256": "d6540cdaf3021e61ed1478621324fb65e7ec705ece0980c0f336101e75a40f95"
   },
   "whatsapp_prijem_log": {
-   "radku": 503,
-   "sha256": "a2bf4f00470ab10aea0f576a03a4dc8be8c573a6fab134d67588c0e626ab6efd"
+   "radku": 505,
+   "sha256": "c47de9e4c7bece41d2d11f2ec4d297a598b3d6989ac94dcd1e021ea740f520ff"
   },
   "order_items": {
-   "radku": 1222,
-   "sha256": "07eef620dab99c8af0a99e69d266d40237f8c1c3a17f7704cb66140ca94aa4d5"
+   "radku": 1223,
+   "sha256": "752eacbda1e4c2dbeae6df94fd271bab911d49b0f0bc73b5c762b0e8ede5dff2"
   },
   "kegging": {
    "radku": 480,
    "sha256": "9e69d39de811d0fc5b197c50d2d8b8002209ae7c8a7f7b9276531e5e7251ef6e"
   },
   "zavoz_deductions": {
-   "radku": 1214,
-   "sha256": "20846dbc74d5ebe84332fb419aa1f1f4c0b07b1696ec8f2ab7fb2389fa917d3f"
+   "radku": 1215,
+   "sha256": "935f47d2a556ae5f3d456058c6e797385c13185143c92cc495aa187c4dc8c0a1"
   },
   "keg_returns": {
    "radku": 0,
